@@ -187,6 +187,23 @@ test('V5 blocks non-status API requests when async Storage readiness is false', 
   assert.equal(servicesCreated, false);
 });
 
+test('V5 developer can disable Benchmark Mode when Storage is unavailable', async () => {
+  let savedValue = null;
+  const handler = createInteractiveV5Handler({
+    env: { INTERACTIVE_V5_WEB_ENABLED: 'true' },
+    authenticate: async () => ({ id:'developer-id', email:'classkru.dev@gmail.com' }),
+    originIsValid: () => true,
+    storageIsReady: async () => false,
+    servicesForTeacher: async () => ({ settings:{ saveBenchmarkMode:async enabled => { savedValue=enabled; return enabled; } } })
+  });
+  const req = { ...request('benchmark-mode','POST'), body:{ enabled:false } };
+  const res = response();
+  await handler(req,res);
+  assert.equal(res.statusCode,200);
+  assert.deepEqual(res.payload,{ enabled:false });
+  assert.equal(savedValue,false);
+});
+
 test('V5 serves the pinned Three.js module with anonymous CORS for sandboxed previews', async () => {
   let authenticated = false;
   const handler = createInteractiveV5Handler({

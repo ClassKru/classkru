@@ -23,7 +23,7 @@ async function selectRows(table, options = {}) {
   for (const [column, filter] of Object.entries(options.filters || {})) query.set(column, filter);
   const headers = { apikey: key };
   if (!key.startsWith('sb_secret_')) headers.Authorization = `Bearer ${key}`;
-  const response = await fetch(`${url}/rest/v1/${table}?${query.toString()}`, { headers });
+  const response = await fetch(`${url}/rest/v1/${table}?${query.toString()}`, { headers, ...(Number.isFinite(options.timeoutMs) ? { signal: AbortSignal.timeout(options.timeoutMs) } : {}) });
   if (!response.ok) {
     const error = new Error(`Database request failed (${response.status})`);
     error.code = 'DATABASE_REQUEST_FAILED';
@@ -35,12 +35,13 @@ async function selectRows(table, options = {}) {
 async function mutateRows(table, method, options = {}) {
   const { url, key } = configuration();
   const query = new URLSearchParams(options.query || {});
-  const headers = { apikey: key, 'Content-Type': 'application/json', Prefer: 'return=representation' };
+  const headers = { apikey: key, 'Content-Type': 'application/json', Prefer: options.prefer || 'return=representation' };
   if (!key.startsWith('sb_secret_')) headers.Authorization = `Bearer ${key}`;
   const response = await fetch(`${url}/rest/v1/${table}?${query.toString()}`, {
     method,
     headers,
-    body: JSON.stringify(options.body || {})
+    body: JSON.stringify(options.body || {}),
+    ...(Number.isFinite(options.timeoutMs) ? { signal: AbortSignal.timeout(options.timeoutMs) } : {})
   });
   if (!response.ok) {
     const error = new Error(`Database request failed (${response.status})`);

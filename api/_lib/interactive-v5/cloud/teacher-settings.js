@@ -23,7 +23,7 @@ function createTeacherSettingsStore({db,teacherId,defaults,briefVersions}={}) {
   async function get() {
     const saved=await row();
     const state=saved?.settings&&typeof saved.settings==='object'?saved.settings:{};
-    return {models:normalizeModels(state.models||defaults),brief_version:typeof state.brief_version==='string'?state.brief_version:'original'};
+    return {models:normalizeModels(state.models||defaults),brief_version:typeof state.brief_version==='string'?state.brief_version:'original',benchmark_mode:state.benchmark_mode===true};
   }
   async function write(next) {
     const existing=await row();
@@ -49,6 +49,11 @@ function createTeacherSettingsStore({db,teacherId,defaults,briefVersions}={}) {
     async saveBriefVersion(version) {
       if(!briefVersions.status(version).versions.some(item=>item.id===version)) throw fail('invalid_brief_version');
       const old=await get(); return (await write({...old,brief_version:version})).brief_version;
+    },
+    async getBenchmarkMode() { return (await get()).benchmark_mode; },
+    async saveBenchmarkMode(enabled) {
+      if(typeof enabled!=='boolean') throw fail('invalid_benchmark_mode');
+      const old=await get(); await write({...old,benchmark_mode:enabled}); return enabled;
     }
   });
 }

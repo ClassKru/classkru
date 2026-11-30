@@ -11,6 +11,8 @@ const { createTaskStore } = require('./cloud/task-store');
 const { createCloudConversation } = require('./cloud/cloud-conversation');
 const { createCloudBuild } = require('./cloud/cloud-build');
 const { createPreviewTickets } = require('./cloud/preview-tickets');
+const { createCloudBenchmarkStore } = require('./cloud/benchmark-store');
+const { sanitizeRuntimeSession } = require('./benchmark-analytics/runtime-record');
 const { createTeacherSettingsStore } = require('./cloud/teacher-settings');
 const { createBriefVersionCatalog } = require('./cloud/brief-version-catalog');
 const conversation = require('./conversation-ai/service');
@@ -38,6 +40,10 @@ const previewTickets = createPreviewTickets({
     const row = await taskStoreForTeacher(teacherId).findByJobId(jobId);
     return Boolean(row && !row.state.deletion_pending && (row.state.jobs || []).some(job =>
       job.id === jobId && job.state === 'succeeded' && job.artifact_id === artifactId));
+  },
+  benchmarkForJob: async (teacherId, jobId) => {
+    const row=await taskStoreForTeacher(teacherId).findByJobId(jobId);
+    return row?.state?.jobs?.find(job=>job.id===jobId&&job.benchmark?.enabled)?.benchmark||null;
   }
 });
 
@@ -57,6 +63,7 @@ function bodyOf(req) {
 function errorStatus(error) {
   const code = String(error?.code || '');
   if (error.status) return error.status;
+  if (['SUPABASE_NOT_CONFIGURED','DATABASE_REQUEST_FAILED'].includes(code)) return 503;
   if (['authentication_required', 'invalid_session'].includes(code)) return 401;
   if (['developer_access_required'].includes(code)) return 403;
   if (['task_conflict_or_not_found', 'conversation_request_in_progress', 'task_deletion_pending'].includes(code)) return 409;
@@ -69,6 +76,13 @@ async function checkTeacherDatabase(teacherId) {
   const filters = { teacher_id: `eq.${teacherId}` };
   await db.selectRows('interactive_v5_tasks', { filters, limit: 1 });
   await db.selectRows('interactive_v5_settings', { filters, limit: 1 });
+}
+async function checkBenchmarkDatabase(teacherId) {
+  db.configuration();
+  await db.selectRows('interactive_v5_benchmark_experiments', { filters: { teacher_id:`eq.${teacherId}` }, limit: 1 });
+  await db.selectRows('interactive_v5_benchmark_calls', { filters: { teacher_id:`eq.${teacherId}` }, limit: 1 });
+  await db.selectRows('interactive_v5_benchmark_runtime_sessions', { filters: { teacher_id:`eq.${teacherId}` }, limit: 1 });
+  await db.selectRows('interactive_v5_benchmark_evaluations', { filters: { teacher_id:`eq.${teacherId}` }, limit: 1 });
 }
 
 function withFallback(config, env, extraKeys = []) {
@@ -123,11 +137,13 @@ function createServices(teacherId, env = process.env) {
       buildRequest: briefVersions.builder(version, 'builder')
     });
     const store = taskStoreForTeacher(teacherId);
+    const benchmarkStore=createCloudBenchmarkStore({db,storage,teacherId});
     return {
       settings,
       store,
-      conversation: createCloudConversation({ store, conversationClient, teacherId }),
-      build: createCloudBuild({ store, conversationClient, architectClient, builderClient, artifactStore })
+      benchmarkStore,
+      conversation: createCloudConversation({ store, conversationClient, benchmarkStore, teacherId }),
+      build: createCloudBuild({ store, conversationClient, architectClient, builderClient, artifactStore, benchmarkStore })
     };
   });
 }
@@ -164,6 +180,7 @@ function createInteractiveV5Handler({ authenticate = authenticatedUser, originIs
     try {
       const user = await authenticate(req);
       if (!user?.id) return respond(res, 401, { error: 'authentication_required' });
+      const isDeveloperAccount = isClassKruMediaDeveloper(user.email);
 
       if (req.method === 'GET' && parts.length === 1 && parts[0] === 'status') {
         const commonKey = Boolean(env.OPENROUTER_API_KEY);
@@ -183,19 +200,33 @@ function createInteractiveV5Handler({ authenticate = authenticatedUser, originIs
       if (req.method === 'GET' && parts.length === 1 && parts[0] === 'cards') {
         return respond(res, 200, { cards: cards.map(({ id, group, title, description }) => ({ id, group, title, description })) });
       }
-      const isDeveloperAccount = isClassKruMediaDeveloper(user.email);
       if (req.method === 'GET' && parts.length === 1 && parts[0] === 'developer-access') {
         res.setHeader('Cache-Control', 'private, no-store');
         return respond(res, 200, { developer: isDeveloperAccount });
       }
-      const developerOnlyRoute = parts.length === 1 && ['models', 'model-settings', 'brief-versions'].includes(parts[0]);
+      const developerOnlyRoute = parts.length === 1 && ['models', 'model-settings', 'brief-versions', 'benchmark-mode'].includes(parts[0]);
       if (developerOnlyRoute) res.setHeader('Cache-Control', 'private, no-store');
       if (developerOnlyRoute && !isDeveloperAccount) {
         return respond(res, 403, { error: 'developer_access_required' });
       }
+      if (parts.length === 1 && parts[0] === 'benchmark-mode') {
+        const settingsServices = await servicesForTeacher(user.id, env);
+        if (req.method === 'GET') {
+          const enabled = await settingsServices.settings.getBenchmarkMode();
+          if (enabled) await checkBenchmarkDatabase(user.id);
+          return respond(res, 200, { enabled });
+        }
+        if (req.method === 'POST') {
+          const body = bodyOf(req);
+          if (typeof body.enabled !== 'boolean') return respond(res, 400, { error: 'invalid_benchmark_mode' });
+          if (body.enabled) await checkBenchmarkDatabase(user.id);
+          return respond(res, 200, { enabled: await settingsServices.settings.saveBenchmarkMode(body.enabled) });
+        }
+      }
       if (!await storageIsReady()) return respond(res, 503, { error: 'storage_not_configured' });
 
       const services = await servicesForTeacher(user.id, env);
+      const benchmarkEnabled=async()=>isDeveloperAccount&&await services.settings.getBenchmarkMode();
       if (req.method === 'GET' && parts.length === 1 && parts[0] === 'models') {
         const models = await modelCatalog.list({ refresh: req.query?.refresh === '1' });
         return respond(res, 200, { models, default_models: services.settings.defaults() });
@@ -225,17 +256,17 @@ function createInteractiveV5Handler({ authenticate = authenticatedUser, originIs
         const body = bodyOf(req);
         const result = await services.conversation.startIdeaDiscovery({
           subjects: [], subjectStatus: 'unavailable', startKey: body.start_key,
-          message: body.message, mediaMode: body.media_mode
+          message: body.message, mediaMode: body.media_mode, benchmarkEnabled:await benchmarkEnabled(), benchmark:body.benchmark
         });
         return respond(res, 201, result);
       }
       if (parts[0] === 'conversations') {
         const body = req.method === 'POST' ? bodyOf(req) : {};
-        if (req.method === 'POST' && parts.length === 1) return respond(res, 201, { conversation: await services.conversation.start(body.card_context || null, body.start_key || null, body.media_mode) });
+        if (req.method === 'POST' && parts.length === 1) return respond(res, 201, { conversation: await services.conversation.start(body.card_context || null, body.start_key || null, body.media_mode, body.benchmark, await benchmarkEnabled()) });
         if (req.method === 'GET' && parts.length === 2) return respond(res, 200, { conversation: await services.conversation.get(parts[1]) });
         if (req.method === 'POST' && parts.length === 3 && parts[2] === 'card-context') return respond(res, 200, { conversation: await services.conversation.changeCards(parts[1], body.card_context || {}) });
-        if (req.method === 'POST' && parts.length === 3 && parts[2] === 'messages') return respond(res, 200, { conversation: await services.conversation.send(parts[1], body.message, body.request_key || require('node:crypto').randomUUID()) });
-        if (req.method === 'POST' && parts.length === 3 && parts[2] === 'confirm') return respond(res, 202, await services.build.confirm({ conversationId: parts[1], editedDraft: body.edited_draft, parentJobId: body.parent_job_id, idempotencyKey: body.idempotency_key }));
+        if (req.method === 'POST' && parts.length === 3 && parts[2] === 'messages') return respond(res, 200, { conversation: await services.conversation.send(parts[1], body.message, body.request_key || require('node:crypto').randomUUID(), {benchmarkEnabled:await benchmarkEnabled(),benchmark:body.benchmark}) });
+        if (req.method === 'POST' && parts.length === 3 && parts[2] === 'confirm') return respond(res, 202, await services.build.confirm({ conversationId: parts[1], editedDraft: body.edited_draft, parentJobId: body.parent_job_id, idempotencyKey: body.idempotency_key, benchmarkEnabled:await benchmarkEnabled(), benchmark:body.benchmark }));
       }
       if (parts[0] === 'jobs' && parts.length >= 2) {
         if (req.method === 'GET' && parts.length === 2) return respond(res, 200, { job: await services.build.get(parts[1]) });
@@ -247,9 +278,17 @@ function createInteractiveV5Handler({ authenticate = authenticatedUser, originIs
         }
         if (req.method === 'POST' && parts.length === 3 && parts[2] === 'process') return respond(res, 200, { job: await services.build.process(parts[1]) });
         if (req.method === 'POST' && parts.length === 3 && parts[2] === 'retry') return respond(res, 200, { job: await services.build.retry(parts[1]) });
+        if (req.method === 'POST' && parts.length === 3 && parts[2] === 'benchmark-runtime') {
+          if(!isDeveloperAccount) return respond(res,403,{error:'developer_access_required'});
+          const body=bodyOf(req), job=await services.build.get(parts[1]);
+          if(!job?.benchmark?.enabled) return respond(res,404,{error:'benchmark_data_not_found'});
+          const runtime=sanitizeRuntimeSession(body,{experimentId:job.benchmark.experiment_id,jobId:job.id,revisionId:job.benchmark.revision_id||null});
+          await services.benchmarkStore.saveRuntimeSession(job.benchmark.experiment_id,runtime);
+          return respond(res,200,{saved:true,runtime_session_id:runtime.runtime_session_id});
+        }
         if (req.method === 'POST' && parts.length === 3 && parts[2] === 'revise') {
           const body = bodyOf(req);
-          return respond(res, 202, await services.build.revise({ parentJobId: parts[1], instruction: body.instruction, idempotencyKey: body.idempotency_key, confirmedScope: body.confirmed_scope === true }));
+          return respond(res, 202, await services.build.revise({ parentJobId: parts[1], instruction: body.instruction, idempotencyKey: body.idempotency_key, confirmedScope: body.confirmed_scope === true, benchmarkEnabled:await benchmarkEnabled(), benchmark:body.benchmark }));
         }
       }
       return respond(res, 404, { error: 'not_found' });
