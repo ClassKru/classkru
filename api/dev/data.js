@@ -11,6 +11,9 @@ const { loadV2Media } = require('../_lib/developer-v2-media');
 const { loadV5Benchmarks, loadV5BenchmarkDetail } = require('../_lib/developer-v5-benchmark');
 const { createCloudBenchmarkStore, sanitizeEvaluation } = require('../_lib/interactive-v5/cloud/benchmark-store');
 const { sanitizeRuntimeSession } = require('../_lib/interactive-v5/benchmark-analytics/runtime-record');
+const handleV5Preview = require('../_lib/developer-v5-preview').createDeveloperV5PreviewHandler({
+  sessionCheck: verifySession, database: db, objectStorage: storage
+});
 
 const ISSUE_REPORT_FIELDS = 'id,reporter_id,category,message,page_url,browser_info,status,created_at,updated_at';
 const LEGACY_ISSUE_REPORT_FIELDS = 'id,reporter_id,message,page_url,browser_info,status,created_at,updated_at';
@@ -61,6 +64,7 @@ async function handler(req, res) {
 
   try {
     const resource = normalize(req.query.resource || 'overview', 30);
+    if (req.method === 'GET' && resource === 'v5-preview') return handleV5Preview(req, res);
     if (req.method === 'POST' && resource === 'v5-evaluation') {
       const body = readBody(req);
       const task = await findV5Job(body.job_id);
