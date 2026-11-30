@@ -8,7 +8,7 @@ const MEDIA_MODE_KEY_BASE = 'classkru.interactive-v5.mediaMode';
 let CONVERSATION_KEY = CONVERSATION_KEY_BASE;
 let JOB_KEY = JOB_KEY_BASE;
 let MEDIA_MODE_KEY = MEDIA_MODE_KEY_BASE;
-const state = { conversation: null, job: null, previewJob: null, busy: false, isDeveloper: false };
+const state = { conversation: null, job: null, previewJob: null, busy: false, isDeveloper: false, benchmarkMode: false };
 let defaultModels = null;
 let savedModels = null;
 let modelCatalog = [];
@@ -143,12 +143,41 @@ function setDeveloperControls(enabled) {
   state.isDeveloper = enabled === true;
   $('#model-settings-open').hidden = !state.isDeveloper;
   $('#brief-versions-open').hidden = !state.isDeveloper;
+  $('#benchmark-mode-settings').hidden = !state.isDeveloper;
+  $('#benchmark-controls').hidden = !(state.isDeveloper && state.benchmarkMode);
+  if (!state.isDeveloper) state.benchmarkMode = false;
+}
+
+function benchmarkInput() {
+  if (!state.isDeveloper || !state.benchmarkMode) return undefined;
+  return {
+    test_name: $('#benchmark-test-name').value.trim() || 'Runtime Benchmark',
+    test_category: $('#benchmark-test-category').value,
+    capture_prompts: $('#benchmark-capture-prompts').checked
+  };
+}
+
+async function refreshBenchmarkMode() {
+  if (!state.isDeveloper) return false;
+  try {
+    const result = await api('/api/local/v5/benchmark-mode');
+    state.benchmarkMode = result.enabled === true;
+    $('#benchmark-mode-toggle').checked = state.benchmarkMode;
+    $('#benchmark-controls').hidden = !state.benchmarkMode;
+    return state.benchmarkMode;
+  } catch (_) {
+    state.benchmarkMode = false;
+    $('#benchmark-mode-toggle').checked = false;
+    $('#benchmark-controls').hidden = true;
+    return false;
+  }
 }
 
 async function refreshDeveloperAccess() {
   try {
     const result = await api('/api/local/v5/developer-access');
     setDeveloperControls(result.developer === true);
+    if (state.isDeveloper) await refreshBenchmarkMode();
   } catch (_) {
     setDeveloperControls(false);
   }
@@ -209,6 +238,7 @@ $('#model-settings-open').addEventListener('click', async () => {
     defaultModels = result.defaults;
     savedModels = result.models;
     fillModelSettings(result.models);
+    await refreshBenchmarkMode();
     $('#model-settings-status').textContent = result.mode === 'mock' ? 'โหมด Mock ใช้ข้อมูลจำลอง โมเดลที่เลือกจะใช้เมื่อเปิดโหมด OpenRouter การเปลี่ยนค่ามีผลกับการเรียก AI ครั้งถัดไป' : 'การเปลี่ยนค่ามีผลกับการเรียก AI ครั้งถัดไป งานที่กำลังทำอยู่อาจใช้ค่าต่างกันในแต่ละขั้นตอน';
     $('#model-settings-save').disabled = false;
     void loadModelCatalog();
@@ -218,6 +248,25 @@ $('#model-settings-close').addEventListener('click', closeModelSettings);
 $('#model-settings-dialog').addEventListener('click', event => { if (event.target === event.currentTarget) closeModelSettings(); });
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && !$('#model-settings-dialog').hidden) closeModelSettings(); });
 $('#model-settings-defaults').addEventListener('click', () => { if (defaultModels) fillModelSettings(defaultModels); });
+$('#benchmark-mode-toggle').addEventListener('change', async event => {
+  const toggle = event.currentTarget;
+  const desired = toggle.checked;
+  toggle.disabled = true;
+  $('#benchmark-mode-status').textContent = 'กำลังบันทึกโหมด…';
+  try {
+    const result = await api('/api/local/v5/benchmark-mode', { method:'POST', body:JSON.stringify({ enabled:desired }) });
+    state.benchmarkMode = result.enabled === true;
+    toggle.checked = state.benchmarkMode;
+    $('#benchmark-controls').hidden = !state.benchmarkMode;
+    $('#benchmark-mode-status').textContent = state.benchmarkMode
+      ? 'เปิดแล้ว · งานใหม่และงานแก้ไขถัดไปจะถูกบันทึกเป็นการทดลอง'
+      : 'ปิดแล้ว · งานที่เริ่มบันทึกไว้จะยังเก็บผลของงานเดิมต่อ';
+  } catch (error) {
+    toggle.checked = state.benchmarkMode;
+    handleDeveloperAccessFailure(error);
+    $('#benchmark-mode-status').textContent = 'บันทึกโหมดไม่สำเร็จ กรุณาลองอีกครั้ง';
+  } finally { toggle.disabled = false; }
+});
 $('#model-catalog-refresh').addEventListener('click', () => void loadModelCatalog(true));
 $('#model-settings-form').addEventListener('submit', async event => {
   event.preventDefault();
@@ -814,7 +863,7 @@ $('#revision-form').addEventListener('submit', async event => {
   setBusy(true, 'กำลังสร้างสื่อฉบับแก้ไขจากฉบับที่เลือก…');
   showGenerationDialog('revise');
   try {
-    const queued = await api(`/api/local/v5/jobs/${encodeURIComponent(parent.id)}/revise`, { method: 'POST', body: JSON.stringify({ instruction, confirmed_scope:confirmedScope, idempotency_key: crypto.randomUUID() }) });
+    const queued = await api(`/api/local/v5/jobs/${encodeURIComponent(parent.id)}/revise`, { method: 'POST', body: JSON.stringify({ instruction, confirmed_scope:confirmedScope, idempotency_key: crypto.randomUUID(), benchmark:benchmarkInput() }) });
     state.job = queued.job; localStorage.setItem(JOB_KEY, queued.job.id);
     await api(`/api/local/v5/jobs/${encodeURIComponent(state.job.id)}/process`, { method:'POST', body:'{}' });
     renderBuildStatus(queued.job, 'กำลังสร้างฉบับแก้ไข ฉบับเดิมยังอยู่ในคลัง');
@@ -919,7 +968,7 @@ async function startIdeaDiscovery() {
   try {
     const result = await api('/api/local/v5/idea-discovery', {
       method:'POST',
-      body:JSON.stringify({ start_key:pendingStart.startKey, message:$('#message-input').value.trim(), media_mode:pendingStart.mediaMode })
+      body:JSON.stringify({ start_key:pendingStart.startKey, message:$('#message-input').value.trim(), media_mode:pendingStart.mediaMode, benchmark:benchmarkInput() })
     });
     state.conversation = result.conversation;
     localStorage.setItem(CONVERSATION_KEY, state.conversation.id);
@@ -954,7 +1003,7 @@ async function sendConversation({ context = null, allowEmpty = false } = {}) {
   setBusy(true, 'AI กำลังตอบ รอคำตอบก่อนสร้างสื่อ…');
   let pendingNode, slowTimer, finalStatus = '';
   try {
-    if (!state.conversation) { pendingStart ||= { context, lessonContext:linkedLessonContext, mediaMode:selectedMediaMode(), startKey:crypto.randomUUID() }; const result = await api('/api/local/v5/conversations', { method: 'POST', body: JSON.stringify({card_context:pendingStart.context, lesson_context:pendingStart.lessonContext, start_key:pendingStart.startKey, media_mode:pendingStart.mediaMode}) }); state.conversation = result.conversation; linkedLessonContext = null; localStorage.setItem(CONVERSATION_KEY, state.conversation.id); localStorage.removeItem(JOB_KEY); }
+    if (!state.conversation) { pendingStart ||= { context, lessonContext:linkedLessonContext, mediaMode:selectedMediaMode(), startKey:crypto.randomUUID() }; const result = await api('/api/local/v5/conversations', { method: 'POST', body: JSON.stringify({card_context:pendingStart.context, lesson_context:pendingStart.lessonContext, start_key:pendingStart.startKey, media_mode:pendingStart.mediaMode, benchmark:benchmarkInput()}) }); state.conversation = result.conversation; linkedLessonContext = null; localStorage.setItem(CONVERSATION_KEY, state.conversation.id); localStorage.removeItem(JOB_KEY); }
     $('.app-shell').dataset.view = 'session';
     renderDirections(state.conversation.card_context);
     clearSuggestedActions();
@@ -964,7 +1013,7 @@ async function sendConversation({ context = null, allowEmpty = false } = {}) {
       pendingNode.textContent = 'AI ยังตอบอยู่ กรุณารอสักครู่…';
       $('#status-text').textContent = 'AI ยังตอบอยู่ สร้างสื่อได้เมื่อคำตอบพร้อม';
     }, 10000);
-    const result = await api(`/api/local/v5/conversations/${encodeURIComponent(state.conversation.id)}/messages`, { method: 'POST', body: JSON.stringify({ message, ...(pendingStart ? {request_key:pendingStart.startKey} : {}) }) });
+    const result = await api(`/api/local/v5/conversations/${encodeURIComponent(state.conversation.id)}/messages`, { method: 'POST', body: JSON.stringify({ message, benchmark:benchmarkInput(), ...(pendingStart ? {request_key:pendingStart.startKey} : {}) }) });
     pendingNode.remove();
     let savedConversation = result.conversation;
     const hasSavedAssistantTurn = savedConversation?.id === state.conversation.id
@@ -1018,7 +1067,7 @@ $('#brief-form').addEventListener('submit', async event => {
   closeBriefEditor(); setBusy(true, parentJobId ? 'กำลังปรับปรุงสื่อเดิม…' : 'กำลังออกแบบข้อกำหนดและสร้างสื่อ…'); renderBuildStatus(null, parentJobId ? 'กำลังปรับสื่อเดิมตามแนวทางล่าสุด ฉบับเดิมจะยังอยู่จนกว่าฉบับใหม่จะผ่านการตรวจสอบ' : 'กำลังออกแบบรายละเอียดสื่อ ตรวจสอบ และเตรียมตัวอย่างให้ทดลอง');
   showGenerationDialog(parentJobId ? 'revise' : 'create');
   try {
-    const queued = await api(`/api/local/v5/conversations/${encodeURIComponent(state.conversation.id)}/confirm`, { method: 'POST', body: JSON.stringify({ edited_draft: editedDraft, ...(parentJobId ? { parent_job_id: parentJobId } : {}), idempotency_key: crypto.randomUUID() }) });
+    const queued = await api(`/api/local/v5/conversations/${encodeURIComponent(state.conversation.id)}/confirm`, { method: 'POST', body: JSON.stringify({ edited_draft: editedDraft, ...(parentJobId ? { parent_job_id: parentJobId } : {}), idempotency_key: crypto.randomUUID(), benchmark:benchmarkInput() }) });
     state.conversation = { ...state.conversation, draft: editedDraft, status: 'confirmed', confirmed_brief: queued.brief }; renderBrief(editedDraft);
     state.job = queued.job; localStorage.setItem(JOB_KEY, state.job.id);
     await api(`/api/local/v5/jobs/${encodeURIComponent(state.job.id)}/process`, { method:'POST', body:'{}' });
@@ -1065,6 +1114,34 @@ $('#runtime-link').addEventListener('click', event => {
 $('#share-create').addEventListener('click', () => void createShareLink());
 $('#share-revoke').addEventListener('click', () => void revokeShareLink());
 $('#share-copy').addEventListener('click', () => void copyShareLink());
+window.addEventListener('message', async event => {
+  const frame = $('#preview-frame');
+  const data = event.data;
+  const benchmark = state.previewJob?.benchmark;
+  if (!state.isDeveloper || event.source !== frame.contentWindow || event.origin !== 'null'
+    || !benchmark?.enabled || !data || data.channel !== 'classkru.runtime-benchmark.v1'
+    || data.type !== 'runtime.completed' || data.job_id !== state.previewJob?.id
+    || data.experiment_id !== benchmark.experiment_id
+    || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(data.runtime_session_id || ''))
+    || frame.dataset.benchmarkSession === data.runtime_session_id) return;
+  const extra = data.extra && typeof data.extra === 'object' ? data.extra : {};
+  const payload = {
+    experiment_id: data.experiment_id, job_id: data.job_id, runtime_session_id: data.runtime_session_id,
+    runtime_status: extra.runtime_status, fallback_status: extra.fallback_status,
+    metrics: extra.metrics, errors: extra.errors
+  };
+  if (JSON.stringify(payload).length > 28000) return;
+  frame.dataset.benchmarkSession = data.runtime_session_id;
+  const status = $('#benchmark-runtime-status');
+  status.hidden = false;
+  status.textContent = 'Runtime วัดผลเสร็จ กำลังบันทึก…';
+  try {
+    await api(`/api/local/v5/jobs/${encodeURIComponent(data.job_id)}/benchmark-runtime`, { method:'POST', body:JSON.stringify(payload) });
+    status.textContent = `Runtime: ${payload.runtime_status || 'unknown'} · เก็บผลแล้ว`;
+  } catch (_) {
+    status.textContent = 'วัด Runtime แล้ว แต่บันทึกข้อมูลไม่สำเร็จ';
+  }
+});
 $('#library-open').addEventListener('click', openLibrary);
 $('#library-close').addEventListener('click', closeLibrary);
 $('#library-dialog').addEventListener('click', event => { if (event.target === $('#library-dialog')) closeLibrary(); });

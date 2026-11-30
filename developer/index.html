@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="roadmap.css">
   <link rel="stylesheet" href="media-models.css">
   <link rel="stylesheet" href="v2-media.css">
+  <link rel="stylesheet" href="v5-benchmark.css">
 </head>
 <body>
   <div class="ambient ambient-one" aria-hidden="true"></div>
@@ -55,6 +56,8 @@
         <button class="nav-button" type="button" data-view="media-models">ตั้งค่า AI Media Studio</button>
         <button class="nav-button" type="button" data-view="usage">การใช้งาน</button>
         <button class="nav-button" type="button" data-view="studio-media">สื่อการสอนจาก classkru studio</button>
+        <button class="nav-button" type="button" data-view="v2-media">สื่อ V2 ที่สร้าง</button>
+        <button class="nav-button" type="button" data-view="v5-benchmark">V5 Benchmark</button>
         <button class="nav-button nav-button-disabled" type="button" disabled title="จะเปิดเมื่อเริ่มเก็บ AI usage log">AI Usage</button>
       </nav>
 
@@ -100,6 +103,37 @@
             <tbody id="studio-media-rows"><tr><td colspan="6" class="empty-state">ยังไม่ได้โหลดข้อมูล</td></tr></tbody>
           </table>
         </div>
+      </section>
+
+      <section id="view-v5-benchmark" class="workspace-view" aria-labelledby="v5-benchmark-title">
+        <div class="section-heading"><div><p class="eyebrow">CLASSKRU STUDIO V5 · RUNTIME BENCHMARK</p><h2 id="v5-benchmark-title">ผลการทดลองและข้อมูลรายงาน</h2></div><p id="v5-benchmark-updated">ยังไม่ได้โหลดข้อมูล</p></div>
+        <p class="business-note">แสดงงาน V5 ทั้งหมด งานเก่าที่ไม่มี Benchmark Log จะแจ้งว่าไม่มีข้อมูลย้อนหลัง โทเคนและค่าใช้จ่ายแสดงเฉพาะค่าที่ Provider รายงานจริง เวลา Generation คือเวลารวมของ job ตั้งแต่เริ่มประมวลผลจนจบ และแยกเวลา AI API ไว้อีกคอลัมน์</p>
+        <div id="v5-benchmark-summary" class="summary-grid benchmark-summary" aria-label="ภาพรวมการทดลอง"></div>
+        <div id="v5-benchmark-charts" class="benchmark-chart-grid" aria-label="กราฟสรุปผล"></div>
+        <form id="v5-benchmark-filters" class="benchmark-filter-grid">
+          <label>ค้นหา<input id="v5-benchmark-search" name="q" type="search" placeholder="ชื่อทดลอง ชื่องาน หรืออีเมล"></label>
+          <label>ตั้งแต่<input name="from" type="date"></label><label>ถึง<input name="to" type="date"></label>
+          <label>หมวดหมู่<select name="category"><option value="">ทั้งหมด</option></select></label>
+          <label>Model<select name="model"><option value="">ทั้งหมด</option></select></label>
+          <label>Provider<select name="provider"><option value="">ทั้งหมด</option></select></label>
+          <label>Runtime Engine<select name="engine"><option value="">ทั้งหมด</option></select></label>
+          <label>ประเภทการสร้าง<select name="creationMode"><option value="">ทั้งหมด</option><option value="new">สร้างใหม่</option><option value="revision">แก้ไข</option></select></label>
+          <label>Revision<select name="revision"><option value="">ทั้งหมด</option><option value="original">งานต้นฉบับ</option><option value="revision">ฉบับแก้ไข</option></select></label>
+          <label>สถานะ Generation<select name="generationStatus"><option value="">ทั้งหมด</option><option value="succeeded">สำเร็จ</option><option value="failed">ล้มเหลว</option><option value="retryable_failed">รอลองใหม่</option><option value="queued">คิว</option><option value="building">กำลังสร้าง</option><option value="architecting">กำลังออกแบบ</option></select></label>
+          <label>สถานะ Runtime<select name="runtimeStatus"><option value="">ทั้งหมด</option><option value="success">แสดงผลสำเร็จ</option><option value="failure">ผิดพลาด</option><option value="timeout">หมดเวลา</option><option value="unknown">ไม่ทราบ</option><option value="not_observed">ยังไม่วัด</option></select></label>
+          <button class="secondary-button" type="submit">กรอง</button><button id="v5-benchmark-reset" class="secondary-button" type="button">ล้างตัวกรอง</button>
+        </form>
+        <div class="benchmark-export-toolbar">
+          <span id="v5-benchmark-count" class="database-note">กดโหลดข้อมูลเพื่อเริ่ม</span>
+          <div><button type="button" data-benchmark-export="json" class="secondary-button">Export JSON</button><button type="button" data-benchmark-export="csv" class="secondary-button">Export CSV</button><button type="button" data-benchmark-export="summary" class="secondary-button">Experiment Summary</button><button type="button" data-benchmark-export="html" class="secondary-button">Generated HTML</button><button id="v5-benchmark-refresh" type="button" class="secondary-button">โหลดข้อมูล</button></div>
+        </div>
+        <div class="table-shell v5-benchmark-table-shell">
+          <table class="v5-benchmark-table">
+            <thead><tr><th scope="col"><input id="v5-benchmark-select-page" type="checkbox" aria-label="เลือกงานในหน้านี้"></th><th scope="col">ผู้ใช้งาน</th><th scope="col">ชื่อการทดลอง / งาน</th><th scope="col">หมวด</th><th scope="col">Generation</th><th scope="col">Runtime</th><th scope="col">เวลา / Token / Cost</th><th scope="col">FPS / คะแนน</th><th scope="col">Revision</th><th scope="col">ดูข้อมูล</th></tr></thead>
+            <tbody id="v5-benchmark-rows"><tr><td colspan="10" class="empty-state">ยังไม่ได้โหลดข้อมูล</td></tr></tbody>
+          </table>
+        </div>
+        <div class="benchmark-pagination"><button id="v5-benchmark-prev" class="secondary-button" type="button">หน้าก่อน</button><span id="v5-benchmark-page">หน้า 1</span><button id="v5-benchmark-next" class="secondary-button" type="button">หน้าถัดไป</button></div>
       </section>
 
       <section id="view-reports" class="workspace-view" aria-labelledby="reports-title">

@@ -1,6 +1,7 @@
 'use strict';
 
 const { buildSpecificationSchema, codedError } = require('./contracts');
+const { beginProviderCall } = require('../benchmark-analytics/provider-call');
 
 function logProviderFailure(logger, diagnostic) {
   try { logger?.error?.('[interactive-v5 prompt architect] OpenRouter request failed', diagnostic); } catch (_) {}
@@ -80,22 +81,27 @@ function classifyProviderFailure(error) {
 
 function createOpenRouterProvider({ fetchImpl = globalThis.fetch, logger = console } = {}) {
   return Object.freeze({
-    async respond({ config, request }) {
+    async respond({ config, request, benchmark }) {
       if (!config?.apiKey || !config?.modelId) throw codedError('prompt_architect_not_configured');
       const attempts = [];
       for (let attempt = 0; attempt < 2; attempt++) {
+      const requestBody={ model:config.modelId, ...(config.reasoningEffort?{reasoning:{effort:config.reasoningEffort}}:{}), messages:[{role:'system',content:request.systemPrompt},...request.messages,...(attempt?[{role:'user',content:'Return only a complete valid JSON object matching the required schema. Do not include markdown or explanatory text.'}]:[])], ...(!/^openai\/gpt-6-luna(?:-pro)?(?:[-:]|$)/.test(config.modelId)?{temperature:config.temperature}:{}),max_tokens:config.maxTokens,provider:{data_collection:'deny',require_parameters:true},response_format:{type:'json_schema',json_schema:{name:'classkru_build_specification',strict:true,schema:buildSpecificationSchema}} };
+      const finishCall=await beginProviderCall({benchmark,config,request:{...request,messages:requestBody.messages.slice(1)},parameters:requestBody,attemptNumber:benchmark?.attempt_number||1,callAttemptNumber:attempt+1,retryCount:attempt});
       let response;
       try {
+        finishCall?.markRequestStarted();
         response = await fetchImpl('https://openrouter.ai/api/v1/chat/completions', {
           method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.apiKey}`, ...(config.siteUrl ? { 'HTTP-Referer': config.siteUrl } : {}), 'X-Title': 'ClassKru Prompt Architect AI' }, signal: AbortSignal.timeout(config.timeoutMs),
-          body: JSON.stringify({ model: config.modelId, ...(config.reasoningEffort ? { reasoning: { effort: config.reasoningEffort } } : {}), messages: [{ role: 'system', content: request.systemPrompt }, ...request.messages, ...(attempt ? [{ role: 'user', content: 'Return only a complete valid JSON object matching the required schema. Do not include markdown or explanatory text.' }] : [])], ...(!/^openai\/gpt-6-luna(?:-pro)?(?:[-:]|$)/.test(config.modelId) ? { temperature: config.temperature } : {}), max_tokens: config.maxTokens, provider: { data_collection: 'deny', require_parameters: true }, response_format: { type: 'json_schema', json_schema: { name: 'classkru_build_specification', strict: true, schema: buildSpecificationSchema } } })
+          body: JSON.stringify(requestBody)
         });
       } catch (error) {
         const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
         logProviderFailure(logger, { kind: timedOut ? 'timeout' : 'network' });
-        throw Object.assign(codedError(timedOut ? 'prompt_architect_timeout' : 'prompt_architect_provider_unavailable'), { attempts });
+        const code=timedOut ? 'prompt_architect_timeout' : 'prompt_architect_provider_unavailable'; await finishCall?.({errorCode:code});
+        throw Object.assign(codedError(code), { attempts });
       }
       const payload = await response.json().catch(() => null);
+      const responseReceivedAt=new Date().toISOString();
       if (!response.ok) {
         const status = Number.isInteger(response.status) && response.status >= 100 && response.status <= 599 ? response.status : null;
         const diagnostic = { kind: 'http', status, ...classifyProviderFailure(payload?.error) };
@@ -116,7 +122,8 @@ function createOpenRouterProvider({ fetchImpl = globalThis.fetch, logger = conso
           if (value !== null) diagnostic[`upstream_${field}`] = value;
         }
         logProviderFailure(logger, diagnostic);
-        throw Object.assign(codedError(response.status === 429 ? 'prompt_architect_rate_limited' : 'prompt_architect_provider_unavailable'), { attempts });
+        const code=response.status === 429 ? 'prompt_architect_rate_limited' : 'prompt_architect_provider_unavailable'; await finishCall?.({response,payload,errorCode:code,responseReceivedAt});
+        throw Object.assign(codedError(code), { attempts });
       }
       const message = payload?.choices?.[0]?.message;
       const content = message?.content;
@@ -134,6 +141,7 @@ function createOpenRouterProvider({ fetchImpl = globalThis.fetch, logger = conso
         if (data === undefined) reason = finishReason === 'length' ? 'truncated_output' : 'invalid_json';
       }
       attempts.push({ reason: reason || 'parsed', finish_reason: finishReason, usage: sanitizeUsage(payload?.usage) });
+      await finishCall?.({response,payload,errorCode:reason?`prompt_architect_${reason}`:null,finishReason,nativeFinishReason:payload?.native_finish_reason,responseReceivedAt});
       if (!reason) return Object.freeze({ data, usage: payload?.usage || null, finishReason, attempts });
       }
       throw Object.assign(codedError('prompt_architect_invalid_response'), { attempts });

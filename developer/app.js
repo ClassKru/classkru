@@ -1,6 +1,6 @@
 'use strict';
 
-const state = { view: 'overview', overview: null, business: null, businessAccountSort: 'registered', reports: [], billing: null, studioMedia: null, ideas: { biggy: [], petchpetch: [] }, mediaModels: null, mediaCatalog: { text: [], image: [] } };
+const state = { view: 'overview', overview: null, business: null, businessAccountSort: 'registered', reports: [], billing: null, studioMedia: null, v2Media: null, v5Benchmarks: null, benchmarkPage: 1, benchmarkSelected: new Set(), ideas: { biggy: [], petchpetch: [] }, mediaModels: null, mediaCatalog: { text: [], image: [] } };
 const byId = id => document.getElementById(id);
 const ui = {
   loginView: byId('login-view'), consoleView: byId('console-view'), loginForm: byId('login-form'),
@@ -14,7 +14,8 @@ const ui = {
   modalTitle: byId('detail-title'), modalContent: byId('detail-content'), closeModal: byId('close-modal')
   ,billingSummary: byId('billing-summary'), billingTable: byId('billing-table'), billingSalesTable: byId('billing-sales-table'),
   mediaModelsForm: byId('media-models-form'), mediaModelsUpdated: byId('media-models-updated'), mediaModelCatalogKind: byId('media-model-catalog-kind'), mediaModelSearch: byId('media-model-search'), mediaModelRefresh: byId('media-model-refresh'), mediaPlannerModel: byId('media-planner-model'), mediaBuilderModel: byId('media-builder-model'), mediaImageModel: byId('media-image-model'), mediaModelSave: byId('media-model-save'), mediaModelSaveStatus: byId('media-model-save-status'),
-  businessSummary: byId('business-summary'), businessAvailable: byId('business-available'), businessFuture: byId('business-future'), businessUpdated: byId('business-updated'), businessAccountList: byId('business-account-list'), usageSearch: byId('usage-search'), usageFilter: byId('usage-filter'), usageList: byId('usage-list'), usageCount: byId('usage-count'), usageUpdated: byId('usage-updated'), studioMediaRows: byId('studio-media-rows'), studioMediaCount: byId('studio-media-count'), studioMediaUpdated: byId('studio-media-updated'), studioMediaRefresh: byId('studio-media-refresh')
+  businessSummary: byId('business-summary'), businessAvailable: byId('business-available'), businessFuture: byId('business-future'), businessUpdated: byId('business-updated'), businessAccountList: byId('business-account-list'), usageSearch: byId('usage-search'), usageFilter: byId('usage-filter'), usageList: byId('usage-list'), usageCount: byId('usage-count'), usageUpdated: byId('usage-updated'), studioMediaRows: byId('studio-media-rows'), studioMediaCount: byId('studio-media-count'), studioMediaUpdated: byId('studio-media-updated'), studioMediaRefresh: byId('studio-media-refresh'), v2MediaRows: byId('v2-media-rows'), v2MediaCount: byId('v2-media-count'), v2MediaUpdated: byId('v2-media-updated'), v2MediaRefresh: byId('v2-media-refresh'),
+  benchmarkRows: byId('v5-benchmark-rows'), benchmarkSummary: byId('v5-benchmark-summary'), benchmarkCharts: byId('v5-benchmark-charts'), benchmarkFilters: byId('v5-benchmark-filters'), benchmarkUpdated: byId('v5-benchmark-updated'), benchmarkCount: byId('v5-benchmark-count'), benchmarkPage: byId('v5-benchmark-page'), benchmarkPrev: byId('v5-benchmark-prev'), benchmarkNext: byId('v5-benchmark-next'), benchmarkRefresh: byId('v5-benchmark-refresh'), benchmarkSelectPage: byId('v5-benchmark-select-page'), benchmarkReset: byId('v5-benchmark-reset')
 };
 
 const STATUS_LABELS = Object.freeze({ new: 'ใหม่', reviewing: 'กำลังตรวจสอบ', resolved: 'แก้ไขแล้ว', closed: 'ปิดรายการ' });
@@ -701,6 +702,466 @@ async function loadStudioMedia() {
   }
 }
 
+function metricText(value, suffix = '') {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) return '—';
+  return `${Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 })}${suffix}`;
+}
+
+function renderBenchmarkSummary(summary = {}) {
+  const percent = value => value == null ? '—' : `${(Number(value) * 100).toFixed(1)}%`;
+  const cost = value => value == null ? '—' : `$${Number(value).toFixed(5)}`;
+  const cards = [
+    ['Total Experiments', summary.totalExperiments, 'total'],
+    ['Generation Success', percent(summary.generationSuccessRate), 'success'],
+    ['Runtime Success', percent(summary.runtimeSuccessRate), 'runtime'],
+    ['Timeout Rate', percent(summary.timeoutRate), 'timeout'],
+    ['Average Generation Time', metricText(summary.averageGenerationTimeMs, ' ms'), 'time'],
+    ['Average Input Tokens', metricText(summary.averageInputTokens), 'tokens'],
+    ['Average Output Tokens', metricText(summary.averageOutputTokens), 'tokens'],
+    ['Average API Cost', cost(summary.averageApiCost), 'cost'],
+    ['Total Complete API Cost', cost(summary.totalApiCost), 'cost'],
+    ['Average FPS', metricText(summary.averageFps), 'fps'],
+    ['Average Visual Quality', metricText(summary.averageVisualQuality, ' / 10'), 'quality']
+  ];
+  ui.benchmarkSummary.replaceChildren();
+  cards.forEach(([label, value, type]) => {
+    const card = element('article', `summary-card benchmark-${type}`);
+    card.append(element('span', '', label), element('strong', '', value ?? '—'));
+    ui.benchmarkSummary.append(card);
+  });
+}
+
+function svgElement(name, attributes = {}, text = null) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, String(value));
+  if (text !== null) node.textContent = String(text);
+  return node;
+}
+
+function renderBarChart(title, items, valueKey, formatter = value => metricText(value)) {
+  const figure = element('figure', 'benchmark-chart');
+  figure.append(element('figcaption', '', title));
+  const values = (items || []).filter(item => item[valueKey] !== null && item[valueKey] !== undefined && item[valueKey] !== '').map(item => ({ ...item, value: Number(item[valueKey]) })).filter(item => Number.isFinite(item.value));
+  if (!values.length) { figure.append(element('p', 'benchmark-chart-empty', 'ยังไม่มีข้อมูลที่วัดได้')); return figure; }
+  const shown = values.slice(0, 8), max = Math.max(...shown.map(item => item.value), 0.000001);
+  const height = 38 * shown.length + 14, svg = svgElement('svg', { viewBox: `0 0 720 ${height}`, role: 'img', 'aria-label': title });
+  shown.forEach((item, index) => {
+    const y = index * 38 + 20, label = String(item.title || item.stage || item.jobId || 'Experiment').slice(0, 22);
+    svg.append(svgElement('text', { x: 0, y, class: 'chart-label' }, label));
+    svg.append(svgElement('rect', { x: 178, y: y - 13, width: Math.max(2, 420 * item.value / max), height: 20, rx: 5, class: 'chart-bar' }));
+    svg.append(svgElement('text', { x: 610, y, class: 'chart-value' }, formatter(item.value)));
+    svg.append(svgElement('title', {}, `${item.title || item.stage || item.jobId || 'Experiment'} · ${formatter(item.value)}`));
+  });
+  figure.append(svg);
+  return figure;
+}
+
+function renderScatterChart(title, rows, xKey, yKey, xLabel, yLabel) {
+  const figure = element('figure', 'benchmark-chart benchmark-scatter');
+  figure.append(element('figcaption', '', title));
+  const values = (rows || []).filter(row => row[xKey] != null && row[yKey] != null).map(row => ({ ...row, x: Number(row[xKey]), y: Number(row[yKey]) })).filter(row => Number.isFinite(row.x) && Number.isFinite(row.y));
+  if (!values.length) { figure.append(element('p', 'benchmark-chart-empty', 'ยังไม่มีข้อมูลที่วัดได้')); return figure; }
+  const maxX = Math.max(...values.map(row => row.x), 1), maxY = Math.max(...values.map(row => row.y), 1);
+  const svg = svgElement('svg', { viewBox: '0 0 420 220', role: 'img', 'aria-label': `${title}: ${xLabel} เทียบกับ ${yLabel}` });
+  svg.append(svgElement('path', { d: 'M38 12 V182 H405', class: 'chart-axis' }));
+  values.slice(0, 60).forEach(row => {
+    const cx = 40 + 360 * row.x / maxX, cy = 180 - 160 * row.y / maxY;
+    const circle = svgElement('circle', { cx, cy, r: 5, class: 'chart-point' });
+    circle.append(svgElement('title', {}, `${row.title || row.jobId}: ${xLabel} ${metricText(row.x)}, ${yLabel} ${metricText(row.y)}`));
+    svg.append(circle);
+  });
+  svg.append(svgElement('text', { x: 40, y: 207, class: 'chart-axis-label' }, xLabel));
+  svg.append(svgElement('text', { x: 45, y: 12, class: 'chart-axis-label' }, yLabel));
+  figure.append(svg);
+  return figure;
+}
+
+function renderBenchmarkCharts(data = {}) {
+  const rows = data.charts?.rows || [];
+  const stageTokens = Object.entries(data.charts?.stageTokens || {}).filter(([, values]) => values.known > 0).map(([stage, values]) => ({ stage, title: stage, value: values.input + values.output }));
+  const counts = data.charts?.statusCounts || {};
+  const statuses = [
+    { title: 'Generation สำเร็จ', value: counts.generation_success || 0 },
+    { title: 'Generation ผิดพลาด', value: counts.generation_failure || 0 },
+    { title: 'Runtime สำเร็จ', value: counts.runtime_success || 0 },
+    { title: 'Runtime ผิดพลาด', value: counts.runtime_failure || 0 },
+    { title: 'หมดเวลา', value: counts.runtime_timeout || 0 }
+  ];
+  ui.benchmarkCharts.replaceChildren(
+    renderBarChart('Generation Time by Experiment', rows.map(row => ({ ...row, title: row.title, value: row.generationTimeMs })), 'value', value => metricText(value, ' ms')),
+    renderBarChart('API Cost by Experiment', rows.map(row => ({ ...row, title: row.title, value: row.apiCost })), 'value', value => `$${value.toFixed(5)}`),
+    renderBarChart('FPS by Experiment', rows.map(row => ({ ...row, title: row.title, value: row.averageFps })), 'value', value => metricText(value, ' FPS')),
+    renderBarChart('Reported Token Usage by Stage', stageTokens, 'value', value => metricText(value, ' tokens')),
+    renderScatterChart('Visual Quality vs API Cost', rows, 'apiCost', 'visualQuality', 'API Cost (USD)', 'Quality / 10'),
+    renderScatterChart('Visual Quality vs Generation Time', rows, 'generationTimeMs', 'visualQuality', 'Generation Time (ms)', 'Quality / 10'),
+    renderScatterChart('Runtime Complexity vs Performance', rows, 'drawCalls', 'averageFps', 'Draw Calls', 'Average FPS'),
+    renderBarChart('Success and Failure Distribution', statuses, 'value')
+  );
+}
+
+function setOptions(select, values) {
+  const previous = select.value;
+  select.replaceChildren(new Option('ทั้งหมด', ''));
+  (values || []).forEach(value => select.add(new Option(value, value)));
+  if ([...select.options].some(option => option.value === previous)) select.value = previous;
+}
+
+function benchmarkQuery(page = state.benchmarkPage) {
+  const params = new URLSearchParams({ resource: 'v5-benchmarks', page: String(page) });
+  for (const [key, value] of new FormData(ui.benchmarkFilters).entries()) if (String(value).trim()) params.set(key, String(value).trim());
+  return params;
+}
+
+function renderBenchmarkRows(data) {
+  ui.benchmarkRows.replaceChildren();
+  const rows = data.rows || [];
+  if (!rows.length) {
+    const tr = document.createElement('tr'); const td = element('td', 'empty-state', 'ไม่พบงานที่ตรงกับตัวกรอง');
+    td.colSpan = 10; tr.append(td); ui.benchmarkRows.append(tr);
+  }
+  for (const row of rows) {
+    const tr = document.createElement('tr');
+    const selectCell = document.createElement('td'), checkbox = document.createElement('input');
+    checkbox.type = 'checkbox'; checkbox.checked = state.benchmarkSelected.has(row.jobId); checkbox.setAttribute('aria-label', `เลือก ${row.title}`);
+    checkbox.addEventListener('change', () => {
+      if (checkbox.checked) state.benchmarkSelected.add(row.jobId); else state.benchmarkSelected.delete(row.jobId);
+      updateBenchmarkExportButtons();
+    });
+    selectCell.append(checkbox);
+    const title = element('td', 'benchmark-row-title');
+    title.append(element('strong', '', row.testName || row.title), element('small', '', `${row.title} · ${formatDate(row.createdAt, true)} · ${String(row.jobId).slice(0, 8)}`));
+    const measured = element('td', 'benchmark-row-metrics', `${metricText(row.metrics?.generationTimeMs, ' ms')} total · ${metricText(row.metrics?.aiCallTimeMs, ' ms')} AI · ${metricText(row.metrics?.inputTokens)} in / ${metricText(row.metrics?.outputTokens)} out · ${row.metrics?.apiCost == null ? '—' : '$' + Number(row.metrics.apiCost).toFixed(5)}`);
+    const quality = element('td', 'benchmark-row-metrics', `${metricText(row.metrics?.averageFps, ' FPS')} · ${metricText(row.metrics?.visualQuality, ' / 10')}`);
+    const revision = element('td', 'benchmark-row-metrics', row.creationMode === 'revision' ? `Rev ${String(row.revisionId || row.jobId).slice(0, 8)} ← ${String(row.parentRevisionId || '—').slice(0, 8)}` : row.creationMode ? 'สร้างใหม่' : '—');
+    const action = document.createElement('td'), button = element('button', 'row-button', 'ดูข้อมูล');
+    button.type = 'button'; button.addEventListener('click', () => void openBenchmarkDetail(row.jobId));
+    action.append(button);
+    tr.append(selectCell, element('td', 'v2-media-user', row.teacher || '—'), title, element('td', '', row.category || '—'), statusPill(row.generationStatus), element('td', '', row.runtimeStatus || '—'), measured, quality, revision, action);
+    ui.benchmarkRows.append(tr);
+  }
+  const page = data.page || 1, pages = Math.max(1, Math.ceil((data.totalRows || 0) / (data.pageSize || 100)));
+  const coverageNote = data.dataCoverage?.limited ? ' · รายงานข้อมูลล่าสุดสูงสุด 5,000 แถวต่อ Table' : '';
+  ui.benchmarkCount.textContent = `พบ ${Number(data.totalRows || 0).toLocaleString('th-TH')} งาน · เลือก ${state.benchmarkSelected.size} งาน · แสดงหน้า ${page}${coverageNote}`;
+  ui.benchmarkPage.textContent = `หน้า ${page} / ${pages}`;
+  ui.benchmarkPrev.disabled = page <= 1; ui.benchmarkNext.disabled = page >= pages;
+  ui.benchmarkSelectPage.checked = rows.length > 0 && rows.every(row => state.benchmarkSelected.has(row.jobId));
+  ui.benchmarkSelectPage.indeterminate = rows.some(row => state.benchmarkSelected.has(row.jobId)) && !ui.benchmarkSelectPage.checked;
+  updateBenchmarkExportButtons();
+}
+
+function updateBenchmarkExportButtons() {
+  const selected = state.benchmarkSelected.size || (state.v5Benchmarks?.rows || []).length;
+  document.querySelector('[data-benchmark-export="html"]').disabled = selected !== 1;
+}
+
+async function loadV5Benchmarks() {
+  ui.globalStatus.textContent = 'กำลังโหลดข้อมูล Runtime Benchmark…';
+  ui.benchmarkRefresh.disabled = true;
+  try {
+    const data = await request(`/api/dev/data?${benchmarkQuery().toString()}`);
+    state.v5Benchmarks = data;
+    renderBenchmarkSummary(data.summary);
+    renderBenchmarkCharts(data);
+    renderBenchmarkRows(data);
+    for (const [key, values] of Object.entries(data.filters || {})) {
+      const select = ui.benchmarkFilters.querySelector(`[name="${key === 'engines' ? 'engine' : key.replace(/s$/, '')}"]`);
+      if (select) setOptions(select, values);
+    }
+    ui.benchmarkUpdated.textContent = `อัปเดต ${formatDate(data.generatedAt, true)}`;
+    ui.globalStatus.textContent = '';
+  } catch (error) {
+    if (error.status === 401) handleDataError(error);
+    else ui.globalStatus.textContent = error.status === 503
+      ? 'ยังไม่พบตาราง Benchmark กรุณารัน migration 202611300001_interactive_v5_benchmark.sql'
+      : 'โหลดข้อมูล V5 Benchmark ไม่สำเร็จ กรุณาตรวจการตั้งค่า Database และ Storage';
+  } finally { ui.benchmarkRefresh.disabled = false; }
+}
+
+function detailField(container, label, value, pre = false) {
+  const box = element('div', 'detail-field'); box.append(element('span', '', label));
+  box.append(element(pre ? 'pre' : 'p', '', value == null || value === '' ? '—' : typeof value === 'string' ? value : JSON.stringify(value, null, 2)));
+  container.append(box); return box;
+}
+
+function makeEvaluationForm(detail) {
+  const form = element('form', 'benchmark-evaluation-form');
+  form.append(element('h3', '', 'Human Evaluation · คะแนนจากผู้ทดลอง'));
+  const existing = detail.evaluations?.[0]?.evaluation || {};
+  const scores = [
+    ['visual_quality','Visual Quality'],['modeling_3d_quality','3D Modeling Quality'],['animation_quality','Animation Quality'],
+    ['interaction_quality','Interaction Quality'],['ux_ui_quality','UX/UI Quality'],['scientific_accuracy','Scientific Accuracy'],
+    ['runtime_stability','Runtime Stability'],['overall_quality','Overall Quality']
+  ];
+  const grid = element('div', 'benchmark-score-grid');
+  for (const [key, label] of scores) {
+    const field = element('label', 'benchmark-score-field'); field.append(element('span', '', label));
+    const select = document.createElement('select'); select.name = key; select.append(new Option('N/A', 'na'));
+    for (let score = 1; score <= 10; score++) select.add(new Option(String(score), String(score)));
+    const value = existing.scores?.[key]; select.value = value == null ? 'na' : String(value);
+    field.append(select); grid.append(field);
+  }
+  form.append(grid);
+  const textFields = [['strengths','สิ่งที่ทำได้ดี'],['issues','ปัญหาที่พบ'],['observed_errors','ข้อผิดพลาดที่สังเกตได้'],['improvements','สิ่งที่ต้องปรับปรุง'],['summary','สรุปผลการทดลอง']];
+  const existingName = { observed_errors:'observed_errors' };
+  for (const [key, label] of textFields) {
+    const field = element('label', 'benchmark-evaluation-text'); field.append(element('span', '', label));
+    const input = document.createElement('textarea'); input.name = existingName[key] || key; input.rows = key === 'summary' ? 3 : 2; input.maxLength = key === 'summary' ? 3000 : 2000; input.value = existing[key] || '';
+    field.append(input); form.append(field);
+  }
+  const passField = element('label', 'benchmark-evaluation-text'); passField.append(element('span', '', 'ผ่านเกณฑ์ที่ตั้งไว้'));
+  const pass = document.createElement('select'); pass.name = 'passed'; pass.append(new Option('ยังไม่ประเมิน', ''), new Option('ผ่าน', 'true'), new Option('ไม่ผ่าน', 'false')); pass.value = existing.passed === true ? 'true' : existing.passed === false ? 'false' : '';
+  passField.append(pass); form.append(passField);
+  const submit = element('button', 'secondary-button', 'บันทึกผลประเมิน'); submit.type = 'submit'; form.append(submit);
+  form.addEventListener('submit', async event => {
+    event.preventDefault(); submit.disabled = true;
+    const values = Object.fromEntries(new FormData(form).entries());
+    const evaluation = { scores: Object.fromEntries(scores.map(([key]) => [key, values[key] === 'na' ? null : Number(values[key])])), strengths:values.strengths, issues:values.issues, observed_errors:values.observed_errors, improvements:values.improvements, summary:values.summary, passed:values.passed === '' ? null : values.passed === 'true' };
+    try {
+      await request('/api/dev/data?resource=v5-evaluation', { method:'POST', body:JSON.stringify({ job_id:detail.job.jobId, evaluation }) });
+      submit.textContent = 'บันทึกแล้ว';
+    } catch (error) {
+      submit.textContent = error.status === 401 ? 'Session หมดอายุ' : 'บันทึกไม่สำเร็จ';
+      if (error.status === 401) handleDataError(error);
+    } finally { submit.disabled = false; }
+  });
+  return form;
+}
+
+function renderBenchmarkDetail(detail) {
+  const row = detail.job;
+  ui.modalTitle.textContent = row.testName || row.title || 'รายละเอียด V5 Benchmark';
+  ui.modalContent.replaceChildren();
+  if (!detail.available) {
+    detailField(ui.modalContent, 'สถานะข้อมูล', detail.notice || 'งานนี้ไม่มี Benchmark Log ย้อนหลัง');
+    detailField(ui.modalContent, 'งาน', `${row.title} · ${row.teacher} · ${formatDate(row.createdAt, true)}`);
+    const actions = element('div', 'benchmark-detail-actions');
+    if (row.generationStatus === 'succeeded' && row.artifact?.id) {
+      const preview = element('a', 'secondary-button', 'เปิด Runtime Preview'); preview.href = `/api/dev/preview?job_id=${encodeURIComponent(row.jobId)}`; preview.target = '_blank'; preview.rel = 'noopener noreferrer'; actions.append(preview);
+    }
+    if (detail.artifact?.html) {
+      const download = element('button', 'secondary-button', 'ดาวน์โหลด Generated HTML'); download.type = 'button';
+      download.addEventListener('click', () => downloadFile(`classkru-v5-${row.jobId}.html`, detail.artifact.html, 'text/html;charset=utf-8'));
+      actions.append(download);
+    }
+    if (actions.childElementCount) ui.modalContent.append(actions);
+    ui.modal.hidden = false; ui.closeModal.focus(); return;
+  }
+  const identity = detail.identity;
+  detailField(ui.modalContent, 'Experiment Identity', {
+    experiment_id:identity.experiment_id, test_name:identity.test_name, test_category:identity.test_category,
+    experiment_group_id:identity.experiment_group_id, attempt_number:identity.attempt_number,
+    creation_mode:identity.creation_mode, job_id:identity.job_id, media_id:identity.media_id,
+    revision_id:identity.revision_id, parent_revision_id:identity.parent_revision_id,
+    runtime_version:identity.runtime_version, status:identity.status,
+    created_at:identity.created_at, completed_at:identity.completed_at
+  }, true);
+  const actionRow = element('div', 'benchmark-detail-actions');
+  if (row.generationStatus === 'succeeded' && row.artifact?.id) {
+    const preview = element('a', 'secondary-button', 'เปิด Runtime Preview'); preview.href = `/api/dev/preview?job_id=${encodeURIComponent(row.jobId)}`; preview.target = '_blank'; preview.rel = 'noopener noreferrer'; actionRow.append(preview);
+  }
+  if (detail.artifact?.html) {
+    const download = element('button', 'secondary-button', 'ดาวน์โหลด Generated HTML'); download.type = 'button';
+    download.addEventListener('click', () => downloadFile(`classkru-v5-${row.jobId}.html`, detail.artifact.html, 'text/html;charset=utf-8'));
+    actionRow.append(download);
+  }
+  const groupExport = element('button', 'secondary-button', 'Export Experiment Group'); groupExport.type = 'button';
+  groupExport.addEventListener('click', () => void exportExperimentGroup(identity.experiment_group_id));
+  actionRow.append(groupExport); ui.modalContent.append(actionRow);
+  detailField(ui.modalContent, 'Generated Artifact Metrics', {
+    ...(identity.artifact_metadata || {}), html_size_bytes:row.artifact?.htmlSizeBytes ?? identity.artifact_metadata?.html_size_bytes,
+    content_hash:row.artifact?.contentHash || identity.artifact_metadata?.content_hash,
+    generation_status:row.generationStatus, runtime_status:row.runtimeStatus
+  }, true);
+  detailField(ui.modalContent, 'บทสรุป Token / Cost / Runtime', row.metrics, true);
+
+  const callsTitle = element('h3', 'benchmark-detail-heading', `AI Generation Calls · ${detail.calls?.length || 0}`);
+  ui.modalContent.append(callsTitle);
+  const callTable = document.createElement('table'); callTable.className = 'benchmark-call-table';
+  const head = document.createElement('thead'), hr = document.createElement('tr');
+  ['Stage','Model / Provider','Request','เวลา','Token in/out','Cost','Finish / Error'].forEach(value => hr.append(element('th', '', value)));
+  head.append(hr); callTable.append(head);
+  const body = document.createElement('tbody');
+  for (const call of detail.calls || []) {
+    const tr = document.createElement('tr');
+    tr.append(element('td', '', `${call.stage} · #${call.call_attempt_number || call.attempt_number || 1}`));
+    tr.append(element('td', '', `${call.model_id || call.requested_model_id || '—'} · ${call.provider || '—'}`));
+    tr.append(element('td', '', `${call.request_id} · ${call.provider_request_id || 'no provider request id'}`));
+    tr.append(element('td', '', metricText(call.duration_ms, ' ms')));
+    tr.append(element('td', '', `${call.input_tokens ?? '—'} / ${call.output_tokens ?? '—'} · ${call.usage_available ? 'reported' : 'unavailable'}`));
+    tr.append(element('td', '', call.api_cost == null ? '—' : `${call.api_cost} ${call.cost_currency || ''}`));
+    tr.append(element('td', '', `${call.status || '—'} · ${call.finish_reason || call.native_finish_reason || '—'} · ${call.error_code || '—'}`)); body.append(tr);
+    if (call.prompt_payload) {
+      const details = document.createElement('details'); details.className = 'benchmark-prompt-capture';
+      details.append(element('summary', '', `Captured Prompt · ${call.stage} · ${call.prompt_size_bytes || 0} bytes · ${call.prompt_hash || ''}`));
+      details.append(element('pre', '', JSON.stringify(call.prompt_payload, null, 2))); ui.modalContent.append(details);
+    } else {
+      const meta = element('p', 'benchmark-prompt-hash', `Prompt ${call.prompt_hash || '—'} · ${call.prompt_size_bytes == null ? 'ขนาดไม่พร้อม' : metricText(call.prompt_size_bytes, ' bytes')} · ไม่ได้เก็บฉบับเต็ม`);
+      ui.modalContent.append(meta);
+    }
+  }
+  if (!detail.calls?.length) {
+    const tr = document.createElement('tr'), td = element('td', 'empty-state', 'ยังไม่มี API Call Log');
+    td.colSpan = 7; tr.append(td); body.append(tr);
+  }
+  callTable.append(body); const callShell = element('div', 'table-shell benchmark-call-shell'); callShell.append(callTable); ui.modalContent.append(callShell);
+
+  ui.modalContent.append(element('h3', 'benchmark-detail-heading', `Runtime Telemetry · ${detail.runtimes?.length || 0} Session`));
+  if (!detail.runtimes?.length) detailField(ui.modalContent, 'Runtime Status', 'Not Observed · ยังไม่มีสัญญาณยืนยันการเปิด Preview');
+  for (const runtime of detail.runtimes || []) {
+    detailField(ui.modalContent, `Runtime ${runtime.runtime_session_id} · ${runtime.runtime_status}`, {
+      runtime_started_at:runtime.runtime_started_at, first_render_time_ms:runtime.first_render_time_ms,
+      runtime_ready_time_ms:runtime.runtime_ready_time_ms, average_fps:runtime.average_fps,
+      median_fps:runtime.median_fps, frame_time_p95_ms:runtime.frame_time_p95_ms,
+      frame_time_max_ms:runtime.frame_time_max_ms, renderer_type:runtime.renderer_type,
+      webgl_context_status:runtime.webgl_context_status, webgl_context_lost_count:runtime.webgl_context_lost_count,
+      draw_calls:runtime.draw_calls, triangles:runtime.triangles, points:runtime.points, lines:runtime.lines,
+      geometry_count:runtime.geometry_count, texture_count:runtime.texture_count,
+      scene_object_count:runtime.scene_object_count, measurement_state:runtime.measurement_state,
+      measurement_duration_ms:runtime.measurement_duration_ms, frame_metrics_by_state:runtime.frame_metrics_by_state,
+      viewport:runtime.viewport,
+      device_pixel_ratio:runtime.device_pixel_ratio, browser_info:runtime.browser_info,
+      metric_availability:runtime.metric_availability, errors:runtime.errors, fallback_status:runtime.fallback_status
+    }, true);
+  }
+  if (detail.comparison?.length) {
+    ui.modalContent.append(element('h3', 'benchmark-detail-heading', 'Revision Comparison'));
+    const compare = document.createElement('table'); compare.className = 'benchmark-call-table';
+    const compareBody = document.createElement('tbody');
+    const compareHead = document.createElement('tr');
+    ['Attempt / Revision','Status','HTML bytes','Token In/Out','API Cost','Total / AI Time','FPS','Draw Calls','Quality','Errors'].forEach(value => compareHead.append(element('th', '', value)));
+    const compareHeadGroup = document.createElement('thead'); compareHeadGroup.append(compareHead); compare.append(compareHeadGroup);
+    for (const item of detail.comparison) {
+      const m = item.metrics || {}, tr = document.createElement('tr');
+      [`#${item.attempt_number || '—'} · ${String(item.revision_id || item.job_id || '').slice(0, 8)}`,
+        `${item.status || '—'} · ${m.runtime_status || '—'}`, metricText(item.artifact_metadata?.html_size_bytes, ' bytes'),
+        `${metricText(m.input_tokens)} / ${metricText(m.output_tokens)}`, m.api_cost == null ? '—' : `$${Number(m.api_cost).toFixed(5)}`,
+        `${metricText(m.generation_time_ms, ' ms')} / ${metricText(m.ai_call_time_ms, ' ms')}`, metricText(m.average_fps), metricText(m.draw_calls),
+        metricText(m.overall_quality), metricText(m.error_count)].forEach(value => tr.append(element('td', '', value)));
+      compareBody.append(tr);
+    }
+    compare.append(compareBody); const compareShell = element('div', 'table-shell benchmark-call-shell'); compareShell.append(compare); ui.modalContent.append(compareShell);
+  }
+  ui.modalContent.append(makeEvaluationForm(detail));
+  ui.modal.hidden = false; ui.closeModal.focus();
+}
+
+async function openBenchmarkDetail(jobId) {
+  ui.modalTitle.textContent = 'กำลังโหลดข้อมูลการทดลอง…'; ui.modalContent.replaceChildren(); ui.modal.hidden = false;
+  try {
+    const detail = await request(`/api/dev/data?resource=v5-benchmark-detail&job_id=${encodeURIComponent(jobId)}`);
+    renderBenchmarkDetail(detail);
+  } catch (error) {
+    ui.modal.hidden = true;
+    if (error.status === 401) handleDataError(error); else ui.globalStatus.textContent = 'โหลดรายละเอียดการทดลองไม่สำเร็จ';
+  }
+}
+
+function downloadFile(filename, content, type) {
+  const link = document.createElement('a'); const url = URL.createObjectURL(new Blob([content], { type }));
+  link.href = url; link.download = filename; link.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+function csvValue(value) {
+  const text = value == null ? '' : String(value);
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+function selectedBenchmarkIds() {
+  if (state.benchmarkSelected.size) return [...state.benchmarkSelected];
+  return (state.v5Benchmarks?.rows || []).map(row => row.jobId);
+}
+
+function summarizeBenchmarkDetails(details) {
+  const rows = details.map(detail => detail.job || {});
+  const average = key => {
+    const values = rows.map(row => row.metrics?.[key]).filter(value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value))).map(Number);
+    return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+  };
+  const costRows = rows.map(row => row.metrics?.apiCost).filter(value => value != null && Number.isFinite(Number(value)));
+  const observedRuntime = rows.filter(row => !['not_observed','unknown'].includes(row.runtimeStatus));
+  const successfulGeneration = rows.filter(row => ['succeeded','generation_succeeded'].includes(row.generationStatus));
+  return {
+    totalExperiments:rows.length,
+    generationSuccessRate:rows.length ? successfulGeneration.length / rows.length : null,
+    runtimeSuccessRate:observedRuntime.length ? observedRuntime.filter(row => row.runtimeStatus === 'success').length / observedRuntime.length : null,
+    timeoutRate:rows.length ? rows.filter(row => row.runtimeStatus === 'timeout' || /timeout/i.test(row.generationErrorCode || '')).length / rows.length : null,
+    averageGenerationTimeMs:average('generationTimeMs'), averageInputTokens:average('inputTokens'),
+    averageOutputTokens:average('outputTokens'), averageApiCost:costRows.length ? costRows.reduce((sum,value)=>sum+Number(value),0)/costRows.length : null,
+    totalApiCost:costRows.length ? costRows.reduce((sum,value)=>sum+Number(value),0) : null,
+    experimentsWithReportedCost:costRows.length, experimentsWithoutReportedCost:rows.length-costRows.length,
+    averageFps:average('averageFps'), averageVisualQuality:average('visualQuality')
+  };
+}
+
+async function loadBenchmarkDetails(jobIds) {
+  const details = [];
+  for (let offset = 0; offset < jobIds.length; offset += 4) {
+    const chunk = jobIds.slice(offset, offset + 4);
+    details.push(...await Promise.all(chunk.map(jobId => request(`/api/dev/data?resource=v5-benchmark-detail&job_id=${encodeURIComponent(jobId)}`))));
+  }
+  return details;
+}
+
+async function exportBenchmarks(format, overrideIds = null) {
+  const ids = overrideIds || selectedBenchmarkIds();
+  if (!ids.length) { ui.globalStatus.textContent = 'กรุณาเลือกงานที่ต้องการ Export'; return; }
+  if (format === 'html' && ids.length !== 1) { ui.globalStatus.textContent = 'Generated HTML ต้องเลือกเพียงหนึ่งงาน'; return; }
+  ui.globalStatus.textContent = `กำลังเตรียม Export ${ids.length} งาน…`;
+  try {
+    const details = await loadBenchmarkDetails(ids);
+    if (format === 'html') {
+      const detail = details[0];
+      if (!detail.artifact?.html) throw new Error('artifact_not_available');
+      downloadFile(`classkru-v5-${detail.job.jobId}.html`, detail.artifact.html, 'text/html;charset=utf-8');
+    } else if (format === 'csv') {
+      const columns = ['job_id','experiment_id','group_id','attempt','category','creation_mode','revision_id','parent_revision_id','generation_status','generation_time_ms','ai_call_time_ms','artifact_id','html_size_bytes','engine','stage','request_id','provider_request_id','requested_model_id','model_id','provider','call_attempt_number','retry_count','call_status','request_started_at','response_received_at','duration_ms','http_status','input_tokens','output_tokens','reasoning_tokens','cached_tokens','total_tokens','api_cost','currency','finish_reason','native_finish_reason','error_code','timeout_status','runtime_status','runtime_ready_time_ms','first_render_time_ms','average_fps','draw_calls','triangles','quality_score','prompt_hash'];
+      const lines = [columns.join(',')];
+      for (const detail of details) {
+        const job = detail.job, identity = detail.identity || {}, evalScore = detail.evaluations?.[0]?.evaluation?.scores?.overall_quality;
+        const calls = detail.calls?.length ? detail.calls : [null];
+        for (const call of calls) {
+          const runtime = detail.runtimes?.[0] || {};
+          const values = [job.jobId,identity.experiment_id,identity.experiment_group_id,identity.attempt_number,identity.test_category,identity.creation_mode,identity.revision_id,identity.parent_revision_id,job.generationStatus,job.metrics?.generationTimeMs,job.metrics?.aiCallTimeMs,job.artifact?.id,job.artifact?.htmlSizeBytes,job.artifact?.engine,call?.stage,call?.request_id,call?.provider_request_id,call?.requested_model_id,call?.model_id,call?.provider,call?.call_attempt_number,call?.retry_count,call?.status,call?.request_started_at,call?.response_received_at,call?.duration_ms,call?.http_status,call?.input_tokens,call?.output_tokens,call?.reasoning_tokens,call?.cached_tokens,call?.total_tokens,call?.api_cost,call?.cost_currency,call?.finish_reason,call?.native_finish_reason,call?.error_code,call?.timeout_status,runtime.runtime_status,runtime.runtime_ready_time_ms,runtime.first_render_time_ms,runtime.average_fps,runtime.draw_calls,runtime.triangles,evalScore,call?.prompt_hash];
+          lines.push(values.map(csvValue).join(','));
+        }
+      }
+      downloadFile('classkru-v5-benchmark.csv', `\uFEFF${lines.join('\r\n')}`, 'text/csv;charset=utf-8');
+    } else {
+      const exportDetails = details.map(detail => {
+        const { teacher:_teacher, taskId:_taskId, ...job } = detail.job || {};
+        return {
+          ...detail, job,
+          runtimes:(detail.runtimes || []).map(({ teacher_id:_teacherId, ...runtime }) => runtime),
+          evaluations:(detail.evaluations || []).map(({ teacher_id:_teacherId, ...evaluation }) => evaluation)
+        };
+      });
+      const benchmarkDetails = exportDetails.filter(item => item.identity);
+      const payload = format === 'summary'
+        ? { exportedAt:new Date().toISOString(), summary:summarizeBenchmarkDetails(details.filter(item => item.available)), experiments:benchmarkDetails.map(item => ({ job:item.job, identity:item.identity, comparison:item.comparison, runtimes:item.runtimes, evaluations:item.evaluations })) }
+        : { exportedAt:new Date().toISOString(), experiments:exportDetails };
+      downloadFile(`classkru-v5-benchmark-${format === 'jsonForGroup' ? 'group' : format}.json`, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
+    }
+    ui.globalStatus.textContent = '';
+  } catch (error) {
+    ui.globalStatus.textContent = error.status === 401 ? 'Session หมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง' : 'Export ไม่สำเร็จ หรือไม่มี Artifact ให้ดาวน์โหลด';
+  }
+}
+
+async function exportExperimentGroup(groupId) {
+  if (!groupId) return;
+  ui.globalStatus.textContent = 'กำลังรวบรวม Revision ใน Experiment Group…';
+  try {
+    const ids = [];
+    for (let page = 1; page <= 100; page++) {
+      const params = new URLSearchParams({ resource:'v5-benchmarks', groupId, page:String(page) });
+      const result = await request(`/api/dev/data?${params}`);
+      ids.push(...(result.rows || []).map(row => row.jobId));
+      if (ids.length >= result.totalRows || !(result.rows || []).length) break;
+    }
+    await exportBenchmarks('jsonForGroup', ids);
+  } catch (_) { ui.globalStatus.textContent = 'Export Experiment Group ไม่สำเร็จ'; }
+}
+
 function handleDataError(error) {
   if (error.status === 401) {
     showLogin('Session หมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง');
@@ -728,6 +1189,8 @@ function switchView(view) {
   if (view === 'billing') loadBilling();
   if (view === 'media-models') loadMediaModels();
   if (view === 'studio-media') loadStudioMedia();
+  if (view === 'v2-media') loadV2Media();
+  if (view === 'v5-benchmark') loadV5Benchmarks();
 }
 
 ui.loginForm.addEventListener('submit', async event => {
@@ -764,6 +1227,21 @@ ui.logout.addEventListener('click', async () => {
 });
 ui.refresh.addEventListener('click', () => switchView(state.view));
 ui.studioMediaRefresh.addEventListener('click', loadStudioMedia);
+ui.v2MediaRefresh.addEventListener('click', loadV2Media);
+ui.benchmarkRefresh.addEventListener('click', loadV5Benchmarks);
+ui.benchmarkFilters.addEventListener('submit', event => { event.preventDefault(); state.benchmarkPage = 1; void loadV5Benchmarks(); });
+ui.benchmarkReset.addEventListener('click', () => { ui.benchmarkFilters.reset(); state.benchmarkPage = 1; void loadV5Benchmarks(); });
+ui.benchmarkPrev.addEventListener('click', () => { if (state.benchmarkPage > 1) { state.benchmarkPage--; void loadV5Benchmarks(); } });
+ui.benchmarkNext.addEventListener('click', () => { state.benchmarkPage++; void loadV5Benchmarks(); });
+ui.benchmarkSelectPage.addEventListener('change', () => {
+  const rows = state.v5Benchmarks?.rows || [];
+  for (const row of rows) {
+    if (ui.benchmarkSelectPage.checked) state.benchmarkSelected.add(row.jobId);
+    else state.benchmarkSelected.delete(row.jobId);
+  }
+  renderBenchmarkRows(state.v5Benchmarks || {});
+});
+document.querySelectorAll('[data-benchmark-export]').forEach(button => button.addEventListener('click', () => void exportBenchmarks(button.dataset.benchmarkExport)));
 ui.reportFilters.addEventListener('submit', event => { event.preventDefault(); loadReports(); });
 ui.usageSearch.addEventListener('input', renderUsage);
 ui.usageFilter.addEventListener('change', renderUsage);

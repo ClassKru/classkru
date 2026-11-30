@@ -13,7 +13,7 @@ function createConversationService({ provider, config, buildRequest: selectedBui
   if (!provider || typeof provider.respond !== 'function') throw new TypeError('conversation_provider_required');
   if (!isConfigured(config)) throw codedError('conversation_ai_not_configured');
 
-  async function reply({ conversation, teacherMessage }) {
+  async function reply({ conversation, teacherMessage, benchmark = null }) {
     const message = String(teacherMessage || '').trim().slice(0, 6000);
     const state = conversation || createConversation();
     if (!message && (!state.card_context || state.turns.length) && !state.idea_discovery_context) throw codedError('teacher_message_required');
@@ -21,7 +21,7 @@ function createConversationService({ provider, config, buildRequest: selectedBui
     const context = state.card_context ? guidance(state.card_context) : null;
     const requestHistory = message ? history : [...history, { role:'teacher', content:state.idea_discovery_context ? 'ช่วยเริ่มสนทนาเพื่อค้นหาไอเดีย โดยยังไม่ได้ระบุหัวข้อหรือบทเรียน' : 'เริ่มช่วยคิดตามแนวทางที่เลือก โดยยังไม่มีหัวข้อจากครู' }];
     const request = selectedBuildRequest({ history:requestHistory, draft: state.draft, maxHistoryTurns: config.maxHistoryTurns, cardContext:context, lessonContext:state.lesson_context || null, ideaDiscoveryContext:state.idea_discovery_context || null, mediaMode:normalizeMediaMode(state.media_mode) });
-    const result = await provider.respond({ config, request });
+    const result = await provider.respond({ config, request, benchmark });
     const response = validateAssistantResponse(result.data);
     const draft = mergeDraft(state.draft, response.brief, { replaceAssumptions:true });
     const suggestedActions = response.suggested_actions.slice(0, config.maxSuggestedActions);
