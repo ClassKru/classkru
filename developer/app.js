@@ -1262,7 +1262,9 @@ ui.mediaModelsForm.addEventListener('submit', saveMediaModels);
 ui.mediaModelRefresh.addEventListener('click', refreshMediaCatalog);
 ui.mediaModelSearch.addEventListener('input', () => { if (state.mediaModels) renderMediaModels(); });
 ui.closeModal.addEventListener('click', () => { ui.modal.hidden = true; });
-ui.modal.addEventListener('click', event => { if (event.target === ui.modal) ui.modal.hidden = true; });
+document.addEventListener('click', event => {
+  if (!ui.modal.hidden && !ui.modal.contains(event.target)) ui.modal.hidden = true;
+}, true);
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && !ui.modal.hidden) ui.modal.hidden = true; });
 document.querySelectorAll('.nav-button').forEach(button => button.addEventListener('click', () => switchView(button.dataset.view)));
 document.querySelectorAll('[data-open-view]').forEach(button => button.addEventListener('click', () => switchView(button.dataset.openView)));
