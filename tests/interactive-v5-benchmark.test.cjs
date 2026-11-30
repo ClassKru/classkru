@@ -2,12 +2,15 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { createCloudBenchmarkStore, sanitizeEvaluation } = require('../api/_lib/interactive-v5/cloud/benchmark-store');
 const { promptRecord, usageRecord, createExperimentIdentity } = require('../api/_lib/interactive-v5/benchmark-analytics/records');
 const { beginProviderCall } = require('../api/_lib/interactive-v5/benchmark-analytics/provider-call');
 const { sanitizeRuntimeSession } = require('../api/_lib/interactive-v5/benchmark-analytics/runtime-record');
 const { createRuntimeInstrumentationScript } = require('../api/_lib/interactive-v5/benchmark-analytics/runtime-instrumentation');
-const { computeSummary, filterRows, makeListRow } = require('../api/_lib/developer-v5-benchmark');
+const { RUNTIME_DIAGNOSTICS_SCRIPT } = require('../api/_lib/interactive-v5/html-media-builder-ai/runtime-preview');
+const { callObservationState, computeSummary, filterRows, makeListRow } = require('../api/_lib/developer-v5-benchmark');
 const { previewDocument } = require('../api/_lib/developer-v5-preview');
 
 const TEACHER = '4fd1ac02-31e2-4e0a-9897-392ad93fa3b2';
@@ -15,6 +18,12 @@ const EXPERIMENT = 'ae99842a-2115-4fc9-a145-1ab15a1f5611';
 const JOB = '1beeb5fc-8838-444b-8dde-2aa6f8d59366';
 const REQUEST = '295d6918-70c4-48f9-9e03-6f1ecde3a0b4';
 const RUNTIME = '4f957876-8e8b-402d-b9e6-03786d499265';
+
+function externalExtensionClassifier(script) {
+  const source = script.match(/function isExternalExtensionError\([^)]*\)\s*\{[\s\S]*?\}/)?.[0];
+  assert.ok(source, 'generated runtime filter should be present');
+  return new Function(source + '; return isExternalExtensionError;')();
+}
 
 function memoryServices() {
   const tables = new Map();
@@ -89,7 +98,7 @@ test('benchmark persistence captures call start and finish, private prompts, and
   });
   assert.equal([...objects.values()][0].payload.system_prompt, 'private instructions');
   await store.finishCall(EXPERIMENT, {
-    request_id:REQUEST, job_id:JOB, stage:'builder', status:'finished',
+    request_id:REQUEST, job_id:JOB, stage:'builder', status:'finished', provider_request_id:'gen-benchmark-123',
     input_tokens:null, output_tokens:null, total_tokens:null, api_cost:null,
     usage_available:false, response_received_at:'2026-11-30T00:00:01.000Z'
   });
@@ -103,8 +112,11 @@ test('benchmark persistence captures call start and finish, private prompts, and
   assert.equal(start.options.body.status, 'started');
   assert.equal(finish.options.body.usage_available, false);
   assert.equal(finish.options.body.status, 'finished');
+  assert.equal(finish.options.body.provider_request_id, 'gen-benchmark-123');
   assert.equal(runtime.options.query.on_conflict, 'experiment_id,runtime_session_id');
   assert.match(runtime.options.prefer, /resolution=merge-duplicates/);
+  const migration = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261130111841_add_provider_request_id_to_interactive_v5_benchmark_calls.sql'), 'utf8');
+  assert.match(migration, /add column if not exists provider_request_id text/i);
 });
 
 test('prompt cleanup fails closed and evaluation accepts only human scores in range', async () => {
@@ -131,7 +143,10 @@ test('prompt cleanup fails closed and evaluation accepts only human scores in ra
 test('runtime telemetry binds to experiment/job/session and records unavailable counters as null', () => {
   const record = sanitizeRuntimeSession({
     experiment_id:EXPERIMENT, job_id:JOB, runtime_session_id:RUNTIME,
-    runtime_status:'first_render_succeeded', errors:[{ kind:'javascript_error', message:'https://example.test/a?token=secret user@example.test' }],
+    runtime_status:'first_render_succeeded', errors:[
+      { kind:'javascript_error', message:'https://example.test/a?token=secret user@example.test' },
+      { kind:'external_extension_unhandled_rejection', message:'Failed to connect to MetaMask', source_scope:'external_extension' }
+    ],
     metrics:{
       frame_metrics_by_state:{ idle:{ sample_count:3, average_fps:58 }, interaction:{ sample_count:0, average_fps:null } },
       draw_calls:null, webgl_context_lost_count:0, metric_availability:{ fps:true, renderer_info:false, scene_info:false, webgl:false }
@@ -143,6 +158,7 @@ test('runtime telemetry binds to experiment/job/session and records unavailable 
   assert.equal(record.metric_availability.renderer_info, false);
   assert.equal(record.metric_availability.scene_info, false);
   assert.doesNotMatch(record.errors[0].message, /secret|user@example|example\.test/);
+  assert.equal(record.errors[1].source_scope,'external_extension');
   assert.throws(() => sanitizeRuntimeSession({ experiment_id:EXPERIMENT, job_id:JOB, runtime_session_id:RUNTIME }, { experimentId:JOB, jobId:JOB }), { code:'benchmark_runtime_identity_invalid' });
 });
 
@@ -177,6 +193,14 @@ test('benchmark summaries filter experiments and do not turn missing values into
   assert.equal(filterRows(rows, { groupId:EXPERIMENT }).length, 1);
 });
 
+test('old started calls are reported as stale without inventing a final outcome', () => {
+  const now = Date.parse('2026-11-30T12:00:00.000Z');
+  assert.equal(callObservationState({ status:'started', updated_at:'2026-11-30T11:40:00.000Z' }, now), 'stale_incomplete');
+  assert.equal(callObservationState({ status:'started', updated_at:'2026-11-30T11:59:00.000Z' }, now), 'pending');
+  assert.equal(callObservationState({ status:'failed', updated_at:'2026-11-30T11:40:00.000Z' }, now), 'failed');
+  assert.equal(callObservationState({ status:'started' }, now), 'pending');
+});
+
 test('date filters use Bangkok calendar days and runtime first render requires visible output evidence', () => {
   const rows = [
     { createdAt:'2026-11-29T17:10:00.000Z', title:'Thai date included' },
@@ -185,6 +209,18 @@ test('date filters use Bangkok calendar days and runtime first render requires v
   assert.deepEqual(filterRows(rows, { from:'2026-11-30', to:'2026-11-30' }).map(row => row.title), ['Thai date included']);
   const script = createRuntimeInstrumentationScript({ experimentId:EXPERIMENT, jobId:JOB, sessionId:RUNTIME });
   assert.match(script, /function hasVisibleContent\(\)/);
+  assert.match(script, /function isExternalExtensionError\(message,source\)/);
+  assert.match(script, /source_scope:scope/);
+  assert.match(script, /external_extension_unhandled_rejection/);
+  assert.match(script, /function hasVisibleContent\(\)[\s\S]*?var semantic=document\.body\.querySelectorAll/);
+  assert.match(script, /if\(!visible\(el\)\|\|el\.closest\('\[data-v5-runtime-diagnostic-panel\]'\)\)continue/);
+  assert.match(RUNTIME_DIAGNOSTICS_SCRIPT, /isExternalExtensionError/);
+  assert.match(RUNTIME_DIAGNOSTICS_SCRIPT, /data-v5-runtime-diagnostic-panel/);
+  for (const classifier of [externalExtensionClassifier(script), externalExtensionClassifier(RUNTIME_DIAGNOSTICS_SCRIPT)]) {
+    assert.equal(classifier('Failed to connect to MetaMask', ''), true);
+    assert.equal(classifier('runtime error in the learning media', ''), false);
+    assert.equal(classifier('script error', 'chrome-extension://extension-id/runtime.js'), true);
+  }
   assert.match(script, /!hasVisibleContent\(\)\)return;firstRenderAt=/);
   assert.match(script, /function begin\(\)[\s\S]*?setInterval\(scheduleFirstRenderProbe,250\)/);
   assert.match(script, /restoreDrawHooks\(\);emit\('runtime\.first_render'/);

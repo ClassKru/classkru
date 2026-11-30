@@ -6,6 +6,7 @@ const { createCloudArtifactStore } = require('./interactive-v5/html-media-builde
 
 const PAGE_SIZE = 1000;
 const MAX_ROWS = 5000;
+const STALE_STARTED_CALL_MS = 10 * 60 * 1000;
 const TABLES = Object.freeze({
   experiments: 'interactive_v5_benchmark_experiments',
   calls: 'interactive_v5_benchmark_calls',
@@ -14,6 +15,12 @@ const TABLES = Object.freeze({
 });
 const isId = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || ''));
 const numeric = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null;
+
+function callObservationState(call, now = Date.now()) {
+  if (String(call?.status || '') !== 'started') return String(call?.status || 'unknown');
+  const updatedAt = Date.parse(call?.updated_at || call?.request_started_at || '');
+  return Number.isFinite(updatedAt) && now - updatedAt >= STALE_STARTED_CALL_MS ? 'stale_incomplete' : 'pending';
+}
 
 async function allRows(table, options = {}) {
   const rows = [];
@@ -265,7 +272,7 @@ async function loadV5BenchmarkDetail(jobId) {
   }
   const safeCalls = calls.map(call => {
     const { teacher_id:_teacher, prompt_storage_reference:_storageReference, ...safe } = call;
-    return { ...safe, prompt_payload:prompts[call.request_id] || null };
+    return { ...safe, telemetry_state:callObservationState(call), prompt_payload:prompts[call.request_id] || null };
   });
   return {
     available: true, job: listJob,
@@ -311,4 +318,4 @@ async function loadV5BenchmarkDetail(jobId) {
   };
 }
 
-module.exports = { TABLES, computeSummary, filterRows, loadV5BenchmarkDetail, loadV5Benchmarks, makeListRow };
+module.exports = { TABLES, callObservationState, computeSummary, filterRows, loadV5BenchmarkDetail, loadV5Benchmarks, makeListRow };

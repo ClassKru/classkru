@@ -31,6 +31,15 @@ function createCloudConversation({ store, conversationClient, benchmarkStore = n
   function trackExperiment(experiment) {
     try { return benchmarkStore?.startExperiment(experiment).catch(()=>null); } catch (_) { return null; }
   }
+  function conversationOutcome(experiment, status) {
+    return experiment?.enabled && !experiment.job_id
+      ? { ...experiment, experiment_status:status, completed_at:new Date(clock()).toISOString() }
+      : null;
+  }
+  async function persistConversationOutcome(experiment) {
+    if (!experiment) return;
+    try { await benchmarkStore?.updateExperiment(experiment.experiment_id, experiment); } catch (_) {}
+  }
   function benchmarkContext(metadata,stage) {
     if(!metadata?.enabled||!benchmarkStore) return null;
     return { enabled:true, experiment_id:metadata.experiment_id, job_id:metadata.job_id||null,
@@ -109,15 +118,22 @@ function createCloudConversation({ store, conversationClient, benchmarkStore = n
       const conversation=experiment?{...row.state.conversation,benchmark:experiment}:row.state.conversation;
       const locked = await store.update(id,row.revision,{...row.state,conversation,active_operation:operation});
       if(createdExperiment) await trackExperiment(experiment);
+      let result;
       try {
-        const result = await conversationClient.reply({conversation:locked.state.conversation,teacherMessage:message,benchmark:benchmarkContext(experiment,'conversation')});
-        const next = {...locked.state,conversation:result.conversation,active_operation:null,last_request_key:requestKey};
-        await store.update(id,locked.revision,next);
-        return result.conversation;
+        result = await conversationClient.reply({conversation:locked.state.conversation,teacherMessage:message,benchmark:benchmarkContext(experiment,'conversation')});
       } catch (error) {
-        try { await store.update(id,locked.revision,{...locked.state,active_operation:null}); } catch (_) {}
+        const failedExperiment=conversationOutcome(experiment,'conversation_failed');
+        const failedConversation=failedExperiment?{...locked.state.conversation,benchmark:failedExperiment}:locked.state.conversation;
+        try { await store.update(id,locked.revision,{...locked.state,conversation:failedConversation,active_operation:null}); } catch (_) {}
+        await persistConversationOutcome(failedExperiment);
         throw error;
       }
+      const completedExperiment=conversationOutcome(experiment,'conversation_succeeded');
+      const completedConversation=completedExperiment?{...result.conversation,benchmark:completedExperiment}:result.conversation;
+      const next = {...locked.state,conversation:completedConversation,active_operation:null,last_request_key:requestKey};
+      await store.update(id,locked.revision,next);
+      await persistConversationOutcome(completedExperiment);
+      return completedConversation;
     }
   });
 }

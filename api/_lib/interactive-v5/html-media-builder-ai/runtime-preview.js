@@ -13,6 +13,10 @@ const RUNTIME_DIAGNOSTICS_SCRIPT = `<script data-v5-runtime-diagnostics>
     security_policy_blocked: 'เบราว์เซอร์บล็อกทรัพยากรของสื่อ',
     webgl_context_unavailable: 'เบราว์เซอร์สร้างฉากสามมิติไม่ได้'
   };
+  function isExternalExtensionError(message, source) {
+    const details = String(message || '') + ' ' + String(source || '');
+    return /(?:chrome|moz|safari)-extension:\\/\\//i.test(details) || /failed to connect to metamask/i.test(details);
+  }
   let panel;
   function report(code) {
     document.documentElement.dataset.v5RuntimeDiagnostic = code;
@@ -22,6 +26,7 @@ const RUNTIME_DIAGNOSTICS_SCRIPT = `<script data-v5-runtime-diagnostics>
         panel = document.createElement('div');
         panel.setAttribute('role', 'alert');
         panel.setAttribute('aria-live', 'assertive');
+        panel.setAttribute('data-v5-runtime-diagnostic-panel', 'true');
         panel.style.cssText = 'position:fixed;z-index:2147483647;left:12px;right:12px;bottom:12px;padding:10px 14px;border-radius:8px;background:#7f1d1d;color:#fff;font:14px/1.4 system-ui,sans-serif;box-shadow:0 4px 16px #0005;pointer-events:none';
         document.body.appendChild(panel);
       }
@@ -31,10 +36,15 @@ const RUNTIME_DIAGNOSTICS_SCRIPT = `<script data-v5-runtime-diagnostics>
     else document.addEventListener('DOMContentLoaded', show, { once: true });
   }
   window.addEventListener('error', event => {
+    if (isExternalExtensionError(event && event.message, event && event.filename)) return;
     if (event.target && event.target !== window && String(event.target.tagName).toLowerCase() === 'script') report('module_load_error');
     else if (event instanceof ErrorEvent) report('script_error');
   }, true);
-  window.addEventListener('unhandledrejection', () => report('async_error'));
+  window.addEventListener('unhandledrejection', event => {
+    const reason = event && event.reason;
+    if (isExternalExtensionError(reason && reason.message || reason, reason && reason.stack)) return;
+    report('async_error');
+  });
   window.addEventListener('securitypolicyviolation', () => report('security_policy_blocked'));
   const canvasPrototype = window.HTMLCanvasElement && window.HTMLCanvasElement.prototype;
   if (canvasPrototype && typeof canvasPrototype.getContext === 'function') {

@@ -31,3 +31,46 @@ test('V5 idea discovery uses its dedicated prompt context and is idempotent', as
   assert.equal(observed.length, 1);
   assert.deepEqual(observed[0].idea_discovery_context, { subjects: [] });
 });
+
+test('benchmark conversation attempts close with an observed outcome until generation is queued', async () => {
+  const store = memoryStore();
+  const experimentUpdates = [];
+  const benchmarkStore = {
+    async startExperiment() {},
+    async updateExperiment(experimentId, patch) { experimentUpdates.push({ experimentId, patch }); }
+  };
+  const client = {
+    createConversation: () => ({ id:'new-id', revision:0, turns:[], draft:{}, status:'draft' }),
+    async reply({ conversation }) {
+      return { conversation:{ ...conversation, turns:[{ role:'assistant', content:'คำตอบสังเคราะห์' }] } };
+    }
+  };
+  const service = createCloudConversation({ store, conversationClient:client, benchmarkStore, teacherId:'4fd1ac02-31e2-4e0a-9897-392ad93fa3b2' });
+  const conversation = await service.start(null, 'benchmark-start-1', 'normal', null, { test_name:'Synthetic test' }, true);
+  const completed = await service.send(conversation.id, 'ช่วยคิดกิจกรรมสังเคราะห์', 'benchmark-message-1', { benchmarkEnabled:true });
+  assert.equal(completed.benchmark.experiment_status, 'conversation_succeeded');
+  assert.ok(completed.benchmark.completed_at);
+  assert.equal(experimentUpdates.at(-1).experimentId, completed.benchmark.experiment_id);
+  assert.equal(experimentUpdates.at(-1).patch.experiment_status, 'conversation_succeeded');
+  assert.equal(experimentUpdates.at(-1).patch.job_id, null);
+});
+
+test('failed benchmark conversations close as failed without claiming a generation job', async () => {
+  const store = memoryStore();
+  const experimentUpdates = [];
+  const benchmarkStore = {
+    async startExperiment() {},
+    async updateExperiment(experimentId, patch) { experimentUpdates.push({ experimentId, patch }); }
+  };
+  const client = {
+    createConversation: () => ({ id:'new-id', revision:0, turns:[], draft:{}, status:'draft' }),
+    async reply() { throw Object.assign(new Error('provider unavailable'), { code:'provider_unavailable' }); }
+  };
+  const service = createCloudConversation({ store, conversationClient:client, benchmarkStore, teacherId:'4fd1ac02-31e2-4e0a-9897-392ad93fa3b2' });
+  const conversation = await service.start(null, 'benchmark-fail-start', 'normal', null, { test_name:'Synthetic failure' }, true);
+  await assert.rejects(service.send(conversation.id, 'prompt', 'benchmark-fail-message', { benchmarkEnabled:true }), { code:'provider_unavailable' });
+  const saved = await store.get(conversation.id);
+  assert.equal(saved.state.conversation.benchmark.experiment_status, 'conversation_failed');
+  assert.equal(experimentUpdates.at(-1).patch.experiment_status, 'conversation_failed');
+  assert.equal(experimentUpdates.at(-1).patch.job_id, null);
+});

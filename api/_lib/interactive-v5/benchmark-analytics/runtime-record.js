@@ -19,7 +19,7 @@ function sanitizeRuntimeSession(payload,{experimentId,jobId,revisionId=null}={})
     average_fps:finite(value.average_fps),median_fps:finite(value.median_fps),
     frame_time_p95_ms:finite(value.frame_time_p95_ms),frame_time_max_ms:finite(value.frame_time_max_ms)
   }:{sample_count:null,average_fps:null,median_fps:null,frame_time_p95_ms:null,frame_time_max_ms:null};
-  const errors=Array.isArray(payload.errors)?payload.errors.slice(0,20).map(item=>({kind:String(item?.kind||'runtime_error').slice(0,60),message:safeErrorMessage(item?.message),at:typeof item?.at==='string'?item.at.slice(0,40):null})):[];
+  const errors=Array.isArray(payload.errors)?payload.errors.slice(0,20).map(item=>({kind:String(item?.kind||'runtime_error').slice(0,60),message:safeErrorMessage(item?.message),source_scope:item?.source_scope==='external_extension'?'external_extension':'runtime',at:typeof item?.at==='string'?item.at.slice(0,40):null})):[];
   const viewport=source.viewport&&Number.isInteger(source.viewport.width)&&Number.isInteger(source.viewport.height)?{width:Math.min(10000,source.viewport.width),height:Math.min(10000,source.viewport.height)}:{};
   const metricAvailability=source.metric_availability&&typeof source.metric_availability==='object'?{renderer_info:source.metric_availability.renderer_info===true,scene_info:source.metric_availability.scene_info===true,webgl:source.metric_availability.webgl===true,fps:source.metric_availability.fps===true}:{renderer_info:false,scene_info:false,webgl:false,fps:false};
   const started=typeof source.runtime_started_at==='string'&&Number.isFinite(Date.parse(source.runtime_started_at))?new Date(source.runtime_started_at).toISOString():null;

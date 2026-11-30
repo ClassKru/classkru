@@ -144,7 +144,7 @@ function createCloudBuild({store,conversationClient,architectClient,builderClien
       const pending=previous?.enabled&&!previous.job_id?previous:null;
       let experiment=(benchmarkEnabled===true||Boolean(pending))?(pending||makeExperiment(benchmarkInput||previous,{groupId:previous?.experiment_group_id||parent?.benchmark?.experiment_group_id||conversationId,attemptNumber:siblingJobs.length+1,creationMode:parent?'revision':previous?.job_id?'revision':'new',parentRevisionId:parent?.id||previous?.job_id||null,conversationId,jobId:id,now})):null;
       if(experiment&&parent) experiment={...experiment,creation_mode:'revision',parent_revision_id:parent.id,revision_id:id};
-      const benchmark=experiment?{...experiment,job_id:id,conversation_id:conversationId,revision_id:experiment.creation_mode==='revision'?id:null}:null;
+      const benchmark=experiment?{...experiment,job_id:id,conversation_id:conversationId,revision_id:experiment.creation_mode==='revision'?id:null,experiment_status:'queued',completed_at:null,current_stage:null,generation_started_at:null}:null;
       const job={id,conversation_id:conversationId,brief:confirmed.brief,state:'queued',specification:null,artifact_id:null,revision,idempotency_key:idempotencyKey,created_at:now,...(benchmark?{benchmark}:{})};
       const conversation=benchmark?{...confirmed.conversation,benchmark}:confirmed.conversation;
       await store.update(row.id,row.revision,{...row.state,conversation,jobs:[...(row.state.jobs||[]),job]});

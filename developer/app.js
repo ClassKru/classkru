@@ -989,7 +989,10 @@ function renderBenchmarkDetail(detail) {
     tr.append(element('td', '', metricText(call.duration_ms, ' ms')));
     tr.append(element('td', '', `${call.input_tokens ?? '—'} / ${call.output_tokens ?? '—'} · ${call.usage_available ? 'reported' : 'unavailable'}`));
     tr.append(element('td', '', call.api_cost == null ? '—' : `${call.api_cost} ${call.cost_currency || ''}`));
-    tr.append(element('td', '', `${call.status || '—'} · ${call.finish_reason || call.native_finish_reason || '—'} · ${call.error_code || '—'}`)); body.append(tr);
+    const callStatus = call.telemetry_state === 'stale_incomplete'
+      ? 'started · stale >10m (outcome and cause unknown)'
+      : call.status || '—';
+    tr.append(element('td', '', `${callStatus} · ${call.finish_reason || call.native_finish_reason || '—'} · ${call.error_code || '—'}`)); body.append(tr);
     if (call.prompt_payload) {
       const details = document.createElement('details'); details.className = 'benchmark-prompt-capture';
       details.append(element('summary', '', `Captured Prompt · ${call.stage} · ${call.prompt_size_bytes || 0} bytes · ${call.prompt_hash || ''}`));

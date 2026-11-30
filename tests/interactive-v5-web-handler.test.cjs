@@ -240,7 +240,10 @@ test('runtime preview adds privacy-safe diagnostics before artifact scripts with
   assert.match(preview.html, /unhandledrejection/);
   assert.match(preview.html, /securitypolicyviolation/);
   assert.match(preview.html, /webgl_context_unavailable/);
-  assert.doesNotMatch(preview.html, /event\.message|reason\.message/);
+  assert.match(preview.html, /isExternalExtensionError/);
+  assert.ok(preview.html.includes('-extension:\\/\\/'));
+  assert.doesNotMatch(preview.html, /report\([^)]*(?:event\.message|reason\.message)/);
+  assert.doesNotMatch(preview.html, /panel\.textContent[^;]*(?:event\.message|reason\.message)/);
   assert.equal(preview.content_security_policy, RUNTIME_CSP);
   assert.equal(preview.iframe_sandbox, 'allow-scripts');
   assert.equal(preview.html.includes('private artifact detail'), true);
