@@ -936,7 +936,7 @@ function renderBenchmarkDetail(detail) {
     detailField(ui.modalContent, 'งาน', `${row.title} · ${row.teacher} · ${formatDate(row.createdAt, true)}`);
     const actions = element('div', 'benchmark-detail-actions');
     if (row.generationStatus === 'succeeded' && row.artifact?.id) {
-      const preview = element('a', 'secondary-button', 'เปิด Runtime Preview'); preview.href = `/api/dev/preview?job_id=${encodeURIComponent(row.jobId)}`; preview.target = '_blank'; preview.rel = 'noopener noreferrer'; actions.append(preview);
+      const preview = element('a', 'secondary-button', 'เปิด Runtime Preview'); preview.href = `/api/dev/data?resource=v5-preview&job_id=${encodeURIComponent(row.jobId)}`; preview.target = '_blank'; preview.rel = 'noopener noreferrer'; actions.append(preview);
     }
     if (detail.artifact?.html) {
       const download = element('button', 'secondary-button', 'ดาวน์โหลด Generated HTML'); download.type = 'button';
@@ -957,7 +957,7 @@ function renderBenchmarkDetail(detail) {
   }, true);
   const actionRow = element('div', 'benchmark-detail-actions');
   if (row.generationStatus === 'succeeded' && row.artifact?.id) {
-    const preview = element('a', 'secondary-button', 'เปิด Runtime Preview'); preview.href = `/api/dev/preview?job_id=${encodeURIComponent(row.jobId)}`; preview.target = '_blank'; preview.rel = 'noopener noreferrer'; actionRow.append(preview);
+    const preview = element('a', 'secondary-button', 'เปิด Runtime Preview'); preview.href = `/api/dev/data?resource=v5-preview&job_id=${encodeURIComponent(row.jobId)}`; preview.target = '_blank'; preview.rel = 'noopener noreferrer'; actionRow.append(preview);
   }
   if (detail.artifact?.html) {
     const download = element('button', 'secondary-button', 'ดาวน์โหลด Generated HTML'); download.type = 'button';
