@@ -9,7 +9,7 @@ const { launchBrowser } = require('../api/_lib/media-check');
 
 const root = path.join(__dirname, '..', 'developer');
 const files = Object.fromEntries([
-  'index.html','app.js','roadmap.js','style.css','roadmap.css','media-models.css','v2-media.css','v5-benchmark.css'
+  'index.html','app.js','roadmap.js','style.css','roadmap.css','media-models.css','v2-media.css','v5-benchmark.css','modal-navigation.css'
 ].map(name => [`/developer/${name}`, name]));
 const jobId = '1beeb5fc-8838-444b-8dde-2aa6f8d59366';
 const experimentId = 'ae99842a-2115-4fc9-a145-1ab15a1f5611';
@@ -110,7 +110,9 @@ test('V5 Benchmark dashboard opens per-job detail and accepts human evaluation o
     await page.waitForFunction(() => document.querySelector('.benchmark-evaluation-form button[type="submit"]').textContent === 'บันทึกแล้ว');
     assert.equal(savedEvaluation.scores.visual_quality, 9);
     assert.equal(savedEvaluation.summary, 'ผู้ทดลองประเมินด้วยตนเอง');
-    await page.click('#close-modal');
+    await page.click('[data-view="overview"]');
+    assert.equal(await page.$eval('#detail-modal', node => node.hidden), true);
+    assert.equal(await page.$eval('#view-overview', node => node.classList.contains('active')), true);
     await page.setViewport({ width:390, height:844 });
     const layout = await page.evaluate(() => ({ width:document.documentElement.clientWidth, scroll:document.documentElement.scrollWidth }));
     assert.ok(layout.scroll <= layout.width + 2, `mobile overflow: ${JSON.stringify(layout)}`);

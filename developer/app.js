@@ -14,7 +14,7 @@ const ui = {
   modalTitle: byId('detail-title'), modalContent: byId('detail-content'), closeModal: byId('close-modal')
   ,billingSummary: byId('billing-summary'), billingTable: byId('billing-table'), billingSalesTable: byId('billing-sales-table'),
   mediaModelsForm: byId('media-models-form'), mediaModelsUpdated: byId('media-models-updated'), mediaModelCatalogKind: byId('media-model-catalog-kind'), mediaModelSearch: byId('media-model-search'), mediaModelRefresh: byId('media-model-refresh'), mediaPlannerModel: byId('media-planner-model'), mediaBuilderModel: byId('media-builder-model'), mediaImageModel: byId('media-image-model'), mediaModelSave: byId('media-model-save'), mediaModelSaveStatus: byId('media-model-save-status'),
-  businessSummary: byId('business-summary'), businessAvailable: byId('business-available'), businessFuture: byId('business-future'), businessUpdated: byId('business-updated'), businessAccountList: byId('business-account-list'), usageSearch: byId('usage-search'), usageFilter: byId('usage-filter'), usageList: byId('usage-list'), usageCount: byId('usage-count'), usageUpdated: byId('usage-updated'), studioMediaRows: byId('studio-media-rows'), studioMediaCount: byId('studio-media-count'), studioMediaUpdated: byId('studio-media-updated'), studioMediaRefresh: byId('studio-media-refresh'), v2MediaRows: byId('v2-media-rows'), v2MediaCount: byId('v2-media-count'), v2MediaUpdated: byId('v2-media-updated'), v2MediaRefresh: byId('v2-media-refresh'),
+  businessSummary: byId('business-summary'), businessAvailable: byId('business-available'), businessFuture: byId('business-future'), businessUpdated: byId('business-updated'), businessAccountList: byId('business-account-list'), usageSearch: byId('usage-search'), usageFilter: byId('usage-filter'), usageList: byId('usage-list'), usageCount: byId('usage-count'), usageUpdated: byId('usage-updated'), studioMediaRows: byId('studio-media-rows'), studioMediaCount: byId('studio-media-count'), studioMediaUpdated: byId('studio-media-updated'), studioMediaRefresh: byId('studio-media-refresh'),
   benchmarkRows: byId('v5-benchmark-rows'), benchmarkSummary: byId('v5-benchmark-summary'), benchmarkCharts: byId('v5-benchmark-charts'), benchmarkFilters: byId('v5-benchmark-filters'), benchmarkUpdated: byId('v5-benchmark-updated'), benchmarkCount: byId('v5-benchmark-count'), benchmarkPage: byId('v5-benchmark-page'), benchmarkPrev: byId('v5-benchmark-prev'), benchmarkNext: byId('v5-benchmark-next'), benchmarkRefresh: byId('v5-benchmark-refresh'), benchmarkSelectPage: byId('v5-benchmark-select-page'), benchmarkReset: byId('v5-benchmark-reset')
 };
 
@@ -1192,7 +1192,6 @@ function switchView(view) {
   if (view === 'billing') loadBilling();
   if (view === 'media-models') loadMediaModels();
   if (view === 'studio-media') loadStudioMedia();
-  if (view === 'v2-media') loadV2Media();
   if (view === 'v5-benchmark') loadV5Benchmarks();
 }
 
@@ -1230,7 +1229,6 @@ ui.logout.addEventListener('click', async () => {
 });
 ui.refresh.addEventListener('click', () => switchView(state.view));
 ui.studioMediaRefresh.addEventListener('click', loadStudioMedia);
-ui.v2MediaRefresh.addEventListener('click', loadV2Media);
 ui.benchmarkRefresh.addEventListener('click', loadV5Benchmarks);
 ui.benchmarkFilters.addEventListener('submit', event => { event.preventDefault(); state.benchmarkPage = 1; void loadV5Benchmarks(); });
 ui.benchmarkReset.addEventListener('click', () => { ui.benchmarkFilters.reset(); state.benchmarkPage = 1; void loadV5Benchmarks(); });
