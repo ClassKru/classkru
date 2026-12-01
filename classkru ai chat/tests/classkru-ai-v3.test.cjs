@@ -6,12 +6,12 @@ const briefs = require('../server/lib/brief-store');
 const navigation = require('../server/lib/navigation');
 const openrouter = require('../server/lib/openrouter');
 
-test('V3 is a compact Developer test brief and keeps V1 as production default', () => {
+test('V3 remains a compact Developer test brief and V4 is the production default', () => {
   const v1 = briefs.load('v1');
   const v2 = briefs.load('v2');
   const v3 = briefs.load('v3');
-  assert.equal(briefs.catalog().activeVersion, 'v1');
-  assert.equal(briefs.catalog().defaultVersion, 'v1');
+  assert.equal(briefs.catalog().activeVersion, 'v4');
+  assert.equal(briefs.catalog().defaultVersion, 'v4');
   assert.ok(v3.system.length + v3.navigation.length < v2.system.length + v2.navigation.length);
   assert.match(v3.system, /ประวัติ/);
   assert.match(v3.navigation, /ข้อมูลบัญชี/);
@@ -76,7 +76,7 @@ test('V2 prompt construction remains on its existing path', async () => {
   const expectedSystemPrompt = [
     briefs.load('v2').system,
     briefs.load('v2').navigation,
-    `\nบริบทปัจจุบัน (ข้อมูลอ้างอิงเท่านั้น): ${JSON.stringify({ screen: 'dashboard', selectedClassId: 'v2-context-id' })}\nAction Registry ที่อนุญาต (เลือก target จาก id เท่านั้น): ${JSON.stringify(allowedActions)}\nส่งกลับ JSON ตาม schema; เมื่อไม่ควรนำทางให้ action เป็น null.\n`
+    `\nบริบทปัจจุบัน (ข้อมูลอ้างอิงเท่านั้น): ${JSON.stringify({ screen: 'dashboard', hasSelectedClass: true, preferences: [] })}\nAction Registry ที่อนุญาต (เลือก target จาก id เท่านั้น): ${JSON.stringify(allowedActions)}\nส่งกลับ JSON ตาม schema; เมื่อไม่ควรนำทางให้ action เป็น null.\n`
   ].join('\n\n');
   assert.equal(requestBody.messages[0].content, expectedSystemPrompt);
 });

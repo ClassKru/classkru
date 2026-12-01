@@ -2,6 +2,28 @@
 
 const registry = require('../../assets/classkru-ai-actions.json');
 const byId = new Map(registry.map(entry => [entry.id, entry]));
+const screenIds = new Set(registry.map(entry => entry.screen));
+
+function cleanPreferences(value) {
+  const output = [];
+  (Array.isArray(value) ? value : []).slice(0, 16).forEach(item => {
+    if (output.length >= 3) return;
+    const text = String(item || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 80);
+    if (!text || /\d|@|นักเรียน|คะแนน|รายชื่อ|รหัส|ห้องเรียน|(?:^|\s)[a-f0-9-]{20,}(?:$|\s)/iu.test(text)) return;
+    if (!/ชอบ|อยากให้|ต้องการ|ใช้ภาษา|เรียกฉันว่า|ให้เรียก|ตอบสั้น|อธิบายละเอียด/iu.test(text)) return;
+    if (!output.includes(text)) output.push(text);
+  });
+  return output;
+}
+
+function cleanContext(value) {
+  const screen = String(value?.screen || '').slice(0, 40);
+  return {
+    screen: screenIds.has(screen) ? screen : 'unknown',
+    hasSelectedClass: value?.hasSelectedClass === true || Boolean(value?.selectedClassId),
+    preferences: cleanPreferences(value?.preferences)
+  };
+}
 
 function cleanHistory(value) {
   return (Array.isArray(value) ? value : []).slice(-8).map(turn => ({
@@ -22,7 +44,7 @@ function validateAnswer(value) {
 
 function mockReply(message, context = {}) {
   const text = String(message).toLowerCase();
-  const hasClass = Boolean(context.selectedClassId);
+  const hasClass = context.hasSelectedClass === true || Boolean(context.selectedClassId);
   if (/เช็กชื่อ|เช็คชื่อ|ลงเวลา/.test(text)) return {
     reply: hasClass ? 'จะพาไปหน้าเช็กชื่อของห้องที่เลือก โดยยังไม่บันทึกการเช็กชื่อให้นะคะ' : 'ไปที่ห้องเรียนของฉันก่อน แล้วเลือกห้องที่ต้องการเช็กชื่อค่ะ',
     action: { type: 'navigate', target: hasClass ? 'checkin' : 'classrooms', highlight: true }
@@ -49,4 +71,4 @@ function mockReply(message, context = {}) {
   return { reply: 'ClassKru ช่วยจัดการห้องเรียน เช็กชื่อ ตารางสอน คะแนน รายงาน และสื่อการสอนได้ค่ะ บอกได้เลยว่าอยากไปหน้าหรือทำขั้นตอนไหน แล้วฉันจะช่วยชี้ทางให้', action: null };
 }
 
-module.exports = { registry, cleanHistory, validateAnswer, mockReply };
+module.exports = { registry, cleanHistory, cleanContext, cleanPreferences, validateAnswer, mockReply };

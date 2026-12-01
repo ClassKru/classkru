@@ -1,9 +1,10 @@
 {
-  "defaultVersion": "v1",
-  "activeVersion": "v1",
+  "defaultVersion": "v4",
+  "activeVersion": "v4",
   "versions": [
     { "id": "v1", "label": "V1 · Production" },
     { "id": "v2", "label": "V2 · Intent Test" },
-    { "id": "v3", "label": "V3 · Context Test" }
+    { "id": "v3", "label": "V3 · Context Test" },
+    { "id": "v4", "label": "V4 · Phase One" }
   ]
 }

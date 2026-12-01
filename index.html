@@ -36,7 +36,7 @@
   <link rel="stylesheet" href="css/13-content-library.css?v=568">
   <link rel="stylesheet" href="css/15-subscription.css?v=568">
   <link rel="stylesheet" href="classkru%20ai%20chat/frontend/css/16-classkru-ai-launcher.css?v=568">
-  <link rel="stylesheet" href="classkru%20ai%20chat/frontend/css/17-classkru-ai-panel.css?v=568">
+  <link rel="stylesheet" href="classkru%20ai%20chat/frontend/css/17-classkru-ai-panel.css?v=569">
   <link rel="stylesheet" href="classkru%20ai%20chat/frontend/css/18-classkru-ai-brief-selector.css?v=568">
   <link rel="stylesheet" href="classkru%20ai%20chat/frontend/css/19-classkru-ai-model-selector.css?v=568">
   <link rel="stylesheet" href="css/login.css?v=568">
@@ -814,6 +814,8 @@
       <header class="ck-ai-panel-head">
         <div><strong>ClassKru AI</strong><small>ผู้ช่วยนำทางสำหรับคุณครู</small></div>
         <div class="ck-ai-panel-controls">
+          <button id="ck-ai-new-chat" type="button" aria-label="เริ่มบทสนทนาใหม่" title="เริ่มใหม่">ใหม่</button>
+          <button id="ck-ai-memory-open" type="button" aria-label="ตรวจและแก้ไขความจำของ AI" title="ความจำ">ความจำ</button>
           <button id="ck-ai-expand" type="button" aria-label="ขยายแผงสนทนา" title="ขยาย">⛶</button>
           <button id="ck-ai-minimize" type="button" aria-label="ย่อแผงสนทนา" title="ย่อ">−</button>
           <button id="ck-ai-close" type="button" aria-label="ปิดแผงสนทนา" title="ปิด">×</button>
@@ -833,6 +835,28 @@
           <textarea id="ck-ai-input" maxlength="1000" rows="2" placeholder="บอกได้เลยว่าอยากทำอะไรใน ClassKru"></textarea>
           <button id="ck-ai-send" type="submit" aria-label="ส่งข้อความ">ส่ง</button>
         </form>
+      </div>
+    </section>
+
+    <section id="ck-ai-memory-dialog" class="ck-ai-memory-dialog" role="dialog" aria-modal="true" aria-labelledby="ck-ai-memory-title" hidden>
+      <div class="ck-ai-memory-card">
+        <header>
+          <div><strong id="ck-ai-memory-title">ความจำในเบราว์เซอร์นี้</strong><small>แยกตามบัญชี · เก็บในเครื่องนี้เท่านั้น</small></div>
+          <button id="ck-ai-memory-close" type="button" aria-label="ปิดหน้าความจำ">×</button>
+        </header>
+        <label for="ck-ai-memory-preferences">ความชอบที่คุณสั่งให้จำ (หนึ่งข้อในแต่ละบรรทัด)</label>
+        <textarea id="ck-ai-memory-preferences" rows="3" maxlength="260"></textarea>
+        <div class="ck-ai-memory-actions">
+          <button id="ck-ai-memory-save" type="button">บันทึกความชอบ</button>
+          <button id="ck-ai-memory-clear-recent" type="button">ลบประวัติสนทนา</button>
+        </div>
+        <h3>ข้อความล่าสุดที่บันทึกไว้</h3>
+        <p id="ck-ai-memory-empty" class="ck-ai-memory-empty">ยังไม่มีประวัติสนทนาที่บันทึก</p>
+        <ul id="ck-ai-memory-recent" class="ck-ai-memory-recent"></ul>
+        <div class="ck-ai-memory-footer">
+          <p id="ck-ai-memory-status" role="status" aria-live="polite"></p>
+          <button id="ck-ai-memory-delete" type="button">ลบความจำทั้งหมด</button>
+        </div>
       </div>
     </section>
 
@@ -1575,8 +1599,8 @@
   <script defer src="js/curriculum-catalog.js?v=568"></script>
   <script defer src="js/worksheet-layout.js?v=568"></script>
   <script defer src="js/content-library.js?v=568"></script>
-  <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-actions.js?v=568"></script>
-  <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-panel.js?v=568"></script>
+  <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-actions.js?v=569"></script>
+  <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-panel.js?v=569"></script>
   <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-launcher.js?v=568"></script>
   <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-brief-selector.js?v=568"></script>
   <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-model-selector.js?v=568"></script>
@@ -1588,6 +1612,7 @@
   <script defer src="js/games.js?v=568"></script>
   <script defer src="js/media-studio.js?v=568"></script>
   <script defer src="js/shared-utils.js?v=568"></script>
+  <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-data-bridge.js?v=569"></script>
   <script defer src="js/extras.js?v=568"></script>
   <script defer src="js/help.js?v=568"></script>
 </body>

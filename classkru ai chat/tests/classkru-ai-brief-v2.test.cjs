@@ -29,15 +29,16 @@ test('deployed server loads every registered brief without the excluded source f
   assert.throws(() => sandbox.module.exports.load('unknown'), /invalid_brief_version/);
 });
 
-test('V2 and V3 are registered for Developer testing while V1 remains active and default', () => {
-  assert.equal(versionRegistry.activeVersion, 'v1');
-  assert.equal(versionRegistry.defaultVersion, 'v1');
-  assert.deepEqual(versionRegistry.versions.map(version => version.id), ['v1', 'v2', 'v3']);
-  assert.deepEqual(briefs.catalog().versions.map(version => version.id), ['v1', 'v2', 'v3']);
+test('V4 is active for teachers while V1-V3 remain available for Developer testing', () => {
+  assert.equal(versionRegistry.activeVersion, 'v4');
+  assert.equal(versionRegistry.defaultVersion, 'v4');
+  assert.deepEqual(versionRegistry.versions.map(version => version.id), ['v1', 'v2', 'v3', 'v4']);
+  assert.deepEqual(briefs.catalog().versions.map(version => version.id), ['v1', 'v2', 'v3', 'v4']);
   assert.match(briefs.load('v1').system, /ClassKru AI/);
   assert.match(briefs.load('v2').system, /INFORMATION/);
   assert.match(briefs.load('v2').navigation, /ClassKru AI Navigation Brief V2/);
   assert.match(briefs.load('v3').navigation, /Action Registry/);
+  assert.match(briefs.load('v4').navigation, /คะแนนดิบ/);
 });
 
 test('V2 preserves the existing JSON response contract and navigation allowlist', () => {
@@ -86,7 +87,7 @@ test('a mocked transport receives V2 policy and the existing strict reply/action
 });
 
 test('mocked AI answers for all versions remain constrained to the existing response contract', async t => {
-  for (const version of ['v1', 'v2', 'v3']) {
+  for (const version of ['v1', 'v2', 'v3', 'v4']) {
     await t.test(version, async () => {
       const brief = briefs.load(version);
       const answer = navigation.validateAnswer({
