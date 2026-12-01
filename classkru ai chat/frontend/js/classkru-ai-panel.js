@@ -89,8 +89,8 @@
   }
 
   function validPreference(value) {
-    const text = String(value || '').replace(/[\r\n]+/g, ' ').trim().slice(0, MAX_PREFERENCE_CHARS);
-    if (!text || /\d|@|นักเรียน|คะแนน|รายชื่อ|รหัส|ห้องเรียน|(?:^|\s)[a-f0-9-]{20,}(?:$|\s)/iu.test(text)) return '';
+    const text = String(value || '').replace(/[\r\n]+/g, ' ').normalize('NFKC').trim().slice(0, MAX_PREFERENCE_CHARS);
+    if (!text || /\p{N}|@|นักเรียน|คะแนน|รายชื่อ|รหัส|ห้องเรียน|(?:^|\s)[a-f0-9-]{20,}(?:$|\s)/iu.test(text)) return '';
     return /ชอบ|อยากให้|ต้องการ|ใช้ภาษา|เรียกฉันว่า|ให้เรียก|ตอบสั้น|อธิบายละเอียด/iu.test(text) ? text : '';
   }
 
@@ -305,17 +305,26 @@
       remove.textContent = 'ลบ';
       remove.setAttribute('aria-label', `ลบข้อความความจำลำดับ ${index + 1}`);
       remove.addEventListener('click', () => {
+        const previous = memory.recent;
         memory.recent = memory.recent.filter((_, itemIndex) => itemIndex !== index);
-        persistMemory();
+        if (!persistMemory()) {
+          memory.recent = previous;
+          renderMemoryDialog();
+          updateMemoryStatus('ลบข้อความไม่ได้ เพราะเบราว์เซอร์บันทึกความจำไม่สำเร็จ', true);
+          return;
+        }
         renderMemoryDialog();
         updateMemoryStatus('ลบข้อความจากความจำแล้ว');
       });
       row.append(text, remove);
       memoryRecent.appendChild(row);
     });
-    const hasAccount = Boolean(identityUserId && observedStorageOwner === identityUserId);
+    const currentOwner = ownerSnapshot();
+    const hasAccount = Boolean(identityUserId && observedStorageOwner === identityUserId
+      && currentOwner.available && currentOwner.ownerId === identityUserId);
     [memoryPreferencesInput, memorySave, memoryClearRecent, memoryDelete].forEach(element => { element.disabled = !hasAccount || !memoryStorageAvailable; });
-    if (!hasAccount) updateMemoryStatus('เข้าสู่ระบบบัญชีที่ต้องการจัดการความจำก่อน', true);
+    if (!currentOwner.available) updateMemoryStatus('เบราว์เซอร์ยืนยันเจ้าของความจำไม่ได้', true);
+    else if (!hasAccount) updateMemoryStatus('บัญชีเปลี่ยนหรือยังไม่พร้อม กรุณาเปิดความจำอีกครั้งหลังยืนยันบัญชี', true);
     else if (!memoryStorageAvailable) updateMemoryStatus('เบราว์เซอร์ไม่พร้อมอ่านหรือบันทึกความจำ', true);
     else if (memoryLoadWarning) updateMemoryStatus(memoryLoadWarning, true);
     else updateMemoryStatus('ความจำนี้อยู่ในเบราว์เซอร์เครื่องนี้และผูกกับบัญชีที่เข้าสู่ระบบ');
@@ -327,31 +336,56 @@
       updateMemoryStatus('ใส่ได้ไม่เกิน 3 ความชอบสั้น ๆ และไม่รวมข้อมูลนักเรียน คะแนน หรือรหัสค่ะ', true);
       return;
     }
+    const previous = memory.preferences;
     memory.preferences = sanitizePreferences(lines);
-    if (!persistMemory()) { updateMemoryStatus('บันทึกไม่ได้เพราะพื้นที่จัดเก็บของเบราว์เซอร์ไม่พร้อม', true); return; }
+    if (!persistMemory()) {
+      memory.preferences = previous;
+      renderMemoryDialog();
+      updateMemoryStatus('บันทึกไม่ได้เพราะพื้นที่จัดเก็บของเบราว์เซอร์ไม่พร้อม', true);
+      return;
+    }
     renderMemoryDialog();
     updateMemoryStatus('บันทึกความชอบแล้ว');
   }
 
   function clearRecentMemory() {
+    const previous = memory.recent;
     memory.recent = [];
-    persistMemory();
+    if (!persistMemory()) {
+      memory.recent = previous;
+      renderMemoryDialog();
+      updateMemoryStatus('ลบประวัติไม่ได้ เพราะเบราว์เซอร์บันทึกความจำไม่สำเร็จ', true);
+      return;
+    }
     renderMemoryDialog();
     updateMemoryStatus('ลบประวัติสนทนาที่บันทึกไว้แล้ว');
   }
 
   function deleteAllMemory() {
+    const owner = ownerSnapshot();
+    const key = memoryKey();
+    if (!key || !identityUserId || !owner.available || owner.ownerId !== identityUserId
+      || observedStorageOwner !== identityUserId) {
+      renderMemoryDialog();
+      updateMemoryStatus('บัญชีเปลี่ยนหรือยังไม่พร้อม จึงไม่ได้ลบความจำ กรุณายืนยันบัญชีก่อน', true);
+      return;
+    }
+    try { localStorage.removeItem(key); }
+    catch (_) {
+      memoryStorageAvailable = false;
+      renderMemoryDialog();
+      updateMemoryStatus('เบราว์เซอร์ลบความจำไม่ได้', true);
+      return;
+    }
+    memoryStorageAvailable = true;
     memory = emptyMemory();
     history = [];
     historyElement.replaceChildren();
     conversationId = newConversationId();
     conversationTokenTotal = 0;
     renderTokenTotal();
-    const key = memoryKey();
-    try { if (key) localStorage.removeItem(key); memoryStorageAvailable = true; }
-    catch (_) { memoryStorageAvailable = false; }
     renderMemoryDialog();
-    updateMemoryStatus(memoryStorageAvailable ? 'ลบความจำของบัญชีนี้แล้ว' : 'เบราว์เซอร์ลบความจำไม่ได้', !memoryStorageAvailable);
+    updateMemoryStatus('ลบความจำของบัญชีนี้แล้ว');
   }
 
   async function runLocalChoice(choice) {

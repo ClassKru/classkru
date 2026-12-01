@@ -8,8 +8,8 @@ function cleanPreferences(value) {
   const output = [];
   (Array.isArray(value) ? value : []).slice(0, 16).forEach(item => {
     if (output.length >= 3) return;
-    const text = String(item || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 80);
-    if (!text || /\d|@|นักเรียน|คะแนน|รายชื่อ|รหัส|ห้องเรียน|(?:^|\s)[a-f0-9-]{20,}(?:$|\s)/iu.test(text)) return;
+    const text = String(item || '').replace(/[\r\n]+/g, ' ').normalize('NFKC').trim().slice(0, 80);
+    if (!text || /\p{N}|@|นักเรียน|คะแนน|รายชื่อ|รหัส|ห้องเรียน|(?:^|\s)[a-f0-9-]{20,}(?:$|\s)/iu.test(text)) return;
     if (!/ชอบ|อยากให้|ต้องการ|ใช้ภาษา|เรียกฉันว่า|ให้เรียก|ตอบสั้น|อธิบายละเอียด/iu.test(text)) return;
     if (!output.includes(text)) output.push(text);
   });

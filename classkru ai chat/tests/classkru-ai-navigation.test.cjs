@@ -60,11 +60,27 @@ test('history is bounded before it reaches the provider', () => {
 test('provider context keeps only a verified screen hint, a class-presence bit, and explicit safe preferences', () => {
   assert.deepEqual(cleanContext({
     screen: 'scores', selectedClassId: 'private-class-id', hasSelectedClass: true,
-    preferences: ['ชอบตอบสั้น', 'คะแนน 95 ของนักเรียน', 'ห้องเรียน ม.3/2', 'ใช้ภาษาไทย']
+    preferences: ['ชอบตอบสั้น', 'คะแนน 95 ของนักเรียน', 'ห้องเรียน ม.3/2', 'อยากให้เรียกห้อง ม.๓/๒', 'อยากให้เรียก Ｍ．３／２', 'ใช้ภาษาไทย']
   }), { screen: 'scores', hasSelectedClass: true, preferences: ['ชอบตอบสั้น', 'ใช้ภาษาไทย'] });
   assert.deepEqual(cleanContext({ screen: 'forged-screen', selectedClassId: 'private-class-id' }), {
     screen: 'unknown', hasSelectedClass: true, preferences: []
   });
+});
+
+test('Unicode room-like preferences are absent from provider context', async () => {
+  let receivedContext;
+  const result = await exchange({
+    message: 'ช่วยอธิบายเมนูนี้',
+    context: { screen: 'scores', preferences: ['อยากให้เรียกห้อง ม.๓/๒', 'ชอบตอบสั้น'] }
+  }, {
+    provider: async (_message, context) => {
+      receivedContext = context;
+      return { reply: 'อธิบายเมนูได้ค่ะ', action: null };
+    }
+  });
+  assert.equal(result.statusCode, 200);
+  assert.deepEqual(receivedContext.preferences, ['ชอบตอบสั้น']);
+  assert.doesNotMatch(JSON.stringify(receivedContext), /๓|２/);
 });
 
 test('API denies access without a teacher session and when disabled', async () => {

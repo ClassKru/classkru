@@ -37,9 +37,10 @@ function makePanelHarness(options = {}) {
   elements['ck-ai-panel'].hidden = true;
   elements['ck-ai-memory-dialog'].hidden = true;
   const store = new Map([['classkru_state_owner_v1', 'teacher-a']]);
+  let failSetItem = false;
   const localStorage = {
     getItem(key) { return store.get(key) || null; },
-    setItem(key, value) { store.set(key, value); },
+    setItem(key, value) { if (failSetItem) throw new Error('quota exceeded'); store.set(key, value); },
     removeItem(key) { store.delete(key); }
   };
   let currentScreen = 'dashboard';
@@ -72,6 +73,7 @@ function makePanelHarness(options = {}) {
   return {
     window, elements, localStorage, store,
     setCurrentAccount(userId) { currentUserId = userId; localStorage.setItem('classkru_state_owner_v1', userId); },
+    setSetItemFailure(value) { failSetItem = Boolean(value); },
     fetchCalls: () => fetchCalls
   };
 }
@@ -111,6 +113,19 @@ test('memory is account-scoped and capped to short recent history', async () => 
   assert.deepEqual(JSON.parse(JSON.stringify(JSON.parse(store.get('classkru_ai_memory_v1:teacher-a')).preferences)), ['ใช้ภาษาไทย']);
   elements['ck-ai-memory-delete'].fire('click');
   assert.equal(store.has('classkru_ai_memory_v1:teacher-a'), false);
+});
+
+test('room-like preferences with Thai or full-width numerals are rejected before storage', async () => {
+  const fixture = makePanelHarness();
+  fixture.window.openClassKruAi();
+  fixture.elements['ck-ai-input'].value = 'จำไว้ว่า อยากให้เรียกห้อง ม.๓/๒';
+  fixture.elements['ck-ai-form'].fire('submit', { preventDefault() {} });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(fixture.store.has('classkru_ai_memory_v1:teacher-a'), false);
+  fixture.elements['ck-ai-input'].value = 'จำไว้ว่า อยากให้เรียกห้อง Ｍ．３／２';
+  fixture.elements['ck-ai-form'].fire('submit', { preventDefault() {} });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(fixture.store.has('classkru_ai_memory_v1:teacher-a'), false);
 });
 
 test('local live-data replies bypass the provider and remain out of persisted model history', async () => {
@@ -200,4 +215,52 @@ test('restored chat memory stays within message and character caps and can be cl
   assert.ok(saved.recent.reduce((total, item) => total + item.content.length, 0) <= 4200);
   fixture.elements['ck-ai-memory-clear-recent'].fire('click');
   assert.deepEqual(JSON.parse(fixture.store.get('classkru_ai_memory_v1:teacher-a')).recent, []);
+});
+
+test('memory delete controls report storage failures and preserve the stored transcript', async () => {
+  const createStoredFixture = async () => {
+    const fixture = makePanelHarness();
+    fixture.store.set('classkru_ai_memory_v1:teacher-a', JSON.stringify({
+      version: 1, updatedAt: Date.now(), preferences: [],
+      recent: [{ role: 'user', content: 'เก็บไว้ในความจำ', at: Date.now() }]
+    }));
+    fixture.window.openClassKruAi();
+    await new Promise(resolve => setImmediate(resolve));
+    fixture.elements['ck-ai-memory-open'].fire('click');
+    await new Promise(resolve => setImmediate(resolve));
+    fixture.setSetItemFailure(true);
+    return fixture;
+  };
+
+  const removeOne = await createStoredFixture();
+  removeOne.elements['ck-ai-memory-recent'].children[0].children[1].fire('click');
+  assert.equal(JSON.parse(removeOne.store.get('classkru_ai_memory_v1:teacher-a')).recent.length, 1);
+  assert.equal(removeOne.elements['ck-ai-memory-recent'].children.length, 1);
+  assert.match(removeOne.elements['ck-ai-memory-status'].textContent, /ลบข้อความไม่ได้/);
+  assert.equal(removeOne.elements['ck-ai-memory-status'].classList.contains('error'), true);
+
+  const clearAllRecent = await createStoredFixture();
+  clearAllRecent.elements['ck-ai-memory-clear-recent'].fire('click');
+  assert.equal(JSON.parse(clearAllRecent.store.get('classkru_ai_memory_v1:teacher-a')).recent.length, 1);
+  assert.equal(clearAllRecent.elements['ck-ai-memory-recent'].children.length, 1);
+  assert.match(clearAllRecent.elements['ck-ai-memory-status'].textContent, /ลบประวัติไม่ได้/);
+  assert.equal(clearAllRecent.elements['ck-ai-memory-status'].classList.contains('error'), true);
+});
+
+test('delete all memory refuses to delete the previous owner after a storage account switch', async () => {
+  const fixture = makePanelHarness();
+  const original = JSON.stringify({
+    version: 1, updatedAt: Date.now(), preferences: ['ชอบตอบสั้น'],
+    recent: [{ role: 'user', content: 'ข้อมูลของ teacher-a', at: Date.now() }]
+  });
+  fixture.store.set('classkru_ai_memory_v1:teacher-a', original);
+  fixture.window.openClassKruAi();
+  await new Promise(resolve => setImmediate(resolve));
+  fixture.elements['ck-ai-memory-open'].fire('click');
+  await new Promise(resolve => setImmediate(resolve));
+  fixture.localStorage.setItem('classkru_state_owner_v1', 'teacher-b');
+  fixture.elements['ck-ai-memory-delete'].fire('click');
+  assert.equal(fixture.store.get('classkru_ai_memory_v1:teacher-a'), original);
+  assert.equal(fixture.store.has('classkru_ai_memory_v1:teacher-b'), false);
+  assert.match(fixture.elements['ck-ai-memory-status'].textContent, /จึงไม่ได้ลบความจำ/);
 });
