@@ -375,6 +375,16 @@
   }
 
   async function completeIntent(intent, classId, userId, selectedByUser = false) {
+    if (intent.type === 'navigate' && !classDetailTargets.has(intent.target)) {
+      const result = await execute({ type: 'navigate', target: intent.target, highlight: true });
+      if (!result.ok) return { reply: 'เปิดหน้าที่ขอไม่ได้ค่ะ ลองเลือกจากเมนู ClassKru ได้อีกครั้ง', kind: 'live-data' };
+      const labels = {
+        dashboard: 'หน้าหลัก', classrooms: 'ห้องเรียนของฉัน', timetable: 'ตารางสอน', library: 'คลังสื่อ',
+        curriculum: 'ตัวชี้วัด', tools: 'เครื่องมือ', games: 'เกม', settings: 'ตั้งค่า', help: 'ช่วยเหลือ'
+      };
+      return { reply: `เปิดหน้า${labels[intent.target] || 'ที่ขอ'}แล้วค่ะ`, kind: 'live-data', navigation: result };
+    }
+
     const snapshot = dataSnapshot(userId);
     if (!snapshot.ready) return { reply: localFailure(snapshot.reason), kind: 'live-data' };
     const classes = snapshot.classes;
@@ -396,15 +406,6 @@
     }
     if (intent.type === 'score-summary') return { reply: scoreSummaryReply(classroom, snapshot.source), kind: 'live-data' };
     if (intent.type === 'navigate') {
-      if (!classDetailTargets.has(intent.target)) {
-        const result = await execute({ type: 'navigate', target: intent.target, highlight: true });
-        if (!result.ok) return { reply: 'เปิดหน้าที่ขอไม่ได้ค่ะ ลองเลือกจากเมนู ClassKru ได้อีกครั้ง', kind: 'live-data' };
-        const labels = {
-          dashboard: 'หน้าหลัก', classrooms: 'ห้องเรียนของฉัน', timetable: 'ตารางสอน', library: 'คลังสื่อ',
-          curriculum: 'ตัวชี้วัด', tools: 'เครื่องมือ', games: 'เกม', settings: 'ตั้งค่า', help: 'ช่วยเหลือ'
-        };
-        return { reply: `เปิดหน้า${labels[intent.target] || 'ที่ขอ'}แล้วค่ะ`, kind: 'live-data', navigation: result };
-      }
       const options = { classId: classroom?.id };
       if (!intent.explicitRoom && !selectedByUser && classroom) {
         options.expectedContext = { screen: screenNow(), classId: currentClassId() };
@@ -423,6 +424,9 @@
   function handleLocal(message, userId) {
     const intent = parseIntent(message);
     if (!intent) return { handled: false };
+    if (intent.type === 'navigate' && !classDetailTargets.has(intent.target)) {
+      return { handled: true, pending: { intent, classId: null, userId } };
+    }
     const snapshot = dataSnapshot(userId);
     if (!snapshot.ready) return { handled: true, reply: localFailure(snapshot.reason), kind: 'live-data' };
     const classes = snapshot.classes;

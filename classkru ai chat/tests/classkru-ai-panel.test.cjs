@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const actionRegistry = require('../assets/classkru-ai-actions.json');
 
 function fakeElement() {
   const classes = new Set();
@@ -60,7 +61,7 @@ function makePanelHarness(options = {}) {
       getSession: async () => ({ data: { session: { access_token: 'test-token', user: { id: currentUserId } } } }),
       onAuthStateChange() {}
     } },
-    ClassKruAiActions: {
+    ClassKruAiActions: options.actions || {
       context: () => ({ screen: currentScreen, hasSelectedClass: false }), currentClassId: () => null,
       handleLocal: options.handleLocal || (() => ({ handled: false })),
       execute: async action => { currentScreen = action.target === 'timetable' ? 'timetable' : action.target; return { ok: true, guided: true, screen: currentScreen, classId: null }; },
@@ -77,6 +78,43 @@ function makePanelHarness(options = {}) {
     fetchCalls: () => fetchCalls
   };
 }
+
+function makeActions({ readiness }) {
+  const appState = { activeWebScreen: 'dashboard', classes: [] };
+  const location = { hash: '#dashboard' };
+  const navigationCalls = [];
+  const window = { addEventListener() {}, ClassKruAiDataBridge: { readiness: () => readiness } };
+  const document = { createElement: fakeElement, body: { append() {} }, querySelector: () => null };
+  const source = fs.readFileSync(path.join(__dirname, '../frontend/js/classkru-ai-actions.js'), 'utf8');
+  vm.runInNewContext(source, {
+    document, window, appState, location,
+    fetch: async () => ({ ok: true, json: async () => actionRegistry }),
+    navigateToWebScreen: (screen, classId) => {
+      navigationCalls.push({ screen, classId: classId || null });
+      appState.activeWebScreen = screen;
+      location.hash = classId ? `#${screen}:${classId}` : `#${screen}`;
+    },
+    getCurrentThaiAcademicYear: () => 2569,
+    getScreenFromHash: () => String(location.hash).replace(/^#/, '').split(':')[0],
+    cancelAnimationFrame() {}, requestAnimationFrame() {}, matchMedia: () => ({ matches: false })
+  });
+  return { actions: window.ClassKruAiActions, appState, location, navigationCalls };
+}
+
+test('registered simple navigation works while classroom data is loading without using the AI provider', async () => {
+  const navigation = makeActions({ readiness: { ready: false, reason: 'loading' } });
+  const fixture = makePanelHarness({ actions: navigation.actions });
+  fixture.window.openClassKruAi();
+  fixture.elements['ck-ai-input'].value = 'พาไปหน้าตารางสอน';
+  fixture.elements['ck-ai-form'].fire('submit', { preventDefault() {} });
+  await new Promise(resolve => setImmediate(resolve));
+
+  assert.equal(fixture.fetchCalls(), 0);
+  assert.match(fixture.elements['ck-ai-history'].children[2].children[0].textContent, /เปิดหน้าตารางสอนแล้ว/);
+  assert.deepEqual(navigation.navigationCalls, [{ screen: 'timetable', classId: null }]);
+  assert.equal(navigation.appState.activeWebScreen, 'timetable');
+  assert.equal(navigation.location.hash, '#timetable');
+});
 
 test('panel keeps a bounded chat, verifies a successful route, and minimizes after mobile navigation', async () => {
   const { window, elements } = makePanelHarness();
