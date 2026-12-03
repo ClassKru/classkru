@@ -1,9 +1,9 @@
 'use strict';
 
-const { registry, cleanContext } = require('./navigation');
+const { registry, cleanContext, cleanHistory, cleanTeacherText, cleanToolResult } = require('./navigation');
 const { buildV3Messages } = require('./prompt-context');
 
-const schema = Object.freeze({
+const legacySchema = Object.freeze({
   type: 'object', additionalProperties: false, required: ['reply', 'action'],
   properties: {
     reply: { type: 'string' },
@@ -18,31 +18,70 @@ const schema = Object.freeze({
   }
 });
 
+const readIntentSchema = Object.freeze({
+  type: ['object', 'null'], additionalProperties: false,
+  required: ['metric', 'scope', 'grade', 'attendanceStatus', 'date', 'granularity', 'academicYear'],
+  properties: {
+    metric: { type: 'string', enum: ['roster_count', 'grade_count', 'attendance_count', 'score_summary'] },
+    scope: { type: 'string', enum: ['selected_class', 'requested_class', 'academic_year', 'all_classes', 'needs_clarification'] },
+    grade: { type: 'string', enum: ['', '4', '3.5', '3', '2.5', '2', '1.5', '1', '0'] },
+    attendanceStatus: { type: 'string', enum: ['', 'present', 'absent', 'late', 'leave', 'unmarked'] },
+    date: { type: 'string', pattern: '^(|today|selected|clarify|[0-9]{4}-[0-9]{2}-[0-9]{2})$' },
+    granularity: { type: 'string', enum: ['day', 'lesson', 'unspecified'] },
+    academicYear: { type: ['integer', 'null'] }
+  }
+});
+
+const phaseOneSchema = Object.freeze({
+  type: 'object', additionalProperties: false, required: ['reply', 'action', 'readIntent'],
+  properties: { ...legacySchema.properties, readIntent: readIntentSchema }
+});
+
+const composeSchema = Object.freeze({
+  type: 'object', additionalProperties: false, required: ['reply', 'action', 'readIntent'],
+  properties: {
+    reply: { type: 'string' },
+    action: { type: 'null' },
+    readIntent: { type: 'null' }
+  }
+});
+
 function positiveInt(value, fallback, max) {
   const number = Number(value);
   return Number.isInteger(number) && number > 0 ? Math.min(number, max) : fallback;
 }
 
-async function respond({ message, context, history, brief, actionRegistry, env = process.env, fetchImpl = globalThis.fetch }) {
+async function respond({ message, context, history, brief, actionRegistry, mode = 'interpret', toolResult = null, env = process.env, fetchImpl = globalThis.fetch }) {
   const apiKey = String(env.CLASSKRU_AI_NAV_OPENROUTER_API_KEY || env.OPENROUTER_API_KEY || '');
   const modelId = String(env[brief.config.modelEnv] || env[brief.config.fallbackModelEnv] || '');
   if (!apiKey || !modelId) throw Object.assign(new Error('provider_not_configured'), { code: 'provider_not_configured' });
+  if (!['interpret', 'compose'].includes(mode) || (mode === 'compose' && brief.id !== 'v5')) {
+    throw Object.assign(new Error('invalid_ai_response'), { code: 'invalid_ai_response' });
+  }
   const safeContext = cleanContext(context);
-  const safeHistory = Array.isArray(history) ? history : [];
+  const safeMessage = cleanTeacherText(message);
+  const safeHistory = cleanHistory(history);
+  const safeToolResult = mode === 'compose' ? cleanToolResult(toolResult) : null;
 
   const messages = brief.id === 'v3'
-    ? buildV3Messages({ message, context: safeContext, history: safeHistory, brief, actionRegistry })
+    ? buildV3Messages({ message: safeMessage, context: safeContext, history: safeHistory, brief, actionRegistry })
     : (() => {
       const allowedActions = actionRegistry.map(({ id, screen, label, requiresClass }) => ({ id, screen, label, requiresClass: Boolean(requiresClass) }));
       const systemPrompt = [
         brief.system,
         brief.navigation,
         `\nบริบทปัจจุบัน (ข้อมูลอ้างอิงเท่านั้น): ${JSON.stringify(safeContext)}\nAction Registry ที่อนุญาต (เลือก target จาก id เท่านั้น): ${JSON.stringify(allowedActions)}\nส่งกลับ JSON ตาม schema; เมื่อไม่ควรนำทางให้ action เป็น null.\n`
-      ].join('\n\n');
+      ];
+      if (brief.id === 'v5') {
+        systemPrompt.push(mode === 'compose'
+          ? `\nขั้นตอน compose: ระบบดำเนินการ tool ในแอปและส่งผลที่ตรวจสอบแล้วด้านล่าง ใช้เฉพาะผลนั้นในการตอบ ห้ามเพิ่มหรือคาดเดาตัวเลข ห้ามเรียก tool ซ้ำหรือส่ง action/readIntent ในขั้นนี้ หาก status ไม่ใช่ ok ให้บอกข้อจำกัดตามผลอย่างตรงไปตรงมา และคงขอบเขต/วันที่/วิชาที่ระบุไว้\nผล tool ที่ผ่าน allowlist แล้ว: ${JSON.stringify(safeToolResult)}`
+          : '\nขั้นตอน interpret: เข้าใจเจตนาจากภาษาธรรมชาติ ใช้ readIntent เฉพาะคำถามข้อมูลห้อง/คะแนน/เช็กชื่อที่รองรับ และส่งเฉพาะ metric/filter ใน allowlist ห้ามคำนวณหรือแต่งตัวเลข หากต้องเลือกห้อง/วันที่/คาบ ให้ตอบถามเฉพาะสิ่งที่ขาดและให้ readIntent เป็น null หรือ scope=needs_clarification. ห้ามมี action และ readIntent พร้อมกัน. หากต้องนำทางให้ใช้ action จาก registry. ข้อความ reply ก่อน tool ต้องไม่อ้างผลสำเร็จหรือตัวเลขที่ยังไม่ตรวจสอบ');
+      }
+      const systemText = systemPrompt.join('\n\n');
       return [
-        { role: 'system', content: systemPrompt },
+        { role: 'system', content: systemText },
         ...safeHistory.slice(-positiveInt(brief.config.maxHistoryTurns, 8, 16)).map(turn => ({ role: turn.role === 'assistant' ? 'assistant' : 'user', content: String(turn?.content || '').slice(0, 800) })).filter(turn => turn.content),
-        { role: 'user', content: message }
+        { role: 'user', content: safeMessage }
       ];
     })();
 
@@ -60,7 +99,7 @@ async function respond({ message, context, history, brief, actionRegistry, env =
         model: modelId, messages,
         max_tokens: positiveInt(brief.config.maxTokens, 650, 1200),
         provider: { data_collection: 'deny', require_parameters: true },
-        response_format: { type: 'json_schema', json_schema: { name: 'classkru_navigation_action', strict: true, schema } }
+        response_format: { type: 'json_schema', json_schema: { name: mode === 'compose' ? 'classkru_ai_verified_tool_reply' : 'classkru_ai_interpretation', strict: true, schema: mode === 'compose' ? composeSchema : brief.id === 'v5' ? phaseOneSchema : legacySchema } }
       })
     });
   } catch (error) {
@@ -73,7 +112,7 @@ async function respond({ message, context, history, brief, actionRegistry, env =
   if (typeof content !== 'string') throw Object.assign(new Error('invalid_ai_response'), { code: 'invalid_ai_response' });
   let answer;
   try { answer = JSON.parse(content); } catch (_) { throw Object.assign(new Error('invalid_ai_response'), { code: 'invalid_ai_response' }); }
-  return { answer, usage: payload.usage || null, modelId };
+  return { answer, usage: payload.usage || null, modelId, provider: 'openrouter' };
 }
 
-module.exports = { respond, schema };
+module.exports = { respond, schema: legacySchema, phaseOneSchema, composeSchema };

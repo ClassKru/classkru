@@ -1,13 +1,36 @@
-# ClassKru AI Navigation V1 (local prototype)
+# ClassKru AI conversation and routing
 
-The capsule button in the authenticated ClassKru app opens a conversation panel. This is a new ClassKru assistant, separate from ClassKru Studio and Mini Lab V5.
+The authenticated ClassKru AI panel uses the active API model for each teacher message. Explicit UI controls such as opening/minimizing the panel, new chat, and memory editing remain local controls. A natural-language message is never answered by the old browser regex parser.
 
-The server endpoint `/api/ai/navigation` uses a deterministic mock by default. This local test clone has `.env.local` set to `CLASSKRU_AI_NAV_PROVIDER=openrouter` and `CLASSKRU_AI_NAV_MODEL=openai/gpt-6-luna`; add a server-only key to that file to enable calls. The generic `.env.example` remains on mock. OpenRouter requests use a strict JSON schema, a timeout, bounded history, and `data_collection: deny`. No live API test has been made yet because the local key is blank. The endpoint requires a Supabase teacher session and `CLASSKRU_AI_NAV_ENABLED=true`; the one-click local launcher enables the flag by default. Set it to `false` to disable the endpoint, or set it to `true` in the server environment when enabling the feature after deployment. In the browser, set `localStorage['classkru-ai-navigation-enabled']='0'` to disable the panel without changing the rest of ClassKru.
+## Request flow
 
-`briefs/` contains server-only versioned navigation prompts; only versions registered in its private registry are loadable. The existing ClassKru auth helper uses the same `isClassKruMediaDeveloper` check as Mini Lab to show developer controls. The API remains authoritative and verifies the account on every request. Version changes begin a new in-memory conversation. `assets/classkru-ai-actions.json` is the shared allowlist. The server validates AI responses against it; the browser validates them again and verifies a selected classroom belongs to `appState.classes` before invoking the existing `navigateToWebScreen` function. No action can write teacher data. The panel retains conversation while moving between app screens and clears it when a different teacher opens it. Highlighted elements are nonblocking and dismissible.
+- Ordinary conversation uses one authenticated `/api/ai/navigation` request. The server resolves the configured OpenRouter model and returns its model reply.
+- A supported classroom question uses one API interpretation request. The model returns a strict `readIntent` with an allowlisted metric, classroom scope, grade or attendance status, and date scope. The browser verifies authenticated data readiness and class identity, calculates the result from loaded state, then sends only the validated aggregate/status and safe class label to the same configured provider for final wording.
+- A navigation request follows the same pattern. The model returns an allowlisted action; the browser resolves the class, navigates, verifies the exact screen/class, and highlights the existing add-student control when requested. Only the verified or blocked route result goes back to the model for its final response.
+- Clarification keeps the original metric/filter in bounded in-memory context. Room choices remain local and do not expose class IDs to the model.
 
-Only the current screen, an optional selected classroom ID, bounded conversation text, and the selected brief version are sent to the server; OpenRouter receives the message and bounded history when its provider is explicitly enabled. Student records, rosters, scores, and attendance are not included. Neither the server nor browser persists the conversation. Developer usage logs omit message text and user IDs.
+The two-step flow permits at most one interpretation and one composition request per turn. Ordinary conversation uses one request. This gives natural model-generated replies while adding one provider round trip for local reads/navigation. Timeouts, missing provider configuration, rate limits, malformed responses, and unavailable service produce an honest retry message; production has no mock-provider fallback.
 
-To test locally, add the OpenRouter key to `.env.local`, launch `Open-ClassKru.cmd`, sign in, and use the ClassKru AI button. Use a Developer account already authorized for Mini Lab to show the Brief selector. Change `CLASSKRU_AI_NAV_PROVIDER` back to `mock` to keep requests local. Brief files are excluded from Vercel static deployment and included only in the three server functions that load them.
+## Data and privacy boundaries
 
-Run the ClassKru AI Chat checks from the project root with `node --test "classkru ai chat/tests/classkru-ai-navigation.test.cjs" "classkru ai chat/tests/classkru-ai-panel.test.cjs" "classkru ai chat/tests/classkru-ai-v2.test.cjs"`.
+The endpoint requires a Supabase teacher session and `CLASSKRU_AI_NAV_ENABLED=true`. Production uses the configured server-side OpenRouter provider/model; keys remain server-only and OpenRouter data collection is denied. A request fails clearly when the provider or model is not configured.
+
+The model receives the teacher's bounded query, short sanitized conversation history, explicit safe preferences, screen/date/year hints, and a minimal verified tool result. It does not receive classroom/student IDs, student names, roster records, individual marks, or executable code. Personal student-name/code/mark requests are reduced to a privacy-safe prompt before reaching the provider. The browser computes grade and attendance counts from the authenticated, loaded app state and rejects stale account/class results.
+
+If the model answers a clear “how many” classroom question with an unverified number instead of a read intent, the API rejects the response. Final numeric claims must use placeholders backed by the validated browser result; digit or spelled-out count claims without that result are rejected.
+
+Grade counts use the existing `scoreOrderedItems` and `effectiveGrade` rules, including grade overrides and custom grade cuts. Only students with every positive-max mark present and finite are eligible for a grade; incomplete students remain separate. Attendance is stored by day. A missing or empty date record is distinct from zero absences, and lesson-level attendance is reported as unsupported. Roster totals remain separate from grade/attendance metrics; year-wide totals count classroom memberships and may repeat a person across subjects.
+
+Provider/model/token evidence is emitted in developer-only diagnostics, without prompt text, student data, auth tokens, or API keys. No live provider response was used during this code change; automated protocol tests use an injected mock transport. A live provider request is needed to confirm the deployed runtime configuration.
+
+## Panel behavior
+
+The existing ClassKru AI launcher is the only collapsed control. It toggles the full panel; the header minimize button, close button, Escape, and successful navigation all use the same hidden/open state. The panel preserves draft, history, and in-flight replies while collapsed. The launcher exposes `aria-expanded`/`aria-controls`; closing returns keyboard focus to it. There is no second minimized card.
+
+## Local checks
+
+Run the focused suites from the repository root:
+
+```sh
+node --test "classkru ai chat/tests/classkru-ai-navigation.test.cjs" "classkru ai chat/tests/classkru-ai-panel.test.cjs" "classkru ai chat/tests/classkru-ai-phase-one.test.cjs" "classkru ai chat/tests/classkru-ai-v2.test.cjs" "classkru ai chat/tests/classkru-ai-v3.test.cjs" "classkru ai chat/tests/classkru-ai-brief-v2.test.cjs" "classkru ai chat/tests/classkru-ai-data-bridge.test.cjs" "classkru ai chat/tests/classkru-ai-attendance.test.cjs"
+```

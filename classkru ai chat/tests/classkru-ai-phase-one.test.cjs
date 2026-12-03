@@ -12,13 +12,13 @@ function element() {
     getClientRects: () => [{}], getBoundingClientRect: () => ({ left: 12, top: 20, right: 112, bottom: 60, width: 100, height: 40 }), scrollIntoView() {} };
 }
 
-function makeActions({ classes = [], screen = 'dashboard', hash, readiness = { ready: true, source: 'account' }, fetchImpl,
-  scoreOrderedItems: orderedItemsImpl, effectiveGrade: effectiveGradeImpl, querySelector, toggleStudentsActionMenu, matchMedia, navigateImpl } = {}) {
+function makeActions({ classes = [], screen = 'dashboard', hash, readiness = { ready: true, source: 'account' }, fetchImpl, selectedAttendanceDate,
+  scoreOrderedItems: orderedItemsImpl, effectiveGrade: effectiveGradeImpl, querySelector, toggleStudentsActionMenu, matchMedia, navigateImpl, attendanceReader } = {}) {
   const appState = { activeWebScreen: screen, classes };
   const location = { hash: hash || `#${screen}` };
   const navigationCalls = [];
   const studentFilter = { value: '' };
-  const window = { innerWidth: 390, innerHeight: 844, addEventListener() {}, ClassKruAiDataBridge: { readiness: () => readiness } };
+  const window = { innerWidth: 390, innerHeight: 844, addEventListener() {}, ClassKruAiDataBridge: { readiness: () => readiness }, ClassKruAttendanceRead: attendanceReader };
   const document = {
     createElement: element, body: { append() {} },
     querySelector: selector => querySelector?.(selector) || null,
@@ -27,6 +27,7 @@ function makeActions({ classes = [], screen = 'dashboard', hash, readiness = { r
   const source = fs.readFileSync(path.join(__dirname, '../frontend/js/classkru-ai-actions.js'), 'utf8');
   vm.runInNewContext(source, {
     document, window, appState, location,
+    swipeSelectedDate: selectedAttendanceDate,
     fetch: fetchImpl || (async () => ({ ok: true, json: async () => actionRegistry })),
     navigateToWebScreen: (nextScreen, classId) => {
       navigationCalls.push({ screen: nextScreen, classId: classId || null });
@@ -36,6 +37,7 @@ function makeActions({ classes = [], screen = 'dashboard', hash, readiness = { r
       if (nextScreen === 'students') studentFilter.value = classId || '';
     },
     getCurrentThaiAcademicYear: () => 2569,
+    getTodayString: value => typeof value === 'string' ? value : value ? value.toISOString().slice(0, 10) : '2026-12-03',
     getScreenFromHash: () => String(location.hash).replace(/^#/, '').split(':')[0],
     scoreOrderedItems: orderedItemsImpl,
     effectiveGrade: effectiveGradeImpl,
@@ -177,10 +179,13 @@ test('Thai-digit room resolution offers duplicate subjects/years and navigates o
   assert.doesNotMatch(result.reply, /student-secret/);
 });
 
-test('simple registered navigation remains available locally when no model is needed', async () => {
+test('simple registered navigation is executed only after the model returns an allowlisted action', async () => {
   const { actions, appState, location } = makeActions({ classes });
-  const result = await finish(actions, actions.handleLocal('พาไปหน้าตารางสอน', 'teacher-a'));
-  assert.match(result.reply, /เปิดหน้าตารางสอนแล้ว/);
+  const result = await actions.executeModelAction({ type: 'navigate', target: 'timetable', highlight: true }, {
+    userId: 'teacher-a', message: 'พาไปหน้าตารางสอน', expectedContext: { screen: 'dashboard', classId: null }
+  });
+  assert.equal(result.navigation.ok, true);
+  assert.equal(result.toolResult.target, 'timetable');
   assert.equal(appState.activeWebScreen, 'timetable');
   assert.equal(location.hash, '#timetable');
 });
@@ -406,4 +411,77 @@ test('an in-flight navigation is discarded if the active room changes before exe
   const result = await promise;
   assert.equal(result.reason, 'context_changed');
   assert.deepEqual(fixture.navigationCalls, []);
+});
+
+test('API read intents preserve grade semantics, class choices, and roster distinction', () => {
+  const math = gradedRoom('math-69');
+  const science = gradedRoom('science-69', 'วิทยาศาสตร์');
+  const oldMath = gradedRoom('math-68', 'คณิตศาสตร์', 2568);
+  const evaluated = [];
+  const fixture = makeActions({
+    classes: [math, science, oldMath], screen: 'scores', hash: '#scores:math-69',
+    ...gradeHelpers(evaluated)
+  });
+  const gradeThree = {
+    metric: 'grade_count', scope: 'selected_class', grade: '3', attendanceStatus: '', date: '', granularity: 'unspecified', academicYear: null
+  };
+  const gradeResult = fixture.actions.executeReadIntent(gradeThree, { userId: 'teacher-a', message: 'ห้องนี้มีเกรด๓ กี่คน' });
+  assert.equal(gradeResult.toolResult.metric, 'grade_count');
+  assert.equal(gradeResult.toolResult.count, 1);
+  assert.equal(gradeResult.toolResult.complete, 3);
+  assert.equal(gradeResult.toolResult.incomplete, 1);
+  assert.doesNotMatch(JSON.stringify(gradeResult.toolResult), /secret-s|ชื่อส่วนตัว/);
+
+  const malformedRoom = gradedRoom('malformed-score-items');
+  malformedRoom.scores.items = 'not-an-array';
+  const malformed = makeActions({ classes: [malformedRoom], screen: 'scores', hash: '#scores:malformed-score-items', ...gradeHelpers() });
+  const malformedResult = malformed.actions.executeReadIntent(gradeThree, { userId: 'teacher-a', message: 'ห้องนี้มีเกรด 3 กี่คน' });
+  assert.equal(malformedResult.toolResult.status, 'invalid_data');
+  assert.equal(malformedResult.toolResult.reason, 'invalid_score_items');
+
+  const unusableRoom = room('zero-max-score-items', 'คณิตศาสตร์', 'ม.3/1', 2569, [{ id: 's1' }], {
+    items: [{ id: 'zero', max: 0, bucket: 'before' }], marks: { zero: { s1: 0 } }
+  });
+  const unusable = makeActions({ classes: [unusableRoom], screen: 'scores', hash: '#scores:zero-max-score-items', ...gradeHelpers() });
+  const unsupported = unusable.actions.executeReadIntent(gradeThree, { userId: 'teacher-a', message: 'ห้องนี้มีเกรด 3 กี่คน' });
+  assert.equal(unsupported.toolResult.status, 'unsupported');
+  assert.equal(unsupported.toolResult.reason, 'no_positive_score_items');
+
+  const rosterResult = fixture.actions.executeReadIntent({
+    metric: 'roster_count', scope: 'selected_class', grade: '', attendanceStatus: '', date: '', granularity: 'unspecified', academicYear: null
+  }, { userId: 'teacher-a', message: 'ห้องนี้มีกี่คน' });
+  assert.equal(rosterResult.toolResult.count, 4);
+  assert.equal(rosterResult.toolResult.metric, 'roster_count');
+
+  const requested = fixture.actions.executeReadIntent({
+    ...gradeThree, scope: 'requested_class'
+  }, { userId: 'teacher-a', message: 'นร ม.3/1 ได้เกรด 3 กี่คน' });
+  assert.equal(requested.toolResult.status, 'room_ambiguous');
+  assert.equal(requested.choices.length, 3, 'keep same room names distinct across subjects and years');
+  assert.ok(evaluated.includes('secret-s3'));
+});
+
+test('API attendance intent never falls back to roster count and separates missing days from zero absences', () => {
+  const classroom = room('attendance-room', 'ภาษาไทย', 'ป.3/1', 2569, [{ id: 's1' }, { id: 's2' }, { id: 's3' }]);
+  const date = '2026-12-03';
+  const fixture = makeActions({
+    classes: [classroom], screen: 'checkin', hash: '#checkin:attendance-room',
+    selectedAttendanceDate: '2026-12-02',
+    attendanceReader: { summarize: (_room, day) => day === date
+      ? { ok: true, recorded: true, total: 3, present: 1, late: 0, absent: 1, leave: 0, unmarked: 1 }
+      : { ok: true, recorded: false, total: 3 } }
+  });
+  const intent = {
+    metric: 'attendance_count', scope: 'selected_class', grade: '', attendanceStatus: 'absent', date, granularity: 'day', academicYear: null
+  };
+  const result = fixture.actions.executeReadIntent(intent, { userId: 'teacher-a', message: `ห้องนี้มีนักเรียนขาดกี่คน วันที่ ${date}` });
+  assert.equal(result.toolResult.metric, 'attendance_count');
+  assert.equal(result.toolResult.count, 1);
+  assert.equal(result.toolResult.total, 3);
+  const missingDay = fixture.actions.executeReadIntent({ ...intent, date: 'selected' }, { userId: 'teacher-a', message: 'ห้องนี้มีนักเรียนขาดกี่คน' });
+  assert.equal(missingDay.toolResult.status, 'no_records');
+  assert.equal(missingDay.toolResult.count, null);
+  const lesson = fixture.actions.executeReadIntent({ ...intent, granularity: 'lesson' }, { userId: 'teacher-a', message: `คาบนี้มีนักเรียนขาดกี่คน ${date}` });
+  assert.equal(lesson.toolResult.status, 'unsupported');
+  assert.equal(lesson.toolResult.metric, 'attendance_count');
 });

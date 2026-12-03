@@ -39,12 +39,12 @@ function exchange(handler, method, body, options = {}) {
 
 test('private brief catalog loads only registered, complete versions', () => {
   const catalog = briefs.catalog();
-  assert.equal(catalog.defaultVersion, 'v4');
-  assert.equal(catalog.activeVersion, 'v4');
-  assert.deepEqual(catalog.versions.map(version => version.id), ['v1', 'v2', 'v3', 'v4']);
+  assert.equal(catalog.defaultVersion, 'v5');
+  assert.equal(catalog.activeVersion, 'v5');
+  assert.deepEqual(catalog.versions.map(version => version.id), ['v1', 'v2', 'v3', 'v4', 'v5']);
   assert.match(briefs.load('v1').system, /ClassKru AI/);
   assert.match(briefs.load('v3').system, /ClassKru AI/);
-  assert.throws(() => briefs.load('v5'), /invalid_brief_version/);
+  assert.equal(briefs.load('v5').id, 'v5');
 });
 
 test('private brief files are excluded from static deployment and bundled only into AI functions', () => {
@@ -72,8 +72,8 @@ test('developer version catalog is private and returns metadata only', async () 
   const handler = versionsApi.createHandler({ authenticate: async () => ({ id: teacherId, email: 'classkru.dev@gmail.com' }), originIsValid: () => true, env });
   const result = await exchange(handler, 'GET');
   assert.equal(result.statusCode, 200);
-  assert.equal(result.payload.activeVersion, 'v4');
-  assert.deepEqual(result.payload.versions.map(version => version.id), ['v1', 'v2', 'v3', 'v4']);
+  assert.equal(result.payload.activeVersion, 'v5');
+  assert.deepEqual(result.payload.versions.map(version => version.id), ['v1', 'v2', 'v3', 'v4', 'v5']);
   assert.equal(JSON.stringify(result.payload).includes('System Prompt'), false);
   const denied = versionsApi.createHandler({ authenticate: async () => ({ id: 'another-teacher', email: 'teacher@example.test' }), originIsValid: () => true, env });
   assert.equal((await exchange(denied, 'GET')).statusCode, 403);
@@ -83,7 +83,7 @@ test('navigation uses the same server-side Mini Lab developer account check', as
   const handler = navigationApi.createHandler({
     authenticate: async () => ({ id: teacherId, email: 'classkru.dev@gmail.com' }), originIsValid: () => true,
     env: { CLASSKRU_AI_NAV_ENABLED: 'true' },
-    provider: async () => ({ reply: 'พร้อมทดสอบค่ะ', action: null }), logger: () => {}
+    provider: async () => ({ reply: 'พร้อมทดสอบค่ะ', action: null, readIntent: null }), logger: () => {}
   });
   const response = await exchange(handler, 'POST', { message: 'ทดสอบระบบ' });
   assert.equal(response.statusCode, 200);
@@ -167,7 +167,7 @@ test('navigation API applies a per-teacher request limit', async () => {
   const handler = navigationApi.createHandler({
     authenticate: async () => ({ id: 'rate-limit-teacher' }), originIsValid: () => true,
     env: { CLASSKRU_AI_NAV_ENABLED: 'true' }, now: () => 1_000_000,
-    provider: async () => ({ reply: 'รับทราบค่ะ', action: null })
+    provider: async () => ({ reply: 'รับทราบค่ะ', action: null, readIntent: null })
   });
   const outcomes = [];
   for (let index = 0; index < 13; index++) outcomes.push(await exchange(handler, 'POST', { message: `คำถามที่ ${index}` }));

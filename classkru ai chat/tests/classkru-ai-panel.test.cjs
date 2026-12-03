@@ -10,6 +10,7 @@ const actionRegistry = require('../assets/classkru-ai-actions.json');
 function fakeElement() {
   const classes = new Set();
   const listeners = new Map();
+  const attributes = new Map();
   return {
     hidden: false, value: '', textContent: '', children: [], scrollTop: 0, scrollHeight: 0,
     classList: {
@@ -23,7 +24,9 @@ function fakeElement() {
     appendChild(child) { this.children.push(child); return child; },
     removeChild(child) { const index = this.children.indexOf(child); if (index >= 0) this.children.splice(index, 1); return child; },
     replaceChildren() { this.children = []; },
-    setAttribute() {}, focus() { this.focused = true; }
+    setAttribute(name, value) { attributes.set(name, String(value)); },
+    getAttribute(name) { return attributes.get(name) ?? null; },
+    focus() { this.focused = true; }
   };
 }
 
@@ -47,12 +50,15 @@ function makePanelHarness(options = {}) {
   let currentScreen = 'dashboard';
   let currentUserId = 'teacher-a';
   let fetchCalls = 0;
+  const fetchBodies = [];
   const window = {};
+  const documentListeners = new Map();
   const document = {
     readyState: 'complete',
     getElementById: id => elements[id],
     createElement: fakeElement,
-    addEventListener() {}
+    addEventListener(name, callback) { documentListeners.set(name, callback); },
+    fire(name, event = {}) { return documentListeners.get(name)?.(event); }
   };
   const source = fs.readFileSync(path.join(__dirname, '../frontend/js/classkru-ai-panel.js'), 'utf8');
   vm.runInNewContext(source, {
@@ -62,20 +68,40 @@ function makePanelHarness(options = {}) {
       onAuthStateChange() {}
     } },
     ClassKruAiActions: options.actions || {
-      context: () => ({ screen: currentScreen, hasSelectedClass: false }), currentClassId: () => null,
+      context: () => ({ screen: currentScreen, hasSelectedClass: false }), providerContext: () => ({ screen: currentScreen, hasSelectedClass: false }), currentClassId: () => null,
+      sanitizeForProvider: value => value,
       handleLocal: options.handleLocal || (() => ({ handled: false })),
       execute: async action => { currentScreen = action.target === 'timetable' ? 'timetable' : action.target; return { ok: true, guided: true, screen: currentScreen, classId: null }; },
+      executeModelAction: async action => {
+        currentScreen = action.target === 'timetable' ? 'timetable' : action.target;
+        return {
+          toolResult: { kind: 'navigation_result', status: 'verified', target: action.target, screen: currentScreen, guided: true, guidance: null, classLabel: null, reason: null },
+          navigation: { ok: true, guided: true, screen: currentScreen, classId: null }
+        };
+      },
+      renderToolReply: value => value,
       finish: async pending => pending, hideGuide() {}
     },
-    fetch: options.fetch || (async () => { fetchCalls++; return { ok: true, json: async () => ({ reply: 'กำลังเปิดหน้าตารางสอนค่ะ', action: { type: 'navigate', target: 'timetable' } }) }; }),
+    fetch: options.fetch || (async (_url, request = {}) => {
+      fetchCalls++;
+      const body = JSON.parse(request.body || '{}');
+      fetchBodies.push(body);
+      const answer = body.mode === 'compose'
+        ? { reply: 'คำตอบสุดท้ายจาก API แล้วค่ะ', action: null, readIntent: null }
+        : /ตารางสอน/u.test(body.message || '')
+          ? { reply: 'กำลังตรวจปลายทางค่ะ', action: { type: 'navigate', target: 'timetable', highlight: true }, readIntent: null }
+          : { reply: 'คำตอบจาก API แล้วค่ะ', action: null, readIntent: null };
+      return { ok: true, json: async () => answer };
+    }),
     matchMedia: () => ({ matches: true }), AbortSignal, showToast() {},
     crypto: { randomUUID: () => 'conversation-test' }
   });
   return {
-    window, elements, localStorage, store,
+    window, document, elements, localStorage, store,
     setCurrentAccount(userId) { currentUserId = userId; localStorage.setItem('classkru_state_owner_v1', userId); },
     setSetItemFailure(value) { failSetItem = Boolean(value); },
-    fetchCalls: () => fetchCalls
+    fetchCalls: () => fetchCalls,
+    fetchBodies
   };
 }
 
@@ -101,37 +127,45 @@ function makeActions({ readiness }) {
   return { actions: window.ClassKruAiActions, appState, location, navigationCalls };
 }
 
-test('registered simple navigation works while classroom data is loading without using the AI provider', async () => {
-  const navigation = makeActions({ readiness: { ready: false, reason: 'loading' } });
-  const fixture = makePanelHarness({ actions: navigation.actions });
-  fixture.window.openClassKruAi();
-  fixture.elements['ck-ai-input'].value = 'พาไปหน้าตารางสอน';
-  fixture.elements['ck-ai-form'].fire('submit', { preventDefault() {} });
-  await new Promise(resolve => setImmediate(resolve));
-
-  assert.equal(fixture.fetchCalls(), 0);
-  assert.match(fixture.elements['ck-ai-history'].children[2].children[0].textContent, /เปิดหน้าตารางสอนแล้ว/);
-  assert.deepEqual(navigation.navigationCalls, [{ screen: 'timetable', classId: null }]);
-  assert.equal(navigation.appState.activeWebScreen, 'timetable');
-  assert.equal(navigation.location.hash, '#timetable');
-});
-
-test('panel keeps a bounded chat, verifies a successful route, and minimizes after mobile navigation', async () => {
-  const { window, elements } = makePanelHarness();
+test('panel uses API interpretation and composition for navigation, then collapses to its launcher', async () => {
+  const fixture = makePanelHarness();
+  const { window, elements, fetchCalls, fetchBodies } = fixture;
   window.openClassKruAi();
   assert.equal(elements['ck-ai-panel'].hidden, false);
+  assert.equal(elements['classkru-ai-launcher'].getAttribute('aria-expanded'), 'true');
+  assert.equal(elements['classkru-ai-launcher'].getAttribute('aria-controls'), 'ck-ai-panel');
   elements['ck-ai-input'].value = 'พาไปหน้าตารางสอน';
   elements['ck-ai-form'].fire('submit', { preventDefault() {} });
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(elements['ck-ai-history'].children.length, 3);
   assert.equal(elements['ck-ai-input'].value, '');
-  assert.equal(elements['ck-ai-panel'].classList.contains('is-minimized'), true);
-  assert.match(elements['ck-ai-history'].children[2].children[0].textContent, /กำลังเปิดหน้าตารางสอน/);
+  assert.equal(fetchCalls(), 2);
+  assert.equal(fetchBodies[0].mode, undefined);
+  assert.equal(fetchBodies[1].mode, 'compose');
+  assert.deepEqual(JSON.parse(JSON.stringify(fetchBodies[1].toolResult)), {
+    kind: 'navigation_result', status: 'verified', target: 'timetable', screen: 'timetable', guided: true, guidance: null, classLabel: null, reason: null
+  });
+  assert.match(elements['ck-ai-history'].children[2].children[0].textContent, /คำตอบสุดท้ายจาก API/);
+  assert.equal(elements['ck-ai-panel'].hidden, true);
+  assert.equal(elements['classkru-ai-launcher'].getAttribute('aria-expanded'), 'false');
+  assert.equal(elements['classkru-ai-launcher'].focused, true);
+  assert.equal(elements['ck-ai-panel'].classList.contains('is-minimized'), false);
   elements['ck-ai-close'].fire('click');
   assert.equal(elements['ck-ai-panel'].hidden, true);
   window.openClassKruAi();
   assert.equal(elements['ck-ai-history'].children.length, 3);
-  assert.equal(elements['ck-ai-panel'].classList.contains('is-minimized'), false);
+  elements['ck-ai-minimize'].fire('click');
+  assert.equal(elements['ck-ai-panel'].hidden, true);
+  assert.equal(elements['classkru-ai-launcher'].getAttribute('aria-expanded'), 'false');
+  window.toggleClassKruAi();
+  window.toggleClassKruAi();
+  assert.equal(elements['ck-ai-panel'].hidden, true);
+  assert.equal(elements['classkru-ai-launcher'].getAttribute('aria-expanded'), 'false');
+  window.openClassKruAi();
+  elements['ck-ai-input'].focused = false;
+  fixture.document.fire('keydown', { key: 'Escape' });
+  assert.equal(elements['ck-ai-panel'].hidden, true);
+  assert.equal(elements['classkru-ai-launcher'].focused, true);
 });
 
 test('Enter clears the sent text and preserves a new draft typed while the provider is pending', async () => {
@@ -156,6 +190,83 @@ test('Enter clears the sent text and preserves a new draft typed while the provi
   assert.equal(fixture.elements['ck-ai-input'].value, 'ข้อความใหม่ที่ยังไม่ส่ง');
 });
 
+test('collapsing during an API request preserves the draft, history, and in-flight reply', async () => {
+  let releaseResponse;
+  const fixture = makePanelHarness({ fetch: () => new Promise(resolve => {
+    releaseResponse = () => resolve({ ok: true, json: async () => ({ reply: 'คำตอบมาถึงหลังย่อแผงแล้วค่ะ', action: null, readIntent: null }) });
+  }) });
+  fixture.window.openClassKruAi();
+  fixture.elements['ck-ai-input'].value = 'ช่วยอธิบายหัวข้อนี้';
+  fixture.elements['ck-ai-form'].fire('submit', { preventDefault() {} });
+  for (let index = 0; index < 10 && !releaseResponse; index++) await new Promise(resolve => setImmediate(resolve));
+  fixture.elements['ck-ai-input'].value = 'ร่างคำถามถัดไป';
+  fixture.elements['ck-ai-input'].fire('input');
+  fixture.elements['ck-ai-minimize'].fire('click');
+  assert.equal(fixture.elements['ck-ai-panel'].hidden, true);
+  releaseResponse();
+  for (let index = 0; index < 10 && !fixture.elements['ck-ai-history'].children.at(-1)?.children[0]?.textContent.includes('มาถึงหลังย่อ'); index++) {
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.equal(fixture.elements['ck-ai-panel'].hidden, true);
+  assert.equal(fixture.elements['classkru-ai-launcher'].getAttribute('aria-expanded'), 'false');
+  assert.equal(fixture.elements['ck-ai-input'].value, 'ร่างคำถามถัดไป');
+  assert.match(fixture.elements['ck-ai-history'].children.at(-1).children[0].textContent, /คำตอบมาถึงหลังย่อ/);
+});
+
+test('API guided add-student asks the model to clarify room, then composes after verified navigation', async () => {
+  let currentScreen = 'dashboard';
+  let currentClassId = null;
+  const actions = {
+    context: () => ({ screen: currentScreen, hasSelectedClass: Boolean(currentClassId) }),
+    providerContext: () => ({ screen: currentScreen, hasSelectedClass: Boolean(currentClassId) }),
+    currentClassId: () => currentClassId,
+    sanitizeForProvider: value => value,
+    handleLocal: () => assert.fail('natural-language reads must not be handled by local regexes'),
+    hideGuide() {},
+    executeModelAction: async (_action, options) => {
+      if (!options.classId) return {
+        toolResult: { kind: 'navigation_result', status: 'blocked', target: 'add_student', screen: 'dashboard', guided: false, guidance: null, classLabel: null, reason: 'class_selection_required' },
+        choices: [{ label: 'คณิตศาสตร์ · ม.3/1 · ปีการศึกษา 2569', classId: 'class-math', kind: 'navigation', run: async () => {
+          currentScreen = 'students'; currentClassId = 'class-math';
+          return {
+            toolResult: { kind: 'navigation_result', status: 'verified', target: 'add_student', screen: 'students', guided: true, guidance: 'add-control', classLabel: 'คณิตศาสตร์ · ม.3/1 · ปีการศึกษา 2569', reason: null },
+            localClassId: currentClassId,
+            navigation: { ok: true, guided: true, guidance: 'add-control', screen: currentScreen, classId: currentClassId }
+          };
+        } }]
+      };
+      throw new Error('unexpected room selection');
+    },
+    renderToolReply: value => value,
+    execute: async () => ({ ok: false }),
+    registry: async () => new Map()
+  };
+  const fixture = makePanelHarness({ actions, fetch: async (_url, request) => {
+    const body = JSON.parse(request.body);
+    fixture.fetchBodies.push(body);
+    return { ok: true, json: async () => body.mode === 'compose'
+      ? { reply: 'เลือกห้อง หรือเปิดรายชื่อนักเรียนที่ยืนยันแล้วค่ะ', action: null, readIntent: null }
+      : { reply: 'กำลังเปิดแบบมีคำแนะนำค่ะ', action: { type: 'navigate', target: 'add_student', highlight: true }, readIntent: null } };
+  } });
+  fixture.window.openClassKruAi();
+  fixture.elements['ck-ai-input'].value = 'เพิ่มนักเรียนยังไง?';
+  fixture.elements['ck-ai-form'].fire('submit', { preventDefault() {} });
+  for (let index = 0; index < 10 && fixture.fetchBodies.length < 2; index++) await new Promise(resolve => setImmediate(resolve));
+  assert.equal(fixture.fetchBodies.length, 2);
+  assert.equal(fixture.fetchBodies[1].toolResult.status, 'blocked');
+  const choiceButton = fixture.elements['ck-ai-history'].children.at(-1).children[1].children[0];
+  choiceButton.fire('click');
+  for (let index = 0; index < 20 && fixture.fetchBodies.length < 3; index++) await new Promise(resolve => setImmediate(resolve));
+  for (let index = 0; index < 20 && !fixture.elements['ck-ai-panel'].hidden; index++) await new Promise(resolve => setImmediate(resolve));
+  assert.equal(fixture.fetchBodies.length, 3);
+  assert.equal(fixture.fetchBodies[2].mode, 'compose');
+  assert.equal(fixture.fetchBodies[2].toolResult.status, 'verified');
+  assert.equal(fixture.fetchBodies[2].toolResult.target, 'add_student');
+  assert.equal(fixture.elements['ck-ai-panel'].hidden, true);
+  assert.equal(currentScreen, 'students');
+  assert.equal(currentClassId, 'class-math');
+});
+
 test('provider errors restore the submitted text when the composer has not changed', async () => {
   const fixture = makePanelHarness({ fetch: async () => ({ ok: false, json: async () => ({ error: 'provider_timeout' }) }) });
   fixture.window.openClassKruAi();
@@ -169,18 +280,20 @@ test('provider errors restore the submitted text when the composer has not chang
 });
 
 test('memory is account-scoped and capped to short recent history', async () => {
-  const { window, elements, store } = makePanelHarness();
+  const fixture = makePanelHarness();
+  const { window, elements, store } = fixture;
   window.openClassKruAi();
   elements['ck-ai-input'].value = 'จำไว้ว่า ชอบตอบสั้น';
   elements['ck-ai-form'].fire('submit', { preventDefault() {} });
   await new Promise(resolve => setImmediate(resolve));
-  const saved = JSON.parse(store.get('classkru_ai_memory_v1:teacher-a'));
-  assert.deepEqual(JSON.parse(JSON.stringify(saved.preferences)), ['ชอบตอบสั้น']);
-  assert.deepEqual(JSON.parse(JSON.stringify(saved.recent)), []);
+  assert.equal(fixture.fetchCalls(), 1, 'a natural-language memory request still goes through the API');
+  assert.deepEqual(JSON.parse(store.get('classkru_ai_memory_v1:teacher-a')).preferences, []);
   elements['ck-ai-memory-open'].fire('click');
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(elements['ck-ai-memory-dialog'].hidden, false);
-  assert.equal(elements['ck-ai-memory-preferences'].value, 'ชอบตอบสั้น');
+  elements['ck-ai-memory-preferences'].value = 'ชอบตอบสั้น';
+  elements['ck-ai-memory-save'].fire('click');
+  assert.deepEqual(JSON.parse(store.get('classkru_ai_memory_v1:teacher-a')).preferences, ['ชอบตอบสั้น']);
   elements['ck-ai-memory-preferences'].value = 'ใช้ภาษาไทย';
   elements['ck-ai-memory-save'].fire('click');
   assert.deepEqual(JSON.parse(JSON.stringify(JSON.parse(store.get('classkru_ai_memory_v1:teacher-a')).preferences)), ['ใช้ภาษาไทย']);
@@ -188,40 +301,65 @@ test('memory is account-scoped and capped to short recent history', async () => 
   assert.equal(store.has('classkru_ai_memory_v1:teacher-a'), false);
 });
 
-test('room-like preferences with Thai or full-width numerals are rejected before storage', async () => {
+test('explicit memory controls reject room-like preferences with Thai or full-width numerals', async () => {
   const fixture = makePanelHarness();
   fixture.window.openClassKruAi();
-  fixture.elements['ck-ai-input'].value = 'จำไว้ว่า อยากให้เรียกห้อง ม.๓/๒';
-  fixture.elements['ck-ai-form'].fire('submit', { preventDefault() {} });
-  await new Promise(resolve => setImmediate(resolve));
-  assert.equal(fixture.store.has('classkru_ai_memory_v1:teacher-a'), false);
-  fixture.elements['ck-ai-input'].value = 'จำไว้ว่า อยากให้เรียกห้อง Ｍ．３／２';
-  fixture.elements['ck-ai-form'].fire('submit', { preventDefault() {} });
-  await new Promise(resolve => setImmediate(resolve));
+  fixture.elements['ck-ai-memory-open'].fire('click');
+  fixture.elements['ck-ai-memory-preferences'].value = 'อยากให้เรียกห้อง ม.๓/๒';
+  fixture.elements['ck-ai-memory-save'].fire('click');
+  assert.match(fixture.elements['ck-ai-memory-status'].textContent, /ไม่รวมข้อมูลนักเรียน/);
+  fixture.elements['ck-ai-memory-preferences'].value = 'อยากให้เรียกห้อง Ｍ．３／２';
+  fixture.elements['ck-ai-memory-save'].fire('click');
   assert.equal(fixture.store.has('classkru_ai_memory_v1:teacher-a'), false);
 });
 
-test('local live-data replies bypass the provider and remain out of persisted model history', async () => {
-  const fixture = makePanelHarness({ handleLocal: () => ({ handled: true, pending: { reply: 'ปีการศึกษา 2569 มี 2 รายชื่อสมาชิกใน 1 ห้อง' } }) });
+test('read intent goes through the API, uses a structured local result, then returns to the API for wording', async () => {
+  const gradeIntent = { metric: 'grade_count', scope: 'selected_class', grade: '3', attendanceStatus: '', date: '', granularity: 'unspecified', academicYear: null };
+  const executed = [];
+  const actions = {
+    context: () => ({ screen: 'scores', hasSelectedClass: true }),
+    providerContext: () => ({ screen: 'scores', hasSelectedClass: true }),
+    currentClassId: () => 'room-3-1',
+    sanitizeForProvider: value => value,
+    handleLocal: () => assert.fail('natural-language reads must not be handled by local regexes'),
+    executeReadIntent: intent => {
+      executed.push(intent);
+      return { toolResult: { kind: 'classroom_read', metric: 'grade_count', status: 'ok', scope: 'selected_class', classLabel: 'คณิตศาสตร์ · ม.3/1 · ปีการศึกษา 2569', academicYear: 2569, date: null, grade: '3', attendanceStatus: '', count: 2, total: 4, complete: 3, incomplete: 1, items: 2, recorded: 5, missing: 3, membershipsMayOverlap: false, source: 'account', reason: null }, localClassId: 'room-3-1' };
+    },
+    renderToolReply: template => template.replace('{{class}}', 'คณิตศาสตร์ · ม.3/1 · ปีการศึกษา 2569').replace('{{grade}}', '3').replace('{{count}}', '2'),
+    hideGuide() {}
+  };
+  const fixture = makePanelHarness({ actions, fetch: async (_url, request) => {
+    const body = JSON.parse(request.body);
+    fixture.fetchBodies.push(body);
+    return { ok: true, json: async () => body.mode === 'compose'
+      ? { reply: '{{class}} มีผู้ได้เกรด {{grade}} จำนวน {{count}} คนค่ะ', action: null, readIntent: null }
+      : { reply: 'กำลังตรวจข้อมูลค่ะ', action: null, readIntent: gradeIntent } };
+  } });
   fixture.window.openClassKruAi();
-  fixture.elements['ck-ai-input'].value = 'นักเรียนที่สอนทั้งหมดกี่คน';
+  fixture.elements['ck-ai-input'].value = 'ห้องนี้มีเกรด๓ กี่คน';
   fixture.elements['ck-ai-form'].fire('submit', { preventDefault() {} });
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(fixture.fetchCalls(), 0);
-  assert.match(fixture.elements['ck-ai-history'].children.at(-1).children[0].textContent, /2 รายชื่อสมาชิก/);
+  assert.equal(fixture.fetchBodies.length, 2);
+  assert.equal(fixture.fetchBodies[0].message, 'ห้องนี้มีเกรด๓ กี่คน');
+  assert.equal(fixture.fetchBodies[1].mode, 'compose');
+  assert.equal(fixture.fetchBodies[1].toolResult.metric, 'grade_count');
+  assert.equal(fixture.fetchBodies[1].toolResult.count, 2);
+  assert.deepEqual(JSON.parse(JSON.stringify(executed)), [gradeIntent]);
+  assert.match(fixture.elements['ck-ai-history'].children.at(-1).children[0].textContent, /ได้เกรด 3 จำนวน 2 คน/);
   assert.equal(fixture.store.has('classkru_ai_memory_v1:teacher-a'), false);
 });
 
-test('provider timeout leaves an honest direct-navigation fallback hint', async () => {
+test('provider timeout stays honest and never falls back to a canned navigation reply', async () => {
   const fixture = makePanelHarness({ fetch: async () => ({ ok: false, json: async () => ({ error: 'provider_timeout' }) }) });
   fixture.window.openClassKruAi();
   fixture.elements['ck-ai-input'].value = 'ช่วยอธิบายเรื่องที่ยังไม่รองรับ';
   fixture.elements['ck-ai-form'].fire('submit', { preventDefault() {} });
-  for (let index = 0; index < 10 && !fixture.elements['ck-ai-status'].textContent.includes('ตารางสอน'); index++) {
+  for (let index = 0; index < 10 && !fixture.elements['ck-ai-status'].textContent.includes('เวลานานเกินไป'); index++) {
     await new Promise(resolve => setImmediate(resolve));
   }
-  assert.match(fixture.elements['ck-ai-status'].textContent, /เปิดตารางสอน/);
-  assert.match(fixture.elements['ck-ai-status'].textContent, /เปิดช่วยเหลือ/);
+  assert.match(fixture.elements['ck-ai-status'].textContent, /เวลานานเกินไป/);
+  assert.equal(fixture.elements['ck-ai-history'].children.length, 2);
 });
 
 test('account changes clear visible history and never restore another account preference', async () => {

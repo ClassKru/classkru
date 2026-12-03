@@ -11,6 +11,34 @@ const SWIPE_EDIT_STATUS = {
   leave: { label: 'ลา', icon: 'hgi-file-02' }
 };
 
+// Read-only aggregate used by ClassKru AI. Missing date records are distinct
+// from a recorded day where every student's status is still unmarked.
+function summarizeClassAttendanceForAi(classroom, dateKey) {
+  const students = classroom?.students;
+  if (!Array.isArray(students) || students.some(student => student?.id == null || String(student.id).trim() === '')
+    || new Set(students.map(student => String(student.id))).size !== students.length) {
+    return { ok: false, reason: 'invalid_roster' };
+  }
+  const attendance = classroom?.attendance;
+  if (!attendance || typeof attendance !== 'object' || Array.isArray(attendance)
+    || !Object.prototype.hasOwnProperty.call(attendance, dateKey)) {
+    return { ok: true, recorded: false, total: students.length };
+  }
+  const day = attendance[dateKey];
+  if (!day || typeof day !== 'object' || Array.isArray(day)) return { ok: false, reason: 'invalid_attendance' };
+  if (Object.keys(day).length === 0) return { ok: true, recorded: false, total: students.length };
+  const counts = { present: 0, late: 0, absent: 0, leave: 0, unmarked: 0 };
+  for (const student of students) {
+    const status = day[String(student.id)];
+    if (status == null || status === '') counts.unmarked++;
+    else if (Object.prototype.hasOwnProperty.call(counts, status) && status !== 'unmarked') counts[status]++;
+    else return { ok: false, reason: 'invalid_attendance_status' };
+  }
+  return { ok: true, recorded: true, total: students.length, ...counts };
+}
+
+window.ClassKruAttendanceRead = Object.freeze({ summarize: summarizeClassAttendanceForAi });
+
 function escapeAttendanceHtml(value) {
   return String(value || '').replace(/[&<>"']/g, ch => ({
     '&': '&amp;',

@@ -22,6 +22,7 @@
   const memoryRecent = document.getElementById('ck-ai-memory-recent');
   const memoryEmpty = document.getElementById('ck-ai-memory-empty');
   const memoryStatus = document.getElementById('ck-ai-memory-status');
+  const launcher = document.getElementById('classkru-ai-launcher');
 
   const OWNER_KEY = 'classkru_state_owner_v1';
   const MEMORY_PREFIX = 'classkru_ai_memory_v1:';
@@ -45,7 +46,11 @@
   let activeBriefVersion = null;
   let conversationId = null;
   let conversationTokenTotal = 0;
+  let providerDiagnostic = null;
   let memoryLoadWarning = '';
+  let lastReadIntent = null;
+  let transientRoomContext = null;
+  let pendingToolTurn = null;
 
   function emptyMemory() { return { recent: [], preferences: [] }; }
 
@@ -56,8 +61,9 @@
     tokenTotalElement.hidden = !isDeveloper;
     if (!isDeveloper) return;
     const formattedTotal = conversationTokenTotal.toLocaleString('en-US');
-    tokenTotalElement.textContent = `โทเคนรวม ${formattedTotal}`;
-    tokenTotalElement.title = `ยอดรวม input และ output tokens ตาม API ในบทสนทนานี้ · ${formattedTotal} tokens`;
+    const providerLabel = providerDiagnostic ? `${providerDiagnostic.provider} · ${providerDiagnostic.modelId}` : 'รอข้อมูลจาก API';
+    tokenTotalElement.textContent = `${providerLabel} · ${formattedTotal} tokens`;
+    tokenTotalElement.title = `provider/model จากคำตอบ API ล่าสุด · ${providerLabel} · ยอดรวม input และ output tokens ${formattedTotal}`;
   }
 
   function addTokenUsage(usage) {
@@ -67,6 +73,15 @@
       : Number(usage.prompt_tokens || 0) + Number(usage.completion_tokens || 0);
     if (!Number.isFinite(total) || total < 0) return;
     conversationTokenTotal += total;
+    renderTokenTotal();
+  }
+
+  function recordProviderDiagnostic(result) {
+    if (!window.classKruAiDeveloper || !result || typeof result !== 'object') return;
+    const provider = String(result.provider || '').replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 32);
+    const modelId = String(result.modelId || '').replace(/[^a-zA-Z0-9._:/-]/g, '').slice(0, 100);
+    if (provider && modelId) providerDiagnostic = { provider, modelId };
+    addTokenUsage(result.tokenUsage);
     renderTokenTotal();
   }
 
@@ -206,7 +221,11 @@
     history = [];
     historyElement.replaceChildren();
     conversationId = null;
+    lastReadIntent = null;
+    transientRoomContext = null;
+    pendingToolTurn = null;
     conversationTokenTotal = 0;
+    providerDiagnostic = null;
     renderTokenTotal();
     memory.recent.forEach(item => addMessage(item.role, item.content, { kind: 'conversation', persist: false }));
   }
@@ -219,8 +238,13 @@
     history = [];
     historyElement.replaceChildren();
     conversationTokenTotal = 0;
+    providerDiagnostic = null;
     renderTokenTotal();
     conversationId = null;
+    activeBriefVersion = null;
+    lastReadIntent = null;
+    transientRoomContext = null;
+    pendingToolTurn = null;
     memory = identityUserId && observedStorageOwner === identityUserId ? loadMemory(identityUserId) : emptyMemory();
     if (identityUserId && observedStorageOwner === identityUserId) restoreConversation();
     if (!panel.hidden && history.length === 0) addMessage('assistant', 'สวัสดีค่ะ บอกได้เลยว่าอยากทำอะไรใน ClassKru ฉันจะช่วยพาไปและชี้ตำแหน่งให้', { kind: 'system', persist: false });
@@ -256,6 +280,37 @@
     return `${context.screen}:${classId}`;
   }
 
+  function providerContext() {
+    const fingerprint = contextFingerprint();
+    if (transientRoomContext && transientRoomContext.fingerprint !== fingerprint) transientRoomContext = null;
+    const context = ClassKruAiActions.providerContext?.(lastReadIntent, transientRoomContext?.classId || null) || ClassKruAiActions.context();
+    return { ...context, preferences: sanitizePreferences(memory.preferences) };
+  }
+
+  function safeProviderHistory(values) {
+    return (Array.isArray(values) ? values : []).slice(-8).map(turn => ({
+      role: turn.role === 'assistant' ? 'assistant' : 'user',
+      content: String(ClassKruAiActions.sanitizeForProvider?.(turn.content) || turn.content || '').slice(0, 800)
+    })).filter(turn => turn.content);
+  }
+
+  function setLatestMessageKind(kind) {
+    for (let index = history.length - 1; index >= 0; index--) {
+      if (history[index].role === 'user') { history[index].kind = kind; break; }
+    }
+    if (kind === 'conversation') saveRecentConversation();
+  }
+
+  function setPanelOpen(open, { focus = true, restoreLauncherFocus = false } = {}) {
+    const next = Boolean(open);
+    panel.hidden = !next;
+    launcher?.setAttribute('aria-expanded', String(next));
+    launcher?.setAttribute('aria-label', next ? 'ย่อ ClassKru AI' : 'เปิด ClassKru AI');
+    launcher?.setAttribute('title', next ? 'ย่อ ClassKru AI' : 'เปิด ClassKru AI');
+    if (next && focus) input.focus();
+    else if (!next && (focus || restoreLauncherFocus)) launcher?.focus();
+  }
+
   async function identityStillCurrent(identity, expectedContext = null) {
     const current = await readIdentity();
     return identityIsReady(current) && current.userId === identity.userId && current.epoch === identity.epoch
@@ -265,27 +320,18 @@
   function resetConversation(version = null, message = 'เริ่มบทสนทนาใหม่แล้ว ความชอบที่บันทึกไว้ยังอยู่ค่ะ') {
     history = [];
     conversationTokenTotal = 0;
+    providerDiagnostic = null;
     renderTokenTotal();
     historyElement.replaceChildren();
     activeBriefVersion = version;
     conversationId = newConversationId();
+    lastReadIntent = null;
+    transientRoomContext = null;
+    pendingToolTurn = null;
     memory.recent = [];
     persistMemory();
     status(message);
     ClassKruAiActions.hideGuide();
-  }
-
-  function setPreferenceFromMessage(text) {
-    const match = String(text || '').trim().match(/^(?:จำไว้ว่า|โปรดจำว่า|จดจำว่า)\s*(.{1,100})$/u);
-    if (!match) return null;
-    const value = validPreference(match[1]);
-    if (!value) return { handled: true, reply: 'ความจำเก็บได้เฉพาะความชอบสั้น ๆ เช่น “จำไว้ว่าชอบตอบสั้น” และไม่เก็บข้อมูลนักเรียนหรือคะแนนค่ะ', saved: false };
-    if (!memory.preferences.includes(value) && memory.preferences.length >= MAX_PREFERENCES) {
-      return { handled: true, reply: 'ความจำมีได้ไม่เกิน 3 ข้อค่ะ เปิด “ความจำ” เพื่อลบหรือแก้รายการเดิมก่อน', saved: false };
-    }
-    memory.preferences = sanitizePreferences([...memory.preferences, value]);
-    const saved = persistMemory();
-    return { handled: true, reply: saved ? `จำความชอบ “${value}” ไว้ในเบราว์เซอร์ของบัญชีนี้แล้วค่ะ` : 'ความชอบนี้ใช้ได้ในแชตนี้ แต่เบราว์เซอร์บันทึกถาวรไม่ได้ค่ะ', saved };
   }
 
   function updateMemoryStatus(message, error = false) {
@@ -384,6 +430,10 @@
     historyElement.replaceChildren();
     conversationId = newConversationId();
     conversationTokenTotal = 0;
+    providerDiagnostic = null;
+    lastReadIntent = null;
+    transientRoomContext = null;
+    pendingToolTurn = null;
     renderTokenTotal();
     renderMemoryDialog();
     updateMemoryStatus('ลบความจำของบัญชีนี้แล้ว');
@@ -394,19 +444,53 @@
     busy = true;
     sendButton.disabled = true;
     try {
+      const turn = pendingToolTurn;
       const identity = await readIdentity();
       if (!identityIsReady(identity)) throw new Error('กำลังเตรียมข้อมูลบัญชีนี้ กรุณารอสักครู่แล้วลองใหม่');
+      if (turn && (!await identityStillCurrent(turn.identity, turn.contextAtRequest) || identity.userId !== turn.identity.userId)) {
+        pendingToolTurn = null;
+        throw new Error('บัญชีหรือห้องเรียนเปลี่ยนแล้ว กรุณาถามคำถามเดิมอีกครั้ง');
+      }
       addMessage('user', choice.label, { kind: 'live-data', persist: false });
       const result = await choice.run();
-      if (!await identityStillCurrent(identity)) { status('บัญชีเปลี่ยนระหว่างประมวลผล จึงไม่แสดงผลเดิมค่ะ', true); return; }
-      if (result?.navigation && !await verifyNavigation(result.navigation)) {
-        addMessage('assistant', 'หน้าจอหรือห้องเปลี่ยนก่อนยืนยันการนำทางค่ะ กรุณาส่งคำสั่งอีกครั้ง', { kind: 'live-data', persist: false });
-        status('ไม่ได้ยืนยันปลายทางตามที่เลือก', true);
+      const navigationChoice = choice.kind === 'navigation';
+      if (navigationChoice
+        ? !await identityStillCurrent(identity)
+        : !await identityStillCurrent(identity, turn?.contextAtRequest || null)) {
+        pendingToolTurn = null;
+        status('บัญชีหรือห้องเรียนเปลี่ยนระหว่างประมวลผล จึงไม่แสดงผลเดิมค่ะ', true);
         return;
       }
-      addMessage('assistant', result?.reply || 'ยังตอบรายการที่เลือกไม่ได้ค่ะ', { kind: 'live-data', persist: false });
-      if (result?.navigation) minimizeAfterNavigation();
-      status('');
+      if (result?.localClassId) transientRoomContext = { classId: result.localClassId, fingerprint: contextFingerprint() };
+      if (result?.toolResult && turn) {
+        const responseContext = contextFingerprint();
+        if (result.navigation?.ok && !await verifyNavigation(result.navigation)) {
+          pendingToolTurn = null;
+          status('หน้าจอหรือห้องที่เปิดไม่ตรงกับรายการที่เลือก จึงไม่ยืนยันผลค่ะ', true);
+          return;
+        }
+        const composed = await requestAi({
+          identity, message: turn.providerMessage, history: turn.history, mode: 'compose',
+          toolResult: result.toolResult, expectedContext: responseContext
+        });
+        if (!await identityStillCurrent(identity, responseContext)
+          || result.navigation?.ok && !await verifyNavigation(result.navigation)) {
+          pendingToolTurn = null;
+          status('บัญชี ห้องเรียน หรือหน้าจอเปลี่ยนระหว่างเรียบเรียงคำตอบ จึงทิ้งผลเดิมค่ะ', true);
+          return;
+        }
+        const reply = ClassKruAiActions.renderToolReply(composed.reply, result.toolResult);
+        addMessage('assistant', reply, { kind: turn.persistAnswer ? 'conversation' : 'live-data', persist: Boolean(turn.persistAnswer) });
+        pendingToolTurn = null;
+        if (result.navigation?.ok) {
+          transientRoomContext = null;
+          status(result.navigation.guided ? 'ยืนยันปลายทางและเน้นตำแหน่งแล้ว' : 'ยืนยันปลายทางแล้ว');
+          minimizeAfterNavigation();
+        } else status('');
+      } else {
+        addMessage('assistant', result?.reply || 'ยังอ่านข้อมูลที่เลือกไม่ได้ค่ะ', { kind: 'live-data', persist: false, choices: (result?.choices || []).map(item => ({ label: item.label, classId: item.classId, kind: item.kind, run: item.run })) });
+      }
+      if (!result?.navigation?.ok) status('');
     } catch (error) {
       status(error.message || 'เลือกข้อมูลไม่สำเร็จ กรุณาลองอีกครั้ง', true);
     } finally {
@@ -422,10 +506,7 @@
   }
 
   function minimizeAfterNavigation() {
-    if (matchMedia('(max-width: 768px)').matches) {
-      panel.classList.add('is-minimized');
-      minimize.setAttribute('aria-label', 'ขยายแผงสนทนา');
-    }
+    setPanelOpen(false);
   }
 
   function providerError(result) {
@@ -445,8 +526,35 @@
     const error = result?.error;
     const message = descriptions[error] || 'ผู้ช่วยยังตอบไม่ได้ กรุณาลองอีกครั้ง';
     return ['provider_not_configured', 'provider_timeout', 'provider_unavailable', 'provider_rate_limited'].includes(error)
-      ? `${message} หากต้องการนำทาง ลองสั่งตรง ๆ เช่น “เปิดตารางสอน” หรือ “เปิดช่วยเหลือ” ได้ค่ะ`
+      ? `${message} ลองอีกครั้งได้เมื่อการเชื่อมต่อพร้อมค่ะ`
       : message;
+  }
+
+  async function requestAi({ identity, message, history: previousHistory, mode = 'interpret', toolResult = null, expectedContext = null }) {
+    const response = await fetch('/api/ai/navigation', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${identity.token}` },
+      body: JSON.stringify({
+        message,
+        context: providerContext(),
+        history: safeProviderHistory(previousHistory),
+        ...(mode === 'compose' ? { mode, toolResult } : {}),
+        ...(activeBriefVersion ? { briefVersion: activeBriefVersion } : {}),
+        ...(conversationId ? { conversationId } : {})
+      }),
+      signal: AbortSignal.timeout(25000)
+    });
+    const result = await response.json().catch(() => ({}));
+    if (expectedContext && !await identityStillCurrent(identity, expectedContext)) throw new Error('บัญชีหรือห้องเรียนเปลี่ยนระหว่างประมวลผล จึงทิ้งคำตอบเดิมค่ะ');
+    if (!response.ok) {
+      if (['active_version_changed', 'brief_version_changed'].includes(result.error)) resetConversation(window.classKruAiDeveloper ? window.classKruAiBriefVersion : null);
+      throw new Error(providerError(result));
+    }
+    if (typeof result.reply !== 'string' || !result.reply.trim()) throw new Error('คำตอบจากผู้ช่วยไม่ถูกต้อง');
+    activeBriefVersion = result.briefVersion || activeBriefVersion;
+    conversationId = result.conversationId || conversationId;
+    recordProviderDiagnostic(result);
+    return result;
   }
 
   async function send(message) {
@@ -475,65 +583,55 @@
         throw new Error('กำลังเตรียมข้อมูลบัญชีนี้ ยังไม่ส่งข้อความจนกว่าจะยืนยันเจ้าของข้อมูลได้');
       }
 
-      const preferenceRequest = setPreferenceFromMessage(text);
-      if (preferenceRequest) {
-        addMessage('user', text, { kind: 'memory-control', persist: false });
-        addMessage('assistant', preferenceRequest.reply, { kind: 'memory-control', persist: false });
-        if (!preferenceRequest.saved) restoreSubmittedValue();
-        status(preferenceRequest.saved ? 'บันทึกความจำแล้ว' : 'ไม่ได้บันทึกความจำ', !preferenceRequest.saved);
-        return;
-      }
-
-      const local = ClassKruAiActions.handleLocal(text, identity.userId);
-      if (local.handled) {
-        addMessage('user', text, { kind: 'live-data', persist: false });
-        if (local.pending) {
-          const answer = await ClassKruAiActions.finish(local.pending);
-          if (!await identityStillCurrent(identity)) { status('บัญชีเปลี่ยนระหว่างประมวลผล จึงไม่แสดงผลเดิมค่ะ', true); return; }
-          if (answer?.navigation && !await verifyNavigation(answer.navigation)) {
-            addMessage('assistant', 'ห้องหรือหน้าจอเปลี่ยนก่อนยืนยันการนำทางค่ะ กรุณาส่งคำสั่งอีกครั้ง', { kind: 'live-data', persist: false });
-            restoreSubmittedValue();
-            status('ไม่ได้ยืนยันปลายทางตามที่ขอ', true);
-            return;
-          }
-          addMessage('assistant', answer?.reply || 'ยังตอบจากข้อมูลที่โหลดไม่ได้ค่ะ', { kind: 'live-data', persist: false });
-          if (answer?.navigation) minimizeAfterNavigation();
-        } else {
-          const choices = (local.options || []).map(option => ({ label: option.label, run: option.run }));
-          addMessage('assistant', local.reply || 'เลือกขอบเขตข้อมูลที่ต้องการค่ะ', { kind: 'live-data', persist: false, choices });
-        }
-        status('');
-        return;
-      }
-
-      addMessage('user', text, { kind: 'conversation' });
-      const context = ClassKruAiActions.context();
       const contextAtRequest = contextFingerprint();
-      const routingContextAtRequest = { screen: context.screen, classId: ClassKruAiActions.currentClassId?.() || null };
-      const response = await fetch('/api/ai/navigation', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${identity.token}` },
-        body: JSON.stringify({ message: text, context: { ...context, preferences: sanitizePreferences(memory.preferences) }, history: previousHistory,
-          ...(activeBriefVersion ? { briefVersion: activeBriefVersion } : {}), ...(conversationId ? { conversationId } : {}) }),
-        signal: AbortSignal.timeout(25000)
-      });
-      const result = await response.json().catch(() => ({}));
+      pendingToolTurn = null;
+      addMessage('user', text, { kind: 'pending', persist: false });
+      const providerMessage = ClassKruAiActions.sanitizeForProvider?.(text) || text;
+      const result = await requestAi({ identity, message: providerMessage, history: previousHistory, expectedContext: contextAtRequest });
       if (!await identityStillCurrent(identity, contextAtRequest)) {
         status('บัญชีหรือห้องเรียนเปลี่ยนระหว่างประมวลผล จึงทิ้งคำตอบเดิมค่ะ', true);
         return;
       }
-      if (!response.ok) {
-        if (['active_version_changed', 'brief_version_changed'].includes(result.error)) {
-          resetConversation(window.classKruAiDeveloper ? window.classKruAiBriefVersion : null);
+
+      if (result.readIntent) {
+        setLatestMessageKind('live-data');
+        lastReadIntent = result.readIntent;
+        const turn = { identity, message: text, providerMessage, history: previousHistory, contextAtRequest, readIntent: result.readIntent };
+        pendingToolTurn = turn;
+        const read = ClassKruAiActions.executeReadIntent(result.readIntent, {
+          userId: identity.userId, message: text, classId: transientRoomContext?.classId || undefined, expectedContext: { screen: ClassKruAiActions.context().screen, classId: ClassKruAiActions.currentClassId?.() || null }
+        });
+        if (!await identityStillCurrent(identity, contextAtRequest)) {
+          pendingToolTurn = null;
+          status('บัญชีหรือห้องเรียนเปลี่ยนระหว่างอ่านข้อมูล จึงทิ้งผลเดิมค่ะ', true);
+          return;
         }
-        throw new Error(providerError(result));
+        const needsRoomChoice = Array.isArray(read.choices) && read.choices.length > 0;
+        const composed = await requestAi({ identity, message: providerMessage, history: previousHistory, mode: 'compose', toolResult: read.toolResult, expectedContext: contextAtRequest });
+        if (!await identityStillCurrent(identity, contextAtRequest)) {
+          pendingToolTurn = null;
+          status('บัญชีหรือห้องเรียนเปลี่ยนระหว่างเรียบเรียงคำตอบ จึงทิ้งผลเดิมค่ะ', true);
+          return;
+        }
+        const reply = ClassKruAiActions.renderToolReply(composed.reply, read.toolResult);
+        const choices = needsRoomChoice ? read.choices.map(option => ({ label: option.label, classId: option.classId, run: option.run })) : [];
+        if (!needsRoomChoice) {
+          if (read.localClassId) transientRoomContext = { classId: read.localClassId, fingerprint: contextFingerprint() };
+          pendingToolTurn = null;
+        }
+        addMessage('assistant', reply, { kind: 'live-data', persist: false, choices });
+        status('');
+        return;
       }
-      if (typeof result.reply !== 'string' || !result.reply.trim()) throw new Error('คำตอบจากผู้ช่วยไม่ถูกต้อง');
-      activeBriefVersion = result.briefVersion || activeBriefVersion;
-      conversationId = result.conversationId || conversationId;
-      addTokenUsage(result.tokenUsage);
+
       if (result.action) {
-        const outcome = await ClassKruAiActions.execute(result.action, {
+        setLatestMessageKind(providerMessage === text ? 'conversation' : 'live-data');
+        const routingContextAtRequest = {
+          screen: ClassKruAiActions.context().screen,
+          classId: ClassKruAiActions.currentClassId?.() || transientRoomContext?.classId || null
+        };
+        const outcome = await ClassKruAiActions.executeModelAction(result.action, {
+          message: text,
           classId: routingContextAtRequest.classId,
           expectedContext: routingContextAtRequest,
           userId: identity.userId
@@ -545,23 +643,43 @@
         if (window.classKruAiDeveloper) {
           void fetch('/api/ai/navigation', {
             method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${identity.token}` },
-            body: JSON.stringify({ event: 'execution', action: result.action.target, result: outcome.ok ? 'navigated' : 'blocked', requestId: result.requestId, briefVersion: result.briefVersion })
+            body: JSON.stringify({ event: 'execution', action: result.action.target, result: outcome.navigation?.ok ? 'navigated' : 'blocked', requestId: result.requestId, briefVersion: result.briefVersion })
           }).catch(() => {});
         }
-        if (!outcome.ok) {
-          addMessage('assistant', outcome.reason === 'class_required' ? 'กรุณาเปิดห้องเรียนที่ต้องการก่อน แล้วค่อยสั่งนำทางค่ะ' : 'ยังเปิดหน้าที่แนะนำไม่ได้ค่ะ ลองส่งคำสั่งอีกครั้ง', { kind: 'conversation' });
-          restoreSubmittedValue();
-          status(outcome.reason === 'class_required' ? 'กรุณาเลือกห้องเรียนก่อน' : 'นำทางไม่สำเร็จ', true);
+        const navigationResult = outcome.toolResult;
+        const hasChoices = Array.isArray(outcome.choices) && outcome.choices.length > 0;
+        if (hasChoices) pendingToolTurn = {
+          identity, message: text, providerMessage, history: previousHistory, contextAtRequest,
+          choiceKind: 'navigation', persistAnswer: providerMessage === text
+        };
+        const actionNavigation = outcome.navigation;
+        if (actionNavigation?.ok && !await verifyNavigation(actionNavigation)) {
+          pendingToolTurn = null;
+          status('หน้าจอหรือห้องที่เปิดไม่ตรงกับที่ขอ จึงไม่ยืนยันผลค่ะ', true);
           return;
         }
-        addMessage('assistant', result.reply.slice(0, 1500), { kind: 'conversation' });
-        minimizeAfterNavigation();
-        status(outcome.guided ? 'เน้นตำแหน่งที่เกี่ยวข้องแล้ว' : 'เปิดหน้าที่แนะนำแล้ว');
+        const navigationFingerprint = contextFingerprint();
+        const composed = await requestAi({ identity, message: providerMessage, history: previousHistory, mode: 'compose', toolResult: navigationResult, expectedContext: navigationFingerprint });
+        if (!await identityStillCurrent(identity, navigationFingerprint) || actionNavigation?.ok && !await verifyNavigation(actionNavigation)) {
+          pendingToolTurn = null;
+          status('หน้าจอเปลี่ยนระหว่างยืนยันการนำทาง จึงทิ้งคำตอบเดิมค่ะ', true);
+          return;
+        }
+        const reply = ClassKruAiActions.renderToolReply(composed.reply, navigationResult);
+        const choices = hasChoices ? outcome.choices.map(option => ({ label: option.label, classId: option.classId, kind: option.kind, run: option.run })) : [];
+        addMessage('assistant', reply, { kind: providerMessage === text ? 'conversation' : 'live-data', persist: providerMessage === text, choices });
+        if (!hasChoices) pendingToolTurn = null;
+        transientRoomContext = null;
+        status(actionNavigation?.ok ? (actionNavigation.guided ? 'ยืนยันปลายทางและเน้นตำแหน่งแล้ว' : 'ยืนยันปลายทางแล้ว') : hasChoices ? 'เลือกห้องเรียนเพื่อดำเนินการต่อ' : 'นำทางไม่สำเร็จ', !actionNavigation?.ok && !hasChoices);
+        if (actionNavigation?.ok) minimizeAfterNavigation();
       } else {
-        addMessage('assistant', result.reply.slice(0, 1500), { kind: 'conversation' });
+        const kind = providerMessage === text ? 'conversation' : 'live-data';
+        setLatestMessageKind(kind);
+        addMessage('assistant', result.reply.slice(0, 1500), { kind, persist: kind === 'conversation' });
         status('');
       }
     } catch (error) {
+      pendingToolTurn = null;
       restoreSubmittedValue();
       const message = error.name === 'TimeoutError' ? 'การตอบกลับใช้เวลานานเกินไป กรุณาลองอีกครั้ง' : error.message || 'เชื่อมต่อผู้ช่วยไม่ได้';
       status(message, true);
@@ -597,9 +715,7 @@
     if (prompt) void send(prompt);
   });
   minimize.addEventListener('click', () => {
-    const minimized = panel.classList.toggle('is-minimized');
-    minimize.setAttribute('aria-label', minimized ? 'ขยายแผงสนทนา' : 'ย่อแผงสนทนา');
-    if (!minimized) input.focus();
+    setPanelOpen(false);
   });
   expand.addEventListener('click', () => {
     const expanded = panel.classList.toggle('is-expanded');
@@ -623,9 +739,8 @@
   memoryDelete.addEventListener('click', deleteAllMemory);
   document.getElementById('ck-ai-close').addEventListener('click', () => {
     memoryDialog.hidden = true;
-    panel.hidden = true;
     ClassKruAiActions.hideGuide();
-    document.getElementById('classkru-ai-launcher')?.focus();
+    setPanelOpen(false);
   });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !memoryDialog.hidden) {
@@ -635,7 +750,7 @@
     }
     if (event.key === 'Escape' && !panel.hidden) {
       ClassKruAiActions.hideGuide();
-      panel.hidden = true;
+      setPanelOpen(false);
     }
   });
 
@@ -646,13 +761,20 @@
       if (typeof showToast === 'function') showToast('ClassKru AI ปิดใช้งานอยู่', 'info');
       return;
     }
-    panel.hidden = false;
-    panel.classList.remove('is-minimized');
-    minimize.setAttribute('aria-label', 'ย่อแผงสนทนา');
+    setPanelOpen(true);
     if (!history.length) addMessage('assistant', 'สวัสดีค่ะ บอกได้เลยว่าอยากทำอะไรใน ClassKru ฉันจะช่วยพาไปและชี้ตำแหน่งให้', { kind: 'system', persist: false });
     void readIdentity();
-    input.focus();
   };
+
+  window.toggleClassKruAi = function () {
+    if (panel.hidden) window.openClassKruAi();
+    else {
+      ClassKruAiActions.hideGuide();
+      setPanelOpen(false, { focus: false });
+    }
+  };
+  launcher?.setAttribute('aria-expanded', String(!panel.hidden));
+  launcher?.setAttribute('aria-controls', 'ck-ai-panel');
 
   function registerAuthState() {
     const client = typeof supabaseClient !== 'undefined' ? supabaseClient : null;

@@ -35,8 +35,8 @@
   <link rel="stylesheet" href="css/media-studio.css?v=568">
   <link rel="stylesheet" href="css/13-content-library.css?v=568">
   <link rel="stylesheet" href="css/15-subscription.css?v=568">
-  <link rel="stylesheet" href="classkru%20ai%20chat/frontend/css/16-classkru-ai-launcher.css?v=568">
-  <link rel="stylesheet" href="classkru%20ai%20chat/frontend/css/17-classkru-ai-panel.css?v=569">
+  <link rel="stylesheet" href="classkru%20ai%20chat/frontend/css/16-classkru-ai-launcher.css?v=570">
+  <link rel="stylesheet" href="classkru%20ai%20chat/frontend/css/17-classkru-ai-panel.css?v=570">
   <link rel="stylesheet" href="classkru%20ai%20chat/frontend/css/18-classkru-ai-brief-selector.css?v=568">
   <link rel="stylesheet" href="classkru%20ai%20chat/frontend/css/19-classkru-ai-model-selector.css?v=568">
   <link rel="stylesheet" href="css/login.css?v=568">
@@ -780,7 +780,7 @@
         <div id="ck-ai-model-controls" class="ck-ai-model-controls" hidden>
           <button id="ck-ai-model-open" class="ck-ai-tool-button" type="button" aria-label="เลือก API และโมเดล" title="ตั้งค่า API และโมเดล" aria-haspopup="dialog">⚙</button>
         </div>
-        <button id="classkru-ai-launcher" class="classkru-ai-launcher" type="button" aria-label="เปิด ClassKru AI">
+        <button id="classkru-ai-launcher" class="classkru-ai-launcher" type="button" aria-label="เปิด ClassKru AI" aria-expanded="false" aria-controls="ck-ai-panel">
           <span class="classkru-ai-launcher__surface">
             <svg class="classkru-ai-launcher__mark" viewBox="0 0 44 44" aria-hidden="true" focusable="false">
               <defs>
@@ -817,8 +817,8 @@
           <button id="ck-ai-new-chat" type="button" aria-label="เริ่มบทสนทนาใหม่" title="เริ่มใหม่">ใหม่</button>
           <button id="ck-ai-memory-open" type="button" aria-label="ตรวจและแก้ไขความจำของ AI" title="ความจำ">ความจำ</button>
           <button id="ck-ai-expand" type="button" aria-label="ขยายแผงสนทนา" title="ขยาย">⛶</button>
-          <button id="ck-ai-minimize" type="button" aria-label="ย่อแผงสนทนา" title="ย่อ">−</button>
-          <button id="ck-ai-close" type="button" aria-label="ปิดแผงสนทนา" title="ปิด">×</button>
+          <button id="ck-ai-minimize" type="button" aria-label="ย่อแผงสนทนาและกลับไปปุ่ม ClassKru AI" title="ย่อ">−</button>
+          <button id="ck-ai-close" type="button" aria-label="ปิดแผงสนทนาและกลับไปปุ่ม ClassKru AI" title="ปิด">×</button>
         </div>
       </header>
       <div class="ck-ai-panel-body">
@@ -1586,7 +1586,7 @@
   <script defer src="js/timetable.js?v=568"></script>
   <script defer src="js/student-import.js?v=568"></script>
   <script defer src="js/reports.js?v=568"></script>
-  <script defer src="js/attendance.js?v=568"></script>
+  <script defer src="js/attendance.js?v=570"></script>
   <script defer src="js/curriculum-thai-2551.js?v=568"></script>
   <script defer src="js/curriculum-math-2560.js?v=568"></script>
   <script defer src="js/curriculum-science-2560.js?v=568"></script>
@@ -1599,9 +1599,9 @@
   <script defer src="js/curriculum-catalog.js?v=568"></script>
   <script defer src="js/worksheet-layout.js?v=568"></script>
   <script defer src="js/content-library.js?v=568"></script>
-  <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-actions.js?v=569"></script>
-  <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-panel.js?v=569"></script>
-  <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-launcher.js?v=568"></script>
+  <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-actions.js?v=570"></script>
+  <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-panel.js?v=570"></script>
+  <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-launcher.js?v=570"></script>
   <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-brief-selector.js?v=568"></script>
   <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-model-selector.js?v=568"></script>
   <script defer src="js/subscription.js?v=568"></script>

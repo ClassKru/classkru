@@ -1,10 +1,11 @@
 {
-  "defaultVersion": "v4",
-  "activeVersion": "v4",
+  "defaultVersion": "v5",
+  "activeVersion": "v5",
   "versions": [
     { "id": "v1", "label": "V1 · Production" },
     { "id": "v2", "label": "V2 · Intent Test" },
     { "id": "v3", "label": "V3 · Context Test" },
-    { "id": "v4", "label": "V4 · Phase One" }
+    { "id": "v4", "label": "V4 · Phase One" },
+    { "id": "v5", "label": "V5 · API-first AI" }
   ]
 }

@@ -29,16 +29,18 @@ test('deployed server loads every registered brief without the excluded source f
   assert.throws(() => sandbox.module.exports.load('unknown'), /invalid_brief_version/);
 });
 
-test('V4 is active for teachers while V1-V3 remain available for Developer testing', () => {
-  assert.equal(versionRegistry.activeVersion, 'v4');
-  assert.equal(versionRegistry.defaultVersion, 'v4');
-  assert.deepEqual(versionRegistry.versions.map(version => version.id), ['v1', 'v2', 'v3', 'v4']);
-  assert.deepEqual(briefs.catalog().versions.map(version => version.id), ['v1', 'v2', 'v3', 'v4']);
+test('V5 is active for teachers while V1-V4 remain available for Developer testing', () => {
+  assert.equal(versionRegistry.activeVersion, 'v5');
+  assert.equal(versionRegistry.defaultVersion, 'v5');
+  assert.deepEqual(versionRegistry.versions.map(version => version.id), ['v1', 'v2', 'v3', 'v4', 'v5']);
+  assert.deepEqual(briefs.catalog().versions.map(version => version.id), ['v1', 'v2', 'v3', 'v4', 'v5']);
   assert.match(briefs.load('v1').system, /ClassKru AI/);
   assert.match(briefs.load('v2').system, /INFORMATION/);
   assert.match(briefs.load('v2').navigation, /ClassKru AI Navigation Brief V2/);
   assert.match(briefs.load('v3').navigation, /Action Registry/);
   assert.match(briefs.load('v4').navigation, /คะแนนดิบ/);
+  assert.match(briefs.load('v5').navigation, /API model/);
+  assert.match(briefs.load('v5').navigation, /attendance_count/);
 });
 
 test('V2 preserves the existing JSON response contract and navigation allowlist', () => {
