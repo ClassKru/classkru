@@ -223,7 +223,7 @@ function createHandler({ authenticate = authenticatedUser, originIsValid = reque
       if (brief.id === 'v5' && mode === 'interpret' && navigation.hasUnverifiedMetricCount(message, answer)) {
         throw Object.assign(new Error('invalid_ai_response'), { code: 'invalid_ai_response' });
       }
-      if (mode === 'compose') navigation.validateToolReply(answer.reply, toolResult);
+      if (mode === 'compose') answer.reply = navigation.validateToolReply(answer.reply, toolResult);
       const usedModel = String(result?.modelId || modelId || 'unknown');
       const tokenUsage = cleanUsage(result?.usage);
       const usedProvider = String(result?.provider || (provider ? 'injected-test-provider' : 'openrouter'));

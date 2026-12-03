@@ -105,8 +105,57 @@ function cleanToolResult(value) {
   return { ...value };
 }
 
+function normalizedDigits(value) {
+  const thaiDigits = '๐๑๒๓๔๕๖๗๘๙';
+  const ascii = String(value).normalize('NFKC').replace(/[๐-๙]/g, digit => String(thaiDigits.indexOf(digit)));
+  if (!/^\d+(?:\.\d+)?$/.test(ascii)) return null;
+  const number = Number(ascii);
+  return Number.isFinite(number) ? number : null;
+}
+
+function normalizedRoomCode(value) {
+  const thaiDigits = '๐๑๒๓๔๕๖๗๘๙';
+  return String(value).normalize('NFKC')
+    .replace(/[๐-๙]/g, digit => String(thaiDigits.indexOf(digit)))
+    .replace(/[.\s]/g, '').toLocaleLowerCase();
+}
+
+function normalizeGroundedToolLiterals(value, toolResult) {
+  let reply = String(value || '');
+  const replaceLiteral = (literal, token) => {
+    if (literal == null || literal === '') return;
+    reply = reply.split(String(literal)).join(token);
+  };
+
+  replaceLiteral(toolResult.classLabel, '{{class}}');
+  replaceLiteral(toolResult.date, '{{date}}');
+
+  const roomCodePattern = /(?:ป|ม)\.?\s*[\p{N}]+(?:\s*\/\s*[\p{N}]+)?/giu;
+  const roomCodes = String(toolResult.classLabel || '').match(roomCodePattern) || [];
+  reply = reply.replace(roomCodePattern, value => roomCodes.some(code => normalizedRoomCode(code) === normalizedRoomCode(value)) ? '{{class}}' : value);
+
+  if (toolResult.grade != null && toolResult.grade !== '') {
+    reply = reply.replace(/((?:เกรด|grade)\s*)([\p{N}]+(?:[.,][\p{N}]+)?)/giu, (match, prefix, value) =>
+      normalizedDigits(value) === normalizedDigits(toolResult.grade) ? `${prefix}{{grade}}` : match);
+  }
+  if (toolResult.academicYear != null) {
+    reply = reply.replace(/((?:ปีการศึกษา|พ\.?\s*ศ\.?|ปี\s*พ\.?\s*ศ\.?)\s*)([\p{N}]{4})/giu, (match, prefix, value) =>
+      normalizedDigits(value) === toolResult.academicYear ? `${prefix}{{year}}` : match);
+  }
+
+  if (toolResult.count != null) {
+    const peopleUnit = '(?:คน|ราย|นักเรียน|students?|people)';
+    const countPattern = new RegExp(`([\\p{N}]+(?:[.,][\\p{N}]+)?)(?=\\s*${peopleUnit})`, 'giu');
+    reply = reply.replace(countPattern, value => {
+      if (normalizedDigits(value) !== toolResult.count) throw new Error('invalid_ai_response');
+      return '{{count}}';
+    });
+  }
+  return reply;
+}
+
 function validateToolReply(value, toolResult) {
-  const reply = String(value || '');
+  const reply = normalizeGroundedToolLiterals(value, toolResult);
   if (!reply.trim() || reply.length > 1500) throw new Error('invalid_ai_response');
   const fields = {
     class: toolResult.classLabel,
@@ -216,10 +265,9 @@ function validateAnswer(value, options = {}) {
   if (options.readSupport) {
     readIntent = validateReadIntent(value.readIntent);
     if (actionValue && readIntent) throw new Error('invalid_ai_response');
-    if (readIntent && /[\p{N}]/u.test(reply)) throw new Error('invalid_ai_response');
   } else if (value.readIntent != null) throw new Error('invalid_ai_response');
   if (options.compose && (actionValue || readIntent)) throw new Error('invalid_ai_response');
-  if (actionValue == null) return { reply, action: null, ...(options.readSupport ? { readIntent } : {}) };
+  if (actionValue == null) return { reply: readIntent ? '' : reply, action: null, ...(options.readSupport ? { readIntent } : {}) };
   const action = actionValue;
   if (!action || action.type !== 'navigate' || !byId.has(action.target)) throw new Error('action_not_allowed');
   return { reply, action: { type: 'navigate', target: action.target, highlight: action.highlight === true }, ...(options.readSupport ? { readIntent } : {}) };
