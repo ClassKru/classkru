@@ -124,6 +124,7 @@ test('panel keeps a bounded chat, verifies a successful route, and minimizes aft
   elements['ck-ai-form'].fire('submit', { preventDefault() {} });
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(elements['ck-ai-history'].children.length, 3);
+  assert.equal(elements['ck-ai-input'].value, '');
   assert.equal(elements['ck-ai-panel'].classList.contains('is-minimized'), true);
   assert.match(elements['ck-ai-history'].children[2].children[0].textContent, /กำลังเปิดหน้าตารางสอน/);
   elements['ck-ai-close'].fire('click');
@@ -131,6 +132,40 @@ test('panel keeps a bounded chat, verifies a successful route, and minimizes aft
   window.openClassKruAi();
   assert.equal(elements['ck-ai-history'].children.length, 3);
   assert.equal(elements['ck-ai-panel'].classList.contains('is-minimized'), false);
+});
+
+test('Enter clears the sent text and preserves a new draft typed while the provider is pending', async () => {
+  let releaseResponse;
+  const fixture = makePanelHarness({ fetch: () => new Promise(resolve => {
+    releaseResponse = () => resolve({ ok: true, json: async () => ({ reply: 'คำตอบเสร็จแล้ว', action: null }) });
+  }) });
+  fixture.window.openClassKruAi();
+  fixture.elements['ck-ai-input'].value = 'ช่วยอธิบายเรื่องทั่วไป';
+  fixture.elements['ck-ai-input'].fire('keydown', { key: 'Enter', shiftKey: false, preventDefault() {} });
+  assert.equal(fixture.elements['ck-ai-input'].value, '');
+  for (let index = 0; index < 10 && !releaseResponse; index++) await new Promise(resolve => setImmediate(resolve));
+  assert.equal(typeof releaseResponse, 'function');
+
+  fixture.elements['ck-ai-input'].value = 'ข้อความใหม่ที่ยังไม่ส่ง';
+  fixture.elements['ck-ai-input'].fire('input');
+  releaseResponse();
+  for (let index = 0; index < 10 && !fixture.elements['ck-ai-history'].children.at(-1)?.children[0]?.textContent.includes('คำตอบเสร็จแล้ว'); index++) {
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.match(fixture.elements['ck-ai-history'].children.at(-1).children[0].textContent, /คำตอบเสร็จแล้ว/);
+  assert.equal(fixture.elements['ck-ai-input'].value, 'ข้อความใหม่ที่ยังไม่ส่ง');
+});
+
+test('provider errors restore the submitted text when the composer has not changed', async () => {
+  const fixture = makePanelHarness({ fetch: async () => ({ ok: false, json: async () => ({ error: 'provider_timeout' }) }) });
+  fixture.window.openClassKruAi();
+  fixture.elements['ck-ai-input'].value = 'ช่วยอธิบายเรื่องทั่วไป';
+  fixture.elements['ck-ai-form'].fire('submit', { preventDefault() {} });
+  for (let index = 0; index < 10 && !fixture.elements['ck-ai-status'].textContent.includes('เวลานานเกินไป'); index++) {
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.match(fixture.elements['ck-ai-status'].textContent, /เวลานานเกินไป/);
+  assert.equal(fixture.elements['ck-ai-input'].value, 'ช่วยอธิบายเรื่องทั่วไป');
 });
 
 test('memory is account-scoped and capped to short recent history', async () => {

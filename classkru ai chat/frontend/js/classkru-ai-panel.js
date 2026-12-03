@@ -41,6 +41,7 @@
   let memory = emptyMemory();
   let memoryStorageAvailable = true;
   let busy = false;
+  let composerRevision = 0;
   let activeBriefVersion = null;
   let conversationId = null;
   let conversationTokenTotal = 0;
@@ -451,6 +452,13 @@
   async function send(message) {
     const text = String(message || '').trim();
     if (busy || !text || text.length > 1000) return;
+    const submittedValue = input.value;
+    const submittedRevision = composerRevision;
+    const clearSubmittedValue = submittedValue.trim() === text;
+    if (clearSubmittedValue) input.value = '';
+    const restoreSubmittedValue = () => {
+      if (clearSubmittedValue && composerRevision === submittedRevision && !input.value) input.value = submittedValue;
+    };
     const previousHistory = history.filter(item => item.kind === 'conversation').slice(-8)
       .map(({ role, content }) => ({ role, content }));
     busy = true;
@@ -471,6 +479,7 @@
       if (preferenceRequest) {
         addMessage('user', text, { kind: 'memory-control', persist: false });
         addMessage('assistant', preferenceRequest.reply, { kind: 'memory-control', persist: false });
+        if (!preferenceRequest.saved) restoreSubmittedValue();
         status(preferenceRequest.saved ? 'บันทึกความจำแล้ว' : 'ไม่ได้บันทึกความจำ', !preferenceRequest.saved);
         return;
       }
@@ -483,6 +492,7 @@
           if (!await identityStillCurrent(identity)) { status('บัญชีเปลี่ยนระหว่างประมวลผล จึงไม่แสดงผลเดิมค่ะ', true); return; }
           if (answer?.navigation && !await verifyNavigation(answer.navigation)) {
             addMessage('assistant', 'ห้องหรือหน้าจอเปลี่ยนก่อนยืนยันการนำทางค่ะ กรุณาส่งคำสั่งอีกครั้ง', { kind: 'live-data', persist: false });
+            restoreSubmittedValue();
             status('ไม่ได้ยืนยันปลายทางตามที่ขอ', true);
             return;
           }
@@ -539,6 +549,7 @@
         }
         if (!outcome.ok) {
           addMessage('assistant', outcome.reason === 'class_required' ? 'กรุณาเปิดห้องเรียนที่ต้องการก่อน แล้วค่อยสั่งนำทางค่ะ' : 'ยังเปิดหน้าที่แนะนำไม่ได้ค่ะ ลองส่งคำสั่งอีกครั้ง', { kind: 'conversation' });
+          restoreSubmittedValue();
           status(outcome.reason === 'class_required' ? 'กรุณาเลือกห้องเรียนก่อน' : 'นำทางไม่สำเร็จ', true);
           return;
         }
@@ -550,6 +561,7 @@
         status('');
       }
     } catch (error) {
+      restoreSubmittedValue();
       const message = error.name === 'TimeoutError' ? 'การตอบกลับใช้เวลานานเกินไป กรุณาลองอีกครั้ง' : error.message || 'เชื่อมต่อผู้ช่วยไม่ได้';
       status(message, true);
     } finally {
@@ -574,6 +586,7 @@
     } else if (activeVersion) window.setClassKruAiBriefVersion(activeVersion);
   };
 
+  input.addEventListener('input', () => { composerRevision += 1; });
   form.addEventListener('submit', event => { event.preventDefault(); void send(input.value); });
   input.addEventListener('keydown', event => {
     if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send(input.value); }
