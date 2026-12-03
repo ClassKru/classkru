@@ -105,11 +105,72 @@ function cleanToolResult(value) {
   return { ...value };
 }
 
+function normalizedDigits(value) {
+  const thaiDigits = '๐๑๒๓๔๕๖๗๘๙';
+  const ascii = String(value).normalize('NFKC').replace(/[๐-๙]/g, digit => String(thaiDigits.indexOf(digit)));
+  if (!/^\d+(?:\.\d+)?$/.test(ascii)) return null;
+  const number = Number(ascii);
+  return Number.isFinite(number) ? number : null;
+}
+
+function normalizedRoomCode(value) {
+  const thaiDigits = '๐๑๒๓๔๕๖๗๘๙';
+  return String(value).normalize('NFKC')
+    .replace(/[๐-๙]/g, digit => String(thaiDigits.indexOf(digit)))
+    .replace(/[.\s]/g, '').toLocaleLowerCase();
+}
+
+function compactRoomCode(value) {
+  const match = String(value || '').match(/(?:ป|ม)\.?\s*[\p{N}]+(?:\s*\/\s*[\p{N}]+)?/iu);
+  if (!match) return null;
+  const thaiDigits = '๐๑๒๓๔๕๖๗๘๙';
+  return match[0].normalize('NFKC')
+    .replace(/[๐-๙]/g, digit => String(thaiDigits.indexOf(digit)))
+    .replace(/\s*\/\s*/g, '/')
+    .replace(/^([ปม])(?=[0-9])/u, '$1.')
+    .replace(/\s+/g, '');
+}
+
+function normalizeGroundedToolLiterals(value, toolResult) {
+  let reply = String(value || '');
+  const replaceLiteral = (literal, token) => {
+    if (literal == null || literal === '') return;
+    reply = reply.split(String(literal)).join(token);
+  };
+
+  replaceLiteral(toolResult.classLabel, '{{class}}');
+  replaceLiteral(toolResult.date, '{{date}}');
+
+  const roomCodePattern = /(?:ป|ม)\.?\s*[\p{N}]+(?:\s*\/\s*[\p{N}]+)?/giu;
+  const roomCodes = String(toolResult.classLabel || '').match(roomCodePattern) || [];
+  reply = reply.replace(roomCodePattern, value => roomCodes.some(code => normalizedRoomCode(code) === normalizedRoomCode(value)) ? '{{room}}' : value);
+
+  if (toolResult.grade != null && toolResult.grade !== '') {
+    reply = reply.replace(/((?:เกรด|grade)\s*)([\p{N}]+(?:[.,][\p{N}]+)?)/giu, (match, prefix, value) =>
+      normalizedDigits(value) === normalizedDigits(toolResult.grade) ? `${prefix}{{grade}}` : match);
+  }
+  if (toolResult.academicYear != null) {
+    reply = reply.replace(/((?:ปีการศึกษา|พ\.?\s*ศ\.?|ปี\s*พ\.?\s*ศ\.?)\s*)([\p{N}]{4})/giu, (match, prefix, value) =>
+      normalizedDigits(value) === toolResult.academicYear ? `${prefix}{{year}}` : match);
+  }
+
+  if (toolResult.count != null) {
+    const peopleUnit = '(?:คน|ราย|นักเรียน|students?|people)';
+    const countPattern = new RegExp(`([\\p{N}]+(?:[.,][\\p{N}]+)?)(?=\\s*${peopleUnit})`, 'giu');
+    reply = reply.replace(countPattern, value => {
+      if (normalizedDigits(value) !== toolResult.count) throw new Error('invalid_ai_response');
+      return '{{count}}';
+    });
+  }
+  return reply;
+}
+
 function validateToolReply(value, toolResult) {
-  const reply = String(value || '');
+  const reply = normalizeGroundedToolLiterals(value, toolResult);
   if (!reply.trim() || reply.length > 1500) throw new Error('invalid_ai_response');
   const fields = {
     class: toolResult.classLabel,
+    room: compactRoomCode(toolResult.classLabel),
     year: toolResult.academicYear,
     date: toolResult.date,
     count: toolResult.count,
@@ -133,14 +194,15 @@ function validateToolReply(value, toolResult) {
   if (/[\p{N}]/u.test(withoutPlaceholders) || /\{\{[^}]*\}\}/.test(withoutPlaceholders)) throw new Error('invalid_ai_response');
   if (hasUnverifiedMetricCount('กี่คน', { reply: withoutPlaceholders })) throw new Error('invalid_ai_response');
   const has = key => matched.includes(key);
+  const hasClass = () => has('class') || has('room');
   if (toolResult.kind === 'classroom_read') {
-    if (toolResult.status === 'ok' && toolResult.metric === 'grade_count' && (!has('count') || !has('grade') || !has('class'))) throw new Error('invalid_ai_response');
-    if (toolResult.status === 'ok' && toolResult.metric === 'attendance_count' && (!has('count') || !has('date') || !has('class'))) throw new Error('invalid_ai_response');
+    if (toolResult.status === 'ok' && toolResult.metric === 'grade_count' && (!has('count') || !has('grade') || !hasClass())) throw new Error('invalid_ai_response');
+    if (toolResult.status === 'ok' && toolResult.metric === 'attendance_count' && (!has('count') || !has('date') || !hasClass())) throw new Error('invalid_ai_response');
     if (toolResult.status === 'ok' && toolResult.metric === 'roster_count' && !has('count')) throw new Error('invalid_ai_response');
     if (toolResult.status === 'ok' && toolResult.metric === 'score_summary'
-      && (!has('items') || !has('complete') || !has('incomplete') || !has('recorded') || !has('missing') || !has('class'))) throw new Error('invalid_ai_response');
-    if (toolResult.status === 'no_records' && (!has('date') || !has('class'))) throw new Error('invalid_ai_response');
-    if (toolResult.status === 'no_score_items' && !has('class')) throw new Error('invalid_ai_response');
+      && (!has('items') || !has('complete') || !has('incomplete') || !has('recorded') || !has('missing') || !hasClass())) throw new Error('invalid_ai_response');
+    if (toolResult.status === 'no_records' && (!has('date') || !hasClass())) throw new Error('invalid_ai_response');
+    if (toolResult.status === 'no_score_items' && !hasClass()) throw new Error('invalid_ai_response');
   } else if (toolResult.kind === 'navigation_result') {
     if (!has('routeStatus')) throw new Error('invalid_ai_response');
     const claimsSuccess = /(?:เปิด|พาไป|นำทาง)[^.!?\n]{0,36}(?<!ไม่)(?:แล้ว|เรียบร้อย|สำเร็จ)|(?<!ไม่)(?:สำเร็จ|เรียบร้อย|เสร็จ)(?:แล้ว|ค่ะ|นะคะ)?/u.test(withoutPlaceholders);
@@ -216,10 +278,9 @@ function validateAnswer(value, options = {}) {
   if (options.readSupport) {
     readIntent = validateReadIntent(value.readIntent);
     if (actionValue && readIntent) throw new Error('invalid_ai_response');
-    if (readIntent && /[\p{N}]/u.test(reply)) throw new Error('invalid_ai_response');
   } else if (value.readIntent != null) throw new Error('invalid_ai_response');
   if (options.compose && (actionValue || readIntent)) throw new Error('invalid_ai_response');
-  if (actionValue == null) return { reply, action: null, ...(options.readSupport ? { readIntent } : {}) };
+  if (actionValue == null) return { reply: readIntent ? '' : reply, action: null, ...(options.readSupport ? { readIntent } : {}) };
   const action = actionValue;
   if (!action || action.type !== 'navigate' || !byId.has(action.target)) throw new Error('action_not_allowed');
   return { reply, action: { type: 'navigate', target: action.target, highlight: action.highlight === true }, ...(options.readSupport ? { readIntent } : {}) };

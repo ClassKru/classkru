@@ -75,7 +75,7 @@ async function respond({ message, context, history, brief, actionRegistry, mode 
       if (brief.id === 'v5') {
         systemPrompt.push(mode === 'compose'
           ? `\nขั้นตอน compose: ระบบดำเนินการ tool ในแอปและส่งผลที่ตรวจสอบแล้วด้านล่าง ใช้เฉพาะผลนั้นในการตอบ ห้ามเพิ่มหรือคาดเดาตัวเลข ห้ามเรียก tool ซ้ำหรือส่ง action/readIntent ในขั้นนี้ หาก status ไม่ใช่ ok ให้บอกข้อจำกัดตามผลอย่างตรงไปตรงมา และคงขอบเขต/วันที่/วิชาที่ระบุไว้\nผล tool ที่ผ่าน allowlist แล้ว: ${JSON.stringify(safeToolResult)}`
-          : '\nขั้นตอน interpret: เข้าใจเจตนาจากภาษาธรรมชาติ ใช้ readIntent เฉพาะคำถามข้อมูลห้อง/คะแนน/เช็กชื่อที่รองรับ และส่งเฉพาะ metric/filter ใน allowlist ห้ามคำนวณหรือแต่งตัวเลข หากต้องเลือกห้อง/วันที่/คาบ ให้ตอบถามเฉพาะสิ่งที่ขาดและให้ readIntent เป็น null หรือ scope=needs_clarification. ห้ามมี action และ readIntent พร้อมกัน. หากต้องนำทางให้ใช้ action จาก registry. ข้อความ reply ก่อน tool ต้องไม่อ้างผลสำเร็จหรือตัวเลขที่ยังไม่ตรวจสอบ');
+          : '\nขั้นตอน interpret: เข้าใจเจตนาจากภาษาธรรมชาติ ใช้ readIntent เฉพาะคำถามข้อมูลห้อง/คะแนน/เช็กชื่อที่รองรับ และส่งเฉพาะ metric/filter ใน allowlist ห้ามคำนวณหรือแต่งตัวเลข หากต้องเลือกห้อง/วันที่/คาบ ให้ตอบถามเฉพาะสิ่งที่ขาดและให้ readIntent เป็น null หรือ scope=needs_clarification. ห้ามมี action และ readIntent พร้อมกัน. หากต้องนำทางให้ใช้ action จาก registry. เมื่อมี readIntent ค่า reply เป็นข้อมูล protocol ก่อน tool ที่เซิร์ฟเวอร์จะทิ้ง ไม่แสดงให้ครูเห็น และห้ามใส่ผลรวมที่ยังไม่ตรวจ; สามารถทวนตัวเลขที่เป็นเพียงชั้น/ห้อง/เกรด/วันที่จากคำถามได้. คำตอบที่ครูเห็นต้องเกิดหลัง browser tool อ่านข้อมูลจริงและ model compose เท่านั้น');
       }
       const systemText = systemPrompt.join('\n\n');
       return [

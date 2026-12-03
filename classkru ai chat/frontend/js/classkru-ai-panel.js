@@ -580,7 +580,9 @@
       if (['active_version_changed', 'brief_version_changed'].includes(result.error)) resetConversation(window.classKruAiDeveloper ? window.classKruAiBriefVersion : null);
       throw new Error(providerError(result));
     }
-    if (typeof result.reply !== 'string' || !result.reply.trim()) throw new Error('คำตอบจากผู้ช่วยไม่ถูกต้อง');
+    const hasReadIntent = result.readIntent && typeof result.readIntent === 'object' && !Array.isArray(result.readIntent);
+    const blankInterpretation = mode === 'interpret' && hasReadIntent && result.action == null;
+    if (typeof result.reply !== 'string' || !result.reply.trim() && !blankInterpretation) throw new Error('คำตอบจากผู้ช่วยไม่ถูกต้อง');
     if (typeof result.continuationToken === 'string' && result.continuationToken.length <= 4096) continuationToken = result.continuationToken;
     else if (result.action || result.readIntent) throw new Error('ระบบต่อขั้นตอนตรวจข้อมูลไม่ได้ กรุณาเริ่มข้อความนี้ใหม่ค่ะ');
     activeBriefVersion = result.briefVersion || activeBriefVersion;

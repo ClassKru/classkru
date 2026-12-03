@@ -468,7 +468,7 @@ test('read intent goes through the API, uses a structured local result, then ret
     fixture.fetchBodies.push(body);
     return { ok: true, json: async () => body.mode === 'compose'
       ? { reply: '{{class}} มีผู้ได้เกรด {{grade}} จำนวน {{count}} คนค่ะ', action: null, readIntent: null, conversationId: body.conversationId || '00000000-0000-4000-8000-000000000003', continuationToken: 'signed-test-continuation' }
-      : { reply: 'กำลังตรวจข้อมูลค่ะ', action: null, readIntent: gradeIntent, conversationId: body.conversationId || '00000000-0000-4000-8000-000000000003', continuationToken: 'signed-test-continuation' } };
+      : { reply: '', action: null, readIntent: gradeIntent, conversationId: body.conversationId || '00000000-0000-4000-8000-000000000003', continuationToken: 'signed-test-continuation' } };
   } });
   fixture.window.openClassKruAi();
   fixture.elements['ck-ai-input'].value = 'ห้องนี้มีเกรด๓ กี่คน';
@@ -482,6 +482,8 @@ test('read intent goes through the API, uses a structured local result, then ret
   assert.equal(fixture.fetchBodies[1].toolResult.count, 2);
   assert.deepEqual(JSON.parse(JSON.stringify(executed)), [gradeIntent]);
   assert.match(fixture.elements['ck-ai-history'].children.at(-1).children[0].textContent, /ได้เกรด 3 จำนวน 2 คน/);
+  const renderedHistory = fixture.elements['ck-ai-history'].children.map(item => item.children[0]?.textContent || '').join('\n');
+  assert.doesNotMatch(renderedHistory, /กำลังตรวจข้อมูล/);
   assert.equal(fixture.store.has('classkru_ai_memory_v1:teacher-a'), false);
 });
 

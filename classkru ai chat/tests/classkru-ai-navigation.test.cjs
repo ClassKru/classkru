@@ -152,12 +152,13 @@ test('API first returns a structured read intent and then composes from a valida
   const provider = async (_message, _context, _history, options) => {
     phases.push(options.mode);
     return options.mode === 'interpret'
-      ? { answer: { reply: 'กำลังตรวจข้อมูลค่ะ', action: null, readIntent: intent }, provider: 'openrouter', modelId: 'openai/test-model', usage: { total_tokens: 8 } }
-      : { answer: { reply: '{{class}} มีผู้ได้เกรด {{grade}} จำนวน {{count}} คนค่ะ', action: null, readIntent: null }, provider: 'openrouter', modelId: 'openai/test-model', usage: { total_tokens: 6 } };
+      ? { answer: { reply: 'กำลังตรวจคำถามเกรด ๓ สำหรับห้อง ม.3/1 ค่ะ', action: null, readIntent: intent }, provider: 'openrouter', modelId: 'openai/test-model', usage: { total_tokens: 8 } }
+      : { answer: { reply: 'คณิตศาสตร์ ม.๓/๑ มีผู้ได้เกรด 3 จำนวน ๒ คนค่ะ', action: null, readIntent: null }, provider: 'openrouter', modelId: 'openai/test-model', usage: { total_tokens: 6 } };
   };
   const interpreted = await exchange({ message: 'ห้องนี้มีเกรด๓ กี่คน', context: { screen: 'scores', hasSelectedClass: true } }, { provider });
   assert.equal(interpreted.statusCode, 200);
   assert.equal(interpreted.payload.readIntent.metric, 'grade_count');
+  assert.equal(interpreted.payload.reply, '', 'pre-tool model wording must never reach the UI');
   const mismatched = await exchange({
     message: 'ห้องนี้มีเกรด๓ กี่คน', mode: 'compose',
     toolResult: { ...toolResult, metric: 'roster_count', grade: '', count: 4 },
@@ -173,8 +174,24 @@ test('API first returns a structured read intent and then composes from a valida
   }, { provider });
   assert.equal(composed.statusCode, 200);
   assert.equal(composed.payload.phase, 'compose');
-  assert.equal(composed.payload.reply, '{{class}} มีผู้ได้เกรด {{grade}} จำนวน {{count}} คนค่ะ');
+  assert.equal(composed.payload.reply, 'คณิตศาสตร์ {{room}} มีผู้ได้เกรด {{grade}} จำนวน {{count}} คนค่ะ');
   assert.deepEqual(phases, ['interpret', 'compose']);
+});
+
+test('named classroom grade interpretation accepts realistic numeric preambles but returns only the structured intent', async () => {
+  const intent = { metric: 'grade_count', scope: 'requested_class', grade: '3', attendanceStatus: '', date: '', granularity: 'unspecified', academicYear: null };
+  const result = await exchange({
+    message: 'วิชาคณิตศาสตร์ ป.3/1 มีนักเรียนได้เกรด 3 กี่คน',
+    context: { screen: 'dashboard', hasSelectedClass: false }
+  }, {
+    provider: async () => ({
+      answer: { reply: 'กำลังตรวจวิชาคณิตศาสตร์ ป.3/1 ว่ามีนักเรียนได้เกรด 3 กี่คนค่ะ', action: null, readIntent: intent },
+      provider: 'openrouter', modelId: 'openai/test-model'
+    })
+  });
+  assert.equal(result.statusCode, 200, JSON.stringify(result.payload));
+  assert.equal(result.payload.reply, '');
+  assert.deepEqual(result.payload.readIntent, intent);
 });
 
 test('stateless continuation survives a cold handler between interpretation and composition', async () => {
@@ -202,7 +219,8 @@ test('continuation signature is bound to its authenticated user and rejects tamp
   const provider = async () => ({ reply: 'พร้อมค่ะ', action: null, readIntent: null });
   const interpreted = await exchange({ message: 'อธิบายภาพรวม ClassKru' }, { provider });
   const token = interpreted.payload.continuationToken;
-  const tamperedToken = `${token.slice(0, -1)}${token.endsWith('A') ? 'B' : 'A'}`;
+  const [payload, signature] = token.split('.');
+  const tamperedToken = `${payload.startsWith('A') ? 'B' : 'A'}${payload.slice(1)}.${signature}`;
   const request = { message: 'ต่อจากเดิม', mode: 'compose', toolResult: {}, conversationId: interpreted.payload.conversationId };
   const tampered = await exchange({ ...request, continuationToken: tamperedToken }, { provider });
   assert.equal(tampered.statusCode, 409);
@@ -323,6 +341,15 @@ test('compose rejects forged, incomplete or inconsistent tool results', () => {
   assert.throws(() => validateToolReply('{{class}} มีนักเรียนสิบสี่คน โดยเกรด {{grade}} มี {{count}} คนค่ะ', {
     kind: 'classroom_read', metric: 'grade_count', status: 'ok', classLabel: 'คณิตศาสตร์ ม.3/1', grade: '3', count: 2
   }), /invalid_ai_response/);
+  const groundedGradeResult = {
+    kind: 'classroom_read', metric: 'grade_count', status: 'ok', classLabel: 'คณิตศาสตร์ · ม.3/1 · ปีการศึกษา 2569',
+    academicYear: 2569, grade: '3', count: 2
+  };
+  assert.equal(
+    validateToolReply('คณิตศาสตร์ ม.๓/๑ ปีการศึกษา ๒๕๖๙ มีผู้ได้เกรด ๓ จำนวน ๒ คนค่ะ', groundedGradeResult),
+    'คณิตศาสตร์ {{room}} ปีการศึกษา {{year}} มีผู้ได้เกรด {{grade}} จำนวน {{count}} คนค่ะ'
+  );
+  assert.throws(() => validateToolReply('คณิตศาสตร์ ม.3/1 มีผู้ได้เกรด 3 จำนวน 14 คนค่ะ', groundedGradeResult), /invalid_ai_response/);
   const blockedNavigation = {
     kind: 'navigation_result', status: 'blocked', target: 'add_student', screen: 'dashboard', guided: false,
     guidance: null, classLabel: null, reason: 'class_selection_required'

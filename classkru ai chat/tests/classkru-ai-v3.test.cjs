@@ -98,6 +98,7 @@ test('V5 sends a strict read intent to the selected API model without private cl
   });
   assert.equal(result.answer.readIntent.metric, 'grade_count');
   assert.deepEqual(requestBody.response_format.json_schema.schema.required, ['reply', 'action', 'readIntent']);
+  assert.match(requestBody.messages[0].content, /เซิร์ฟเวอร์จะทิ้ง/);
   assert.equal(requestBody.provider.data_collection, 'deny');
   assert.match(requestBody.messages[0].content, /“ห้องนี้มีเกรด 3 กี่คน”/);
   assert.ok(!JSON.stringify(requestBody.messages).includes('private-class-id'));
