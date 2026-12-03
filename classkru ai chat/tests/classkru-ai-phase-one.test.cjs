@@ -8,33 +8,96 @@ const vm = require('node:vm');
 const actionRegistry = require('../assets/classkru-ai-actions.json');
 
 function element() {
-  return { style: {}, hidden: true, isConnected: false, append() {}, addEventListener() {}, setAttribute() {} };
+  return { style: {}, hidden: true, isConnected: true, append() {}, addEventListener() {}, setAttribute() {},
+    getClientRects: () => [{}], getBoundingClientRect: () => ({ left: 12, top: 20, right: 112, bottom: 60, width: 100, height: 40 }), scrollIntoView() {} };
 }
 
-function makeActions({ classes = [], screen = 'dashboard', hash, readiness = { ready: true, source: 'account' }, fetchImpl } = {}) {
+function makeActions({ classes = [], screen = 'dashboard', hash, readiness = { ready: true, source: 'account' }, fetchImpl,
+  scoreOrderedItems: orderedItemsImpl, effectiveGrade: effectiveGradeImpl, querySelector, toggleStudentsActionMenu, matchMedia, navigateImpl } = {}) {
   const appState = { activeWebScreen: screen, classes };
   const location = { hash: hash || `#${screen}` };
   const navigationCalls = [];
-  const window = { addEventListener() {}, ClassKruAiDataBridge: { readiness: () => readiness } };
-  const document = { createElement: element, body: { append() {} }, querySelector: () => null };
+  const studentFilter = { value: '' };
+  const window = { innerWidth: 390, innerHeight: 844, addEventListener() {}, ClassKruAiDataBridge: { readiness: () => readiness } };
+  const document = {
+    createElement: element, body: { append() {} },
+    querySelector: selector => querySelector?.(selector) || null,
+    getElementById: id => id === 'web-student-class-filter' ? studentFilter : null
+  };
   const source = fs.readFileSync(path.join(__dirname, '../frontend/js/classkru-ai-actions.js'), 'utf8');
   vm.runInNewContext(source, {
     document, window, appState, location,
     fetch: fetchImpl || (async () => ({ ok: true, json: async () => actionRegistry })),
     navigateToWebScreen: (nextScreen, classId) => {
       navigationCalls.push({ screen: nextScreen, classId: classId || null });
+      if (navigateImpl) return navigateImpl(nextScreen, classId, appState, location, studentFilter);
       appState.activeWebScreen = nextScreen;
       location.hash = classId ? `#${nextScreen}:${classId}` : `#${nextScreen}`;
+      if (nextScreen === 'students') studentFilter.value = classId || '';
     },
     getCurrentThaiAcademicYear: () => 2569,
     getScreenFromHash: () => String(location.hash).replace(/^#/, '').split(':')[0],
-    cancelAnimationFrame() {}, requestAnimationFrame() {}, matchMedia: () => ({ matches: false })
+    scoreOrderedItems: orderedItemsImpl,
+    effectiveGrade: effectiveGradeImpl,
+    toggleStudentsActionMenu,
+    cancelAnimationFrame() {}, requestAnimationFrame() {}, matchMedia: matchMedia || (() => ({ matches: false }))
   });
-  return { actions: window.ClassKruAiActions, appState, location, navigationCalls };
+  return { actions: window.ClassKruAiActions, appState, location, navigationCalls, studentFilter };
 }
 
 function room(id, subject, className, academicYear, students, scores = undefined, gradeLevel = undefined) {
   return { id, subject, className, academicYear, gradeLevel, students, scores };
+}
+
+function gradeHelpers(evaluated = [], inspected = []) {
+  const buckets = ['before', 'after', 'mid', 'final'];
+  const ensureScores = classroom => {
+    classroom.scores ||= {};
+    classroom.scores.config ||= {};
+    classroom.scores.config.ratio ||= { before: 40, after: 30, mid: 10, final: 20 };
+    classroom.scores.config.gradeCut ||= [
+      { min: 80, g: '4' }, { min: 75, g: '3.5' }, { min: 70, g: '3' }, { min: 65, g: '2.5' },
+      { min: 60, g: '2' }, { min: 55, g: '1.5' }, { min: 50, g: '1' }, { min: 0, g: '0' }
+    ];
+    classroom.scores.items ||= [];
+    classroom.scores.marks ||= {};
+    classroom.scores.gradeOverride ||= {};
+    return classroom.scores;
+  };
+  return {
+    scoreOrderedItems(classroom) {
+      inspected.push({ classroom, studentKeys: classroom.students.map(student => Object.keys(student).sort()) });
+      return [...ensureScores(classroom).items].sort((a, b) => buckets.indexOf(a.bucket) - buckets.indexOf(b.bucket));
+    },
+    effectiveGrade(classroom, studentId) {
+      evaluated.push(studentId);
+      const scores = ensureScores(classroom);
+      if (scores.gradeOverride?.[studentId]) return scores.gradeOverride[studentId];
+      let total = 0;
+      for (const bucket of buckets) {
+        const items = scores.items.filter(item => item.bucket === bucket);
+        const max = items.reduce((sum, item) => sum + (Number(item.max) || 0), 0);
+        const raw = items.reduce((sum, item) => sum + (Number(scores.marks[item.id]?.[studentId]) || 0), 0);
+        total += max > 0 ? raw / max * (Number(scores.config.ratio[bucket]) || 0) : 0;
+      }
+      for (const cut of [...scores.config.gradeCut].sort((a, b) => b.min - a.min)) {
+        if (total >= cut.min) return cut.g;
+      }
+      return '0';
+    }
+  };
+}
+
+function gradedRoom(id, subject = 'คณิตศาสตร์', year = 2569) {
+  return room(id, subject, 'ม.3/1', year, [
+    { id: 'secret-s1', name: 'ชื่อส่วนตัวหนึ่ง' }, { id: 'secret-s2', name: 'ชื่อส่วนตัวสอง' },
+    { id: 'secret-s3', name: 'ชื่อส่วนตัวสาม' }, { id: 'secret-s4', name: 'ชื่อส่วนตัวสี่' }
+  ], {
+    config: { ratio: { before: 100, after: 0, mid: 0, final: 0 }, gradeCut: [{ min: 90, g: '4' }, { min: 60, g: '3' }, { min: 0, g: '0' }] },
+    items: [{ id: 'work-valid', max: 100, bucket: 'before' }, { id: 'work-invalid', max: 0, bucket: 'before' }],
+    marks: { 'work-valid': { 'secret-s1': 90, 'secret-s2': 80, 'secret-s3': 70, 'secret-s4': '' } },
+    gradeOverride: { 'secret-s2': '4' }
+  });
 }
 
 const classes = [
@@ -120,6 +183,178 @@ test('simple registered navigation remains available locally when no model is ne
   assert.match(result.reply, /เปิดหน้าตารางสอนแล้ว/);
   assert.equal(appState.activeWebScreen, 'timetable');
   assert.equal(location.hash, '#timetable');
+});
+
+test('grade-count intent wins over roster count and survives classroom selection with report semantics', async () => {
+  const evaluated = [];
+  const math = gradedRoom('math-69');
+  const originalMathScores = JSON.stringify(math.scores);
+  const science = gradedRoom('science-69', 'วิทยาศาสตร์');
+  const oldMath = gradedRoom('math-68', 'คณิตศาสตร์', 2568);
+  const inspected = [];
+  const fixture = makeActions({ classes: [math, science, oldMath], ...gradeHelpers(evaluated, inspected) });
+  const query = fixture.actions.handleLocal('นร ม.3/1 ได้เกรด 4 กี่คน', 'teacher-a');
+  assert.equal(query.handled, true);
+  assert.equal(query.options.length, 3, 'same room name across subjects and years must be disambiguated');
+  const choice = query.options.find(option => option.label.includes('คณิตศาสตร์') && option.label.includes('ปีการศึกษา 2569'));
+  assert.ok(choice);
+  const answer = await choice.run();
+  assert.match(answer.reply, /คณิตศาสตร์ · ม\.3\/1 · ปีการศึกษา 2569 มีผู้ได้เกรด 4 จำนวน 2 คน จาก 3 คนที่มีคะแนนครบทุกชิ้นงาน · คะแนนยังไม่ครบ 1 คน/);
+  assert.doesNotMatch(answer.reply, /secret-s[1-4]|ชื่อส่วนตัว/);
+  assert.deepEqual(evaluated, ['secret-s1', 'secret-s2', 'secret-s3'], 'incomplete marks do not receive a grade');
+  assert.deepEqual(inspected[0].studentKeys, [['id'], ['id'], ['id'], ['id']], 'grade helpers only receive student identifiers');
+  assert.notEqual(inspected[0].classroom.scores, math.scores, 'score helpers receive a detached read view');
+  assert.equal(JSON.stringify(math.scores), originalMathScores, 'grade calculation does not mutate classroom state');
+  assert.deepEqual(fixture.navigationCalls, [], 'an information question does not navigate');
+
+  const rosterFixture = makeActions({ classes: [math] });
+  const roster = await rosterFixture.actions.finish(rosterFixture.actions.handleLocal('นักเรียน ม.3/1 มีกี่คน', 'teacher-a').pending);
+  assert.match(roster.reply, /มีนักเรียน 4 คน/);
+  assert.doesNotMatch(roster.reply, /เกรด/);
+});
+
+test('grade-count uses the current room and normalizes Thai and full-width grade digits', async () => {
+  const evaluated = [];
+  const fixture = makeActions({
+    classes: [gradedRoom('math-69')], screen: 'scores', hash: '#scores:math-69', ...gradeHelpers(evaluated)
+  });
+  for (const question of ['นร ได้เกรด 4 กี่คน', 'นร ได้เกรด ๔ กี่คน', 'นักเรียนได้เกรด ４ กี่คน', 'นักเรียนได้เกรด 4.0 จำนวนกี่คน', 'นร ได้เกรด 4 จำนวนกี่คน']) {
+    const pending = fixture.actions.handleLocal(question, 'teacher-a');
+    assert.equal(pending.handled, true, question);
+    const answer = await fixture.actions.finish(pending.pending);
+    assert.match(answer.reply, /มีผู้ได้เกรด 4 จำนวน 2 คน/);
+  }
+});
+
+test('grade-count keeps the app default ratio when scores have no saved ratio and does not mutate state', async () => {
+  const classroom = room('default-grading', 'คณิตศาสตร์', 'ม.3/1', 2569, [{ id: 'student-1', name: 'ชื่อส่วนตัว' }], {
+    config: { gradeCut: [{ min: 80, g: '4' }, { min: 0, g: '0' }] },
+    items: [
+      { id: 'before', max: 100, bucket: 'before' }, { id: 'after', max: 100, bucket: 'after' },
+      { id: 'mid', max: 100, bucket: 'mid' }, { id: 'final', max: 100, bucket: 'final' }
+    ],
+    marks: { before: { 'student-1': 100 }, after: { 'student-1': 100 }, mid: { 'student-1': 100 }, final: { 'student-1': 100 } }
+  });
+  const original = JSON.stringify(classroom.scores);
+  const fixture = makeActions({ classes: [classroom], screen: 'scores', hash: '#scores:default-grading', ...gradeHelpers() });
+  const answer = await fixture.actions.finish(fixture.actions.handleLocal('นักเรียนได้เกรด 4 กี่คน', 'teacher-a').pending);
+  assert.match(answer.reply, /มีผู้ได้เกรด 4 จำนวน 1 คน/);
+  assert.equal(JSON.stringify(classroom.scores), original, 'ensureScores only mutates its detached read view');
+});
+
+test('grade-count is honest when scores are absent, unusable, or classroom data is not ready', async () => {
+  const noItems = makeActions({ classes: [room('no-score', 'คณิตศาสตร์', 'ม.3/1', 2569, [], { items: [] })],
+    screen: 'students', hash: '#students:no-score', ...gradeHelpers() });
+  const noItemsAnswer = await noItems.actions.finish(noItems.actions.handleLocal('นร ได้เกรด 4 กี่คน', 'teacher-a').pending);
+  assert.match(noItemsAnswer.reply, /ยังไม่มีรายการคะแนน/);
+  assert.doesNotMatch(noItemsAnswer.reply, /จำนวน 0 คน/);
+
+  const noStudents = makeActions({ classes: [room('empty-roster', 'คณิตศาสตร์', 'ม.3/1', 2569, [], {
+    config: { ratio: { before: 100, after: 0, mid: 0, final: 0 }, gradeCut: [{ min: 0, g: '0' }] },
+    items: [{ id: 'work', max: 100, bucket: 'before' }], marks: {}
+  })], screen: 'scores', hash: '#scores:empty-roster', ...gradeHelpers() });
+  const noStudentsAnswer = await noStudents.actions.finish(noStudents.actions.handleLocal('นร ได้เกรด 4 กี่คน', 'teacher-a').pending);
+  assert.match(noStudentsAnswer.reply, /ยังไม่มีนักเรียนให้สรุปเกรด/);
+  assert.doesNotMatch(noStudentsAnswer.reply, /จำนวน 0 คน/);
+
+  const invalid = makeActions({ classes: [room('invalid-score', 'คณิตศาสตร์', 'ม.3/1', 2569, [{ id: 's1' }], {
+    items: [{ id: 'bad', max: 0, bucket: 'before' }], marks: { bad: { s1: 0 } }
+  })], screen: 'scores', hash: '#scores:invalid-score', ...gradeHelpers() });
+  const invalidAnswer = await invalid.actions.finish(invalid.actions.handleLocal('นรได้เกรด 4 กี่คน', 'teacher-a').pending);
+  assert.match(invalidAnswer.reply, /คะแนนเต็มมากกว่า 0/);
+  assert.doesNotMatch(invalidAnswer.reply, /จำนวน 0 คน/);
+
+  const loading = makeActions({ classes: [gradedRoom('math-69')], readiness: { ready: false, reason: 'loading' }, ...gradeHelpers() });
+  const loadingAnswer = loading.actions.handleLocal('นร ได้เกรด 4 กี่คน', 'teacher-a');
+  assert.match(loadingAnswer.reply, /กำลังโหลด/);
+  assert.doesNotMatch(loadingAnswer.reply, /จำนวน 0 คน/);
+
+  const malformed = makeActions({ classes: [room('malformed', 'คณิตศาสตร์', 'ม.3/1', 2569, [{ name: 'ไม่มี id' }], {
+    config: { ratio: { before: 100 }, gradeCut: [] },
+    items: [{ id: 'work', max: 100, bucket: 'before' }], marks: {}
+  })], screen: 'scores', hash: '#scores:malformed', ...gradeHelpers() });
+  const malformedAnswer = await malformed.actions.finish(malformed.actions.handleLocal('นร ได้เกรด 4 กี่คน', 'teacher-a').pending);
+  assert.match(malformedAnswer.reply, /ข้อมูลรายชื่อนักเรียนไม่สมบูรณ์/);
+  assert.doesNotMatch(malformedAnswer.reply, /จำนวน 0 คน/);
+
+  const invalidCuts = makeActions({ classes: [room('invalid-cuts', 'คณิตศาสตร์', 'ม.3/1', 2569, [{ id: 's1' }], {
+    config: { ratio: { before: 100, after: 0, mid: 0, final: 0 }, gradeCut: [] },
+    items: [{ id: 'work', max: 100, bucket: 'before' }], marks: { work: { s1: 100 } }
+  })], screen: 'scores', hash: '#scores:invalid-cuts', ...gradeHelpers() });
+  const invalidCutsAnswer = await invalidCuts.actions.finish(invalidCuts.actions.handleLocal('นร ได้เกรด 4 กี่คน', 'teacher-a').pending);
+  assert.match(invalidCutsAnswer.reply, /อ่านข้อมูลหรือเกณฑ์ตัดเกรดไม่ได้/);
+  assert.doesNotMatch(invalidCutsAnswer.reply, /จำนวน 0 คน/);
+});
+
+test('quick add-student asks for a room, routes to its roster, and opens the mobile add menu without saving', async () => {
+  let menuOpen = false;
+  let menuButton;
+  let addControl;
+  const queried = [];
+  const fixture = makeActions({
+    classes: [room('math-69', 'คณิตศาสตร์', 'ม.3/1', 2569, []), room('science-69', 'วิทยาศาสตร์', 'ม.3/1', 2569, [])],
+    matchMedia: query => ({ matches: query === '(max-width: 768px)' }),
+    querySelector: selector => {
+      queried.push(selector);
+      if (selector === '.ck-class-menu-btn') return menuButton;
+      if (selector === '[data-for="students-actions"] button:first-child') return menuOpen ? addControl : null;
+      return null;
+    },
+    toggleStudentsActionMenu: event => { assert.ok(event.currentTarget); menuOpen = true; }
+  });
+  menuButton = element();
+  addControl = element();
+  const local = fixture.actions.handleLocal('เพิ่มนักเรียนยังไง?', 'teacher-a');
+  assert.equal(local.handled, true);assert.equal(local.options.length, 2);
+  assert.deepEqual(fixture.navigationCalls, [], 'room choice comes before routing');
+  const scienceChoice = local.options.find(option => option.label.includes('วิทยาศาสตร์'));
+  assert.ok(scienceChoice);
+  const answer = await scienceChoice.run();
+  assert.deepEqual(fixture.navigationCalls, [{ screen: 'students', classId: 'science-69' }]);
+  assert.equal(fixture.location.hash, '#students:science-69');
+  assert.equal(fixture.studentFilter.value, 'science-69');
+  assert.equal(menuOpen, true);
+  assert.ok(queried.includes('[data-for="students-actions"] button:first-child'));
+  assert.match(answer.reply, /เปิดรายชื่อนักเรียนของ วิทยาศาสตร์ · ม\.3\/1 · ปีการศึกษา 2569 แล้ว/);
+  assert.match(answer.reply, /เน้นปุ่ม “เพิ่มนักเรียน”/);
+  assert.match(answer.reply, /ยังไม่มีการบันทึกหรือเปลี่ยนข้อมูล/);
+});
+
+test('quick add-student with a selected room highlights the desktop add control and failed navigation stays truthful', async () => {
+  let highlighted = false;
+  const target = element();
+  const desktop = makeActions({
+    classes: [room('math-69', 'คณิตศาสตร์', 'ม.3/1', 2569, [])], screen: 'students', hash: '#students:math-69',
+    querySelector: selector => selector === '#btn-add-student-roster' ? (highlighted = true, target) : null
+  });
+  const desktopAnswer = await desktop.actions.finish(desktop.actions.handleLocal('เพิ่มนักเรียนยังไง?', 'teacher-a').pending);
+  assert.equal(highlighted, true);
+  assert.match(desktopAnswer.reply, /เน้นปุ่ม “เพิ่มนักเรียน”/);
+  assert.equal(desktop.studentFilter.value, 'math-69');
+
+  const failed = makeActions({
+    classes: [room('math-69', 'คณิตศาสตร์', 'ม.3/1', 2569, [])],
+    navigateImpl: (_screen, _id, appState, location) => {
+      appState.activeWebScreen = 'classrooms';
+      location.hash = '#classrooms';
+    }
+  });
+  const failure = await failed.actions.finish(failed.actions.handleLocal('เพิ่มนักเรียนยังไง ม.3/1', 'teacher-a').pending);
+  assert.match(failure.reply, /เปิดห้องที่เลือกไม่สำเร็จ/);
+  assert.doesNotMatch(failure.reply, /เปิดรายชื่อนักเรียนของ/);
+});
+
+test('quick add-student does not claim a mobile menu opened when only its button is available', async () => {
+  const target = element();
+  const mobile = makeActions({
+    classes: [room('math-69', 'คณิตศาสตร์', 'ม.3/1', 2569, [])], screen: 'students', hash: '#students:math-69',
+    matchMedia: query => ({ matches: query === '(max-width: 768px)' }),
+    querySelector: selector => selector === '.ck-class-menu-btn' ? target : null
+  });
+  const result = await mobile.actions.finish(mobile.actions.handleLocal('เพิ่มนักเรียนยังไง?', 'teacher-a').pending);
+  assert.match(result.reply, /เปิดรายชื่อนักเรียนของ/);
+  assert.match(result.reply, /แตะปุ่มเมนูจัดการรายชื่อ/);
+  assert.doesNotMatch(result.reply, /เปิดเมนูจัดการรายชื่อแล้ว/);
 });
 
 test('an old hidden swipe class is ignored and an explicit unmatched room never falls back to it', async () => {

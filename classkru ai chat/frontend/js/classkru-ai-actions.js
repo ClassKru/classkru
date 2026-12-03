@@ -21,7 +21,8 @@
 
   const thaiDigits = '๐๑๒๓๔๕๖๗๘๙';
   const roomPattern = /(?:(ประถม(?:ศึกษา)?|มัธยม(?:ศึกษา)?|ป\.?|ม\.?)\s*)?([1-6])\s*[/／-]\s*([1-9][0-9]?)/u;
-  const classDetailTargets = new Set(['checkin', 'scores', 'reports', 'students']);
+  const classDetailTargets = new Set(['checkin', 'scores', 'reports', 'students', 'add_student']);
+  const scoreGrades = new Set(['4', '3.5', '3', '2.5', '2', '1.5', '1', '0']);
 
   function registry() {
     registryPromise ||= fetch('/classkru%20ai%20chat/assets/classkru-ai-actions.json?v=1')
@@ -123,6 +124,10 @@
       || currentClassId() !== options.expectedContext.classId)) {
       return { ok: false, reason: 'context_changed' };
     }
+    if (entry.requiresClass && options.userId != null) {
+      const readiness = window.ClassKruAiDataBridge?.readiness?.(options.userId);
+      if (!readiness?.ready) return { ok: false, reason: readiness?.reason || 'owner_mismatch' };
+    }
     const classId = options.classId !== undefined ? options.classId : currentClassId();
     if (entry.requiresClass && !classId) return { ok: false, reason: 'class_required' };
     if (classId && !classExists(classId)) return { ok: false, reason: 'class_unavailable' };
@@ -133,13 +138,51 @@
       || (entry.requiresClass && route.classId !== String(classId))) {
       return { ok: false, reason: 'navigation_unavailable' };
     }
-    let guided = false;
-    if (highlight) {
-      const selector = entry.id === 'add_student' && matchMedia('(max-width: 768px)').matches
-        ? '#btn-students-actions-mobile' : entry.highlight;
-      guided = guide(selector, entry.label);
+    if (entry.id === 'add_student' && typeof document.getElementById === 'function') {
+      const filter = document.getElementById('web-student-class-filter');
+      if (!filter || String(filter.value) !== String(classId)) return { ok: false, reason: 'navigation_unavailable' };
     }
-    return { ok: true, guided, screen: entry.screen, classId: entry.requiresClass ? String(classId) : null };
+    let guided = false;
+    let guidance = null;
+    if (highlight) {
+      let selector = entry.highlight;
+      let label = entry.label;
+      if (entry.id === 'add_student' && matchMedia('(max-width: 768px)').matches) {
+        const addControlSelector = '[data-for="students-actions"] button:first-child';
+        let addControl = document.querySelector(addControlSelector);
+        if (!addControl) {
+          const menuButton = document.getElementById('btn-students-actions-mobile') || document.querySelector('.ck-class-menu-btn');
+          if (menuButton && typeof toggleStudentsActionMenu === 'function') {
+            toggleStudentsActionMenu({ currentTarget: menuButton, stopPropagation() {} });
+            addControl = document.querySelector(addControlSelector);
+          }
+        }
+        if (addControl) {
+          selector = addControlSelector;
+          label = 'ปุ่มเพิ่มนักเรียน';
+          guidance = 'add-control';
+        } else {
+          const menu = document.querySelector('#ck-class-menu[data-for="students-actions"]');
+          if (menu) {
+            selector = '#ck-class-menu[data-for="students-actions"]';
+            label = 'เมนูจัดการรายชื่อ';
+            guidance = 'menu';
+          } else {
+            const menuButton = document.getElementById('btn-students-actions-mobile') || document.querySelector('.ck-class-menu-btn');
+            if (menuButton) {
+              selector = menuButton.id ? `#${menuButton.id}` : '.ck-class-menu-btn';
+              label = 'ปุ่มเมนูจัดการรายชื่อ';
+              guidance = 'menu-button';
+            }
+          }
+        }
+      } else if (entry.id === 'add_student') {
+        guidance = 'add-control';
+      }
+      guided = guide(selector, label);
+      if (!guided) guidance = null;
+    }
+    return { ok: true, guided, guidance, screen: entry.screen, classId: entry.requiresClass ? String(classId) : null };
   }
 
   function academicYear(classroom) {
@@ -189,6 +232,19 @@
     return subjects.find(subject => normalizeCompact(subject).length > 1 && value.includes(normalizeCompact(subject))) || null;
   }
 
+  function requestedGrade(text) {
+    const match = normalizeText(text).match(/(?:เกรด|grade)\s*(4(?:\.0)?|3\.5|3|2\.5|2|1\.5|1|0)(?![\d.])/u);
+    if (!match) return null;
+    const grade = match[1] === '4.0' ? '4' : match[1];
+    return scoreGrades.has(grade) ? grade : null;
+  }
+
+  function asksHowToAddStudent(text) {
+    const add = '(?:เพิ่ม(?:รายชื่อ)?นักเรียน|ลงทะเบียนนักเรียน)';
+    const how = '(?:ยังไง|อย่างไร|วิธี|ที่ไหน|ตรงไหน)';
+    return new RegExp(`${add}.*${how}|${how}.*${add}`, 'u').test(text);
+  }
+
   function roomLabel(classroom, duplicateIndex = null) {
     const subject = String(classroom?.subject || 'ไม่ระบุวิชา').trim();
     const className = String(classroom?.className || 'ไม่ระบุห้อง').trim();
@@ -211,6 +267,9 @@
     const text = normalizeText(message);
     const room = requestedRoom(text);
     const year = requestedYear(text);
+    if (asksHowToAddStudent(text)) {
+      return { type: 'navigate', target: 'add_student', room, year, yearExplicit: hasRequestedYear(text), explicitRoom: Boolean(room), text };
+    }
     const navRequested = /(?:พาไป|พาเข้า|เปิด(?:หน้า)?|ไปที่|นำทาง|ขอไป)/u.test(text);
     if (navRequested) {
       let target = null;
@@ -242,8 +301,11 @@
     const vagueCount = !room && /กี่คน/u.test(text) && !/(?:นักเรียน|เด็ก|ห้อง)/u.test(text);
     const roomList = /วิชา(?:ที่)?สอน|สอนวิชาอะไร|มีวิชาอะไร|ห้องเรียน(?:ของฉัน)?.*(?:มีอะไร|วิชา|รายการ)|รายวิชา(?:ที่)?สอน|(?:มี|ทั้งหมด)?\s*กี่ห้อง/u.test(text);
     const roomCount = /(?:กี่ห้อง|จำนวนห้อง)/u.test(text);
+    const grade = requestedGrade(text);
+    const gradeCount = Boolean(grade && /(?:กี่\s*คน|จำนวน\s*(?:กี่\s*คน|นักเรียน|นร|เด็ก|คน))/u.test(text));
     const scoreSummary = /(?:สรุป|สถานะ|ขาด|ครบ|บันทึก|มีรายการ).*(?:คะแนน|งาน)|(?:คะแนน|รายการคะแนน).*(?:ห้องนี้|กี่|ขาด|ครบ|บันทึก|สรุป|สถานะ|ม\.|ป\.|[1-6]\s*[/／-])/u.test(text);
     const yearExplicit = hasRequestedYear(text);
+    if (gradeCount) return { type: 'grade-count', grade, room, year, yearExplicit, explicitRoom: Boolean(room), text };
     if (roomList || roomCount) return { type: roomCount ? 'room-count' : 'room-list', room, year, yearExplicit, explicitRoom: Boolean(room), text };
     if (allStudentCount) return { type: 'year-students', room: null, year, yearExplicit, explicitRoom: false, text };
     if (studentCount || vagueCount) return { type: 'student-count', room, year, yearExplicit, explicitRoom: Boolean(room), ambiguous: vagueCount, text };
@@ -342,6 +404,82 @@
     return `${roomLabel(classroom)} มี ${items.length} งาน · คะแนนครบ ${completeStudents} คน · ยังมีช่องคะแนนขาด ${students.length - completeStudents} คน (${recorded}/${total} ช่องบันทึกแล้ว; ขาด ${missing} ช่อง) · ${sourceNote(source)}`;
   }
 
+  function scoreReadView(classroom) {
+    const source = classroom?.scores;
+    const isRecord = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+    const cloneRecord = (value, label) => {
+      if (value == null) return value;
+      if (!isRecord(value)) throw new Error(`Invalid ${label}`);
+      return { ...value };
+    };
+    const marks = Object.fromEntries(Object.entries(cloneRecord(source?.marks, 'marks') || {}).map(([itemId, values]) => [itemId, cloneRecord(values, 'mark row') || {}]));
+    const rawConfig = source?.config;
+    const config = rawConfig == null ? rawConfig : {
+      ...cloneRecord(rawConfig, 'score config'),
+      ratio: cloneRecord(rawConfig.ratio, 'score ratio'),
+      gradeCut: rawConfig.gradeCut == null ? rawConfig.gradeCut
+        : Array.isArray(rawConfig.gradeCut) && rawConfig.gradeCut.length > 0
+          ? rawConfig.gradeCut.map(cut => {
+            if (!isRecord(cut) || cut.min == null || String(cut.min).trim() === ''
+              || !Number.isFinite(Number(cut.min)) || cut.g == null || String(cut.g).trim() === '') {
+              throw new Error('Invalid grade cut');
+            }
+            return { ...cut };
+          })
+          : (() => { throw new Error('Invalid grade cuts'); })()
+    };
+    return {
+      students: (Array.isArray(classroom?.students) ? classroom.students : []).map(student => ({ id: student?.id })),
+      scores: {
+        ...source,
+        config,
+        items: Array.isArray(source?.items) ? source.items.map(item => item && typeof item === 'object' ? { ...item } : item) : source?.items,
+        marks,
+        gradeOverride: cloneRecord(source?.gradeOverride)
+      }
+    };
+  }
+
+  function gradeCountReply(classroom, grade, source) {
+    if (!Array.isArray(classroom?.students)) {
+      return `${roomLabel(classroom)} อ่านรายชื่อนักเรียนเพื่อสรุปเกรดไม่ได้ค่ะ · ${sourceNote(source)}`;
+    }
+    const students = classroom.students;
+    const scores = classroom?.scores;
+    if (!scores || typeof scores !== 'object') {
+      return `${roomLabel(classroom)} ยังไม่มีรายการคะแนน จึงยังสรุปจำนวนผู้ได้เกรด ${grade} ไม่ได้ · ${sourceNote(source)}`;
+    }
+    if (scores.items == null || (Array.isArray(scores.items) && !scores.items.length)) {
+      return `${roomLabel(classroom)} ยังไม่มีรายการคะแนน จึงยังสรุปจำนวนผู้ได้เกรด ${grade} ไม่ได้ · ${sourceNote(source)}`;
+    }
+    if (!Array.isArray(scores.items)) return `${roomLabel(classroom)} อ่านรายการคะแนนเพื่อสรุปเกรดไม่ได้ค่ะ · ${sourceNote(source)}`;
+    if (typeof scoreOrderedItems !== 'function' || typeof effectiveGrade !== 'function') {
+      return `${roomLabel(classroom)} ระบบคำนวณเกรดยังไม่พร้อมตรวจสอบ จึงยังนับผู้ได้เกรด ${grade} ไม่ได้ค่ะ · ${sourceNote(source)}`;
+    }
+    const studentIds = students.map(student => student && typeof student === 'object' ? student.id : null);
+    if (studentIds.some(id => id == null || String(id).trim() === '')
+      || new Set(studentIds.map(String)).size !== studentIds.length) {
+      return `${roomLabel(classroom)} ข้อมูลรายชื่อนักเรียนไม่สมบูรณ์ จึงยังสรุปเกรดไม่ได้ค่ะ · ${sourceNote(source)}`;
+    }
+
+    let view, items, completeStudents;
+    try {
+      view = scoreReadView(classroom);
+      items = scoreOrderedItems(view).filter(item => Number.isFinite(Number(item?.max)) && Number(item.max) > 0);
+      if (!items.length) return `${roomLabel(classroom)} มีข้อมูลรายการคะแนน แต่ยังไม่มีรายการที่คะแนนเต็มมากกว่า 0 จึงสรุปเกรดไม่ได้ · ${sourceNote(source)}`;
+      if (!students.length) return `${roomLabel(classroom)} ยังไม่มีนักเรียนให้สรุปเกรด · ${sourceNote(source)}`;
+      const marks = view.scores.marks;
+      completeStudents = view.students.filter(student => items.every(item => {
+        const value = marks?.[item.id]?.[student?.id];
+        return value !== null && value !== undefined && String(value).trim() !== '' && Number.isFinite(Number(value));
+      }));
+      const count = completeStudents.reduce((total, student) => total + (String(effectiveGrade(view, student.id)) === grade ? 1 : 0), 0);
+      return `${roomLabel(classroom)} มีผู้ได้เกรด ${grade} จำนวน ${count} คน จาก ${completeStudents.length} คนที่มีคะแนนครบทุกชิ้นงาน · คะแนนยังไม่ครบ ${students.length - completeStudents.length} คน · ${sourceNote(source)}`;
+    } catch (_) {
+      return `${roomLabel(classroom)} อ่านข้อมูลหรือเกณฑ์ตัดเกรดไม่ได้ จึงยังนับผู้ได้เกรด ${grade} ไม่ได้ค่ะ · ${sourceNote(source)}`;
+    }
+  }
+
   function localFailure(reason) {
     const messages = {
       loading: 'กำลังโหลดข้อมูลห้องเรียนจากบัญชีค่ะ ยังไม่สรุปตัวเลขเป็นศูนย์ ลองถามอีกครั้งเมื่อโหลดเสร็จ',
@@ -358,6 +496,7 @@
       return { handled: true, pending: { intent, classId: null, userId } };
     }
     let selected = null;
+    let expectedContext = null;
     if (intent.explicitRoom) {
       const matches = matchingRooms(intent, classes);
       if (!matches.length) return { handled: true, reply: `ไม่พบห้องที่ตรงกับ ${intent.room.stage ? (intent.room.stage === 'p' ? 'ป.' : 'ม.') : ''}${intent.room.grade}/${intent.room.section}${intent.yearExplicit ? ` ในปีการศึกษา ${intent.year}` : ''} ค่ะ ลองระบุวิชาหรือปีการศึกษาเพิ่มได้` };
@@ -367,30 +506,42 @@
       selected = matches[0];
     } else {
       selected = currentClass(classes);
+      if (selected) expectedContext = { screen: screenNow(), classId: currentClassId() };
       if (!selected) {
+        if (!classes.length) {
+          const addClass = { type: 'navigate', target: 'add_class', text: '' };
+          return {
+            handled: true,
+            reply: `ยังไม่มีห้องเรียนในข้อมูลที่โหลด จึงยังเปิด${intent.target === 'add_student' ? 'รายชื่อเพื่อเพิ่มนักเรียน' : 'หน้านี้'}ไม่ได้ค่ะ สร้างห้องเรียนก่อนนะคะ`,
+            options: [{ label: 'ไปสร้างห้องเรียนก่อน', run: () => completeIntent(addClass, null, userId, true) }]
+          };
+        }
         return { handled: true, reply: 'ต้องการเปิดห้องไหนคะ? เลือกห้องที่ต้องการได้เลย', options: chooseRooms(intent, classes, userId) };
       }
     }
-    return { handled: true, pending: { intent, classId: selected.id, userId } };
+    return { handled: true, pending: { intent, classId: selected.id, userId, expectedContext } };
   }
 
-  async function completeIntent(intent, classId, userId, selectedByUser = false) {
+  async function completeIntent(intent, classId, userId, selectedByUser = false, expectedContext = null) {
     if (intent.type === 'navigate' && !classDetailTargets.has(intent.target)) {
-      const result = await execute({ type: 'navigate', target: intent.target, highlight: true });
+      const result = await execute({ type: 'navigate', target: intent.target, highlight: true }, { userId });
       if (!result.ok) return { reply: 'เปิดหน้าที่ขอไม่ได้ค่ะ ลองเลือกจากเมนู ClassKru ได้อีกครั้ง', kind: 'live-data' };
       const labels = {
-        dashboard: 'หน้าหลัก', classrooms: 'ห้องเรียนของฉัน', timetable: 'ตารางสอน', library: 'คลังสื่อ',
+        dashboard: 'หน้าหลัก', classrooms: 'ห้องเรียนของฉัน', add_class: 'ห้องเรียนของฉัน', timetable: 'ตารางสอน', library: 'คลังสื่อ',
         curriculum: 'ตัวชี้วัด', tools: 'เครื่องมือ', games: 'เกม', settings: 'ตั้งค่า', help: 'ช่วยเหลือ'
       };
       return { reply: `เปิดหน้า${labels[intent.target] || 'ที่ขอ'}แล้วค่ะ`, kind: 'live-data', navigation: result };
     }
 
+    if (expectedContext && (screenNow() !== expectedContext.screen || currentClassId() !== expectedContext.classId)) {
+      return { reply: 'ห้องหรือหน้าจอเปลี่ยนระหว่างประมวลผลค่ะ ยังไม่ใช้ข้อมูลเดิม กรุณาถามอีกครั้ง', kind: 'live-data' };
+    }
     const snapshot = dataSnapshot(userId);
     if (!snapshot.ready) return { reply: localFailure(snapshot.reason), kind: 'live-data' };
     const classes = snapshot.classes;
     const classroom = classId == null ? null : classes.find(item => String(item?.id) === String(classId));
     if (classId != null && !classroom) return { reply: 'ห้องที่เลือกไม่อยู่ในข้อมูลปัจจุบันแล้วค่ะ กรุณาเลือกห้องอีกครั้ง', kind: 'live-data' };
-    if (classId != null && !intent.explicitRoom && !selectedByUser && currentClassId() !== String(classId)) {
+    if (classId != null && !intent.explicitRoom && !selectedByUser && !expectedContext && currentClassId() !== String(classId)) {
       return { reply: 'ห้องที่เปิดอยู่เปลี่ยนไประหว่างประมวลผลค่ะ ตรวจสอบห้องปัจจุบันแล้วถามอีกครั้งได้เลย', kind: 'live-data' };
     }
     if (intent.type === 'year-students') return { reply: studentCountReply(classes, intent.year, snapshot.source), kind: 'live-data' };
@@ -404,16 +555,32 @@
       const count = classes.filter(item => academicYear(item) === intent.year).length;
       return { reply: `ปีการศึกษา ${intent.year} มี ${count} ห้องเรียน · ${sourceNote(snapshot.source)}`, kind: 'live-data' };
     }
+    if (intent.type === 'grade-count') {
+      if (!classroom) return { reply: `เลือกห้องเรียนก่อน จึงจะนับผู้ได้เกรด ${intent.grade} ตามรายวิชาได้ค่ะ`, kind: 'live-data' };
+      return { reply: gradeCountReply(classroom, intent.grade, snapshot.source), kind: 'live-data' };
+    }
     if (intent.type === 'score-summary') return { reply: scoreSummaryReply(classroom, snapshot.source), kind: 'live-data' };
     if (intent.type === 'navigate') {
       const options = { classId: classroom?.id };
-      if (!intent.explicitRoom && !selectedByUser && classroom) {
-        options.expectedContext = { screen: screenNow(), classId: currentClassId() };
-      }
+      if (expectedContext) options.expectedContext = expectedContext;
+      options.userId = userId;
       const result = await execute({ type: 'navigate', target: intent.target, highlight: true }, options);
       if (!result.ok) return { reply: result.reason === 'class_required'
         ? 'ยังไม่ได้ระบุห้องเรียนที่ต้องการค่ะ เลือกห้องจากรายการได้อีกครั้ง'
         : 'เปิดห้องที่เลือกไม่สำเร็จค่ะ ข้อมูลห้องหรือหน้าจอเปลี่ยนไป กรุณาลองอีกครั้ง', kind: 'live-data' };
+      if (intent.target === 'add_student') {
+        const nextStep = result.guidance === 'add-control'
+          ? 'เน้นปุ่ม “เพิ่มนักเรียน” แล้ว แตะปุ่มเพื่อเปิดฟอร์มได้เลย'
+          : result.guidance === 'menu'
+            ? 'เปิดเมนูจัดการรายชื่อแล้ว เลือก “เพิ่มนักเรียน” เพื่อเปิดฟอร์ม'
+            : result.guidance === 'menu-button'
+              ? 'แตะปุ่มเมนูจัดการรายชื่อ แล้วเลือก “เพิ่มนักเรียน” เพื่อเปิดฟอร์ม'
+            : 'เลือกปุ่ม “เพิ่มนักเรียน” บนหน้านี้เพื่อเปิดฟอร์ม';
+        return {
+          reply: `เปิดรายชื่อนักเรียนของ ${roomLabel(classroom)} แล้วค่ะ ${nextStep} ยังไม่มีการบันทึกหรือเปลี่ยนข้อมูล · ${sourceNote(snapshot.source)}`,
+          kind: 'live-data', navigation: result
+        };
+      }
       const room = roomLabel(classroom);
       const followUp = `${room} มีนักเรียน ${countStudents(classroom)} คน · ถามต่อได้ว่า “สรุปคะแนนห้องนี้”`;
       return { reply: `เปิด${intent.target === 'scores' ? 'หน้าคะแนน' : intent.target === 'reports' ? 'หน้ารายงาน' : intent.target === 'checkin' ? 'หน้าเช็กชื่อ' : 'รายชื่อนักเรียน'}ของ ${followUp} · ${sourceNote(snapshot.source)}`, kind: 'live-data', navigation: result };
@@ -443,7 +610,7 @@
     if (intent.type === 'room-list' || intent.type === 'room-count' || intent.type === 'year-students') {
       return { handled: true, pending: { intent, classId: null, userId } };
     }
-    if (intent.type === 'score-summary' || intent.type === 'navigate') {
+    if (intent.type === 'score-summary' || intent.type === 'grade-count' || intent.type === 'navigate') {
       const routed = routeChoice(intent, classes, userId);
       if (!routed.handled) return { handled: false };
       if (routed.pending) return { handled: true, pending: routed.pending };
@@ -462,7 +629,7 @@
   }
 
   async function finish(pending) {
-    return completeIntent(pending.intent, pending.classId, pending.userId);
+    return completeIntent(pending.intent, pending.classId, pending.userId, pending.selectedByUser === true, pending.expectedContext || null);
   }
 
   dismiss.addEventListener('click', hideGuide);

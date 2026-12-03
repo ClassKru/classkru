@@ -535,7 +535,8 @@
       if (result.action) {
         const outcome = await ClassKruAiActions.execute(result.action, {
           classId: routingContextAtRequest.classId,
-          expectedContext: routingContextAtRequest
+          expectedContext: routingContextAtRequest,
+          userId: identity.userId
         });
         if (!await identityStillCurrent(identity)) {
           status('บัญชีหรือห้องเรียนเปลี่ยนระหว่างนำทาง จึงไม่ยืนยันผลเดิมค่ะ', true);
