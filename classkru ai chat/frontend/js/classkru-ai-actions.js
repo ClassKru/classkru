@@ -22,6 +22,7 @@
   const thaiDigits = '๐๑๒๓๔๕๖๗๘๙';
   const roomPattern = /(?:(ประถม(?:ศึกษา)?|มัธยม(?:ศึกษา)?|ป\.?|ม\.?)\s*)?([1-6])\s*[/／-]\s*([1-9][0-9]?)/u;
   const classDetailTargets = new Set(['checkin', 'scores', 'reports', 'students', 'add_student']);
+  const screenIds = new Set(['dashboard', 'classrooms', 'students', 'checkin', 'scores', 'reports', 'timetable', 'library', 'curriculum', 'tools', 'games', 'help', 'settings']);
   const scoreGrades = new Set(['4', '3.5', '3', '2.5', '2', '1.5', '1', '0']);
 
   function registry() {
@@ -65,7 +66,67 @@
   }
 
   function context() {
-    return { screen: screenNow(), hasSelectedClass: Boolean(currentClassId()) };
+    const screen = screenNow();
+    const year = activeAcademicYear();
+    return {
+      screen,
+      hasSelectedClass: Boolean(currentClassId()),
+      academicYear: Number.isInteger(year) ? year : null,
+      today: todayDateKey(),
+      selectedAttendanceDate: selectedAttendanceDate(screen)
+    };
+  }
+
+  function todayDateKey() {
+    return typeof getTodayString === 'function' ? getTodayString() : new Date().toISOString().slice(0, 10);
+  }
+
+  function selectedAttendanceDate(screen = screenNow()) {
+    return ['checkin', 'attendance'].includes(screen) && typeof swipeSelectedDate !== 'undefined' && swipeSelectedDate
+      ? getTodayString(swipeSelectedDate) : null;
+  }
+
+  function providerContext(priorRead = null, transientClassId = null) {
+    const screen = screenNow();
+    const year = activeAcademicYear();
+    const today = todayDateKey();
+    const selectedDate = selectedAttendanceDate(screen);
+    const classId = currentClassId() || transientClassId;
+    const selectedClass = classId ? classrooms().find(item => String(item?.id) === String(classId)) : null;
+    return {
+      screen,
+      hasSelectedClass: Boolean(selectedClass),
+      academicYear: Number.isInteger(year) ? year : null,
+      today,
+      selectedAttendanceDate: selectedDate,
+      ...(selectedClass ? { currentClass: {
+        subject: String(selectedClass.subject || '').slice(0, 80),
+        className: String(selectedClass.className || '').slice(0, 80),
+        academicYear: academicYear(selectedClass)
+      } } : {}),
+      ...(validateReadIntent(priorRead) ? { priorRead } : {})
+    };
+  }
+
+  function sanitizeForProvider(message) {
+    const raw = String(message || '').slice(0, 1000);
+    const lower = raw.toLocaleLowerCase('th');
+    const students = classrooms().flatMap(classroom => Array.isArray(classroom?.students) ? classroom.students : []);
+    const privateTerms = new Set();
+    students.forEach(student => {
+      ['id', 'studentId', 'studentCode', 'code', 'fullName', 'name', 'studentName', 'firstName', 'lastName', 'nickname']
+        .forEach(key => {
+          const value = String(student?.[key] || '').trim();
+          if (value.length >= 3 && (key.toLowerCase().includes('id') || key.toLowerCase().includes('code') || /\p{L}/u.test(value))) privateTerms.add(value);
+        });
+      const first = String(student?.firstName || '').trim();
+      const last = String(student?.lastName || '').trim();
+      if (first && last) privateTerms.add(`${first} ${last}`);
+    });
+    const mentionsPrivateTerm = [...privateTerms].some(term => lower.includes(term.toLocaleLowerCase('th')));
+    const explicitPersonalData = /(?:นักเรียนชื่อ\s*[\p{L}]|ชื่อ(?:จริง)?ของนักเรียน|รหัสนักเรียน\s*[:#]?\s*[\p{L}\p{N}]|เลขประจำตัวนักเรียน\s*[:#]?\s*[\p{L}\p{N}]|คะแนนรายบุคคล|คะแนน(?:ดิบ)?\s*(?:ของ\s*)?(?:นักเรียน\s*)?[\p{N}]|(?:ได้คะแนน|คะแนนที่ได้|ทำคะแนนได้)\s*[\p{N}]|\b[0-9a-f]{8}-[0-9a-f-]{27,}\b)/iu.test(raw);
+    if (mentionsPrivateTerm || explicitPersonalData) return 'คำถามนี้เกี่ยวกับข้อมูลรายบุคคลของนักเรียน โปรดอธิบายขอบเขตความเป็นส่วนตัวและแนะนำให้ครูตรวจในหน้าของแอป';
+    return raw;
   }
 
   function hideGuide() {
@@ -480,6 +541,313 @@
     }
   }
 
+  function validateReadIntent(intent) {
+    const grades = ['4', '3.5', '3', '2.5', '2', '1.5', '1', '0'];
+    const metrics = ['roster_count', 'grade_count', 'attendance_count', 'score_summary'];
+    const scopes = ['selected_class', 'requested_class', 'academic_year', 'all_classes', 'needs_clarification'];
+    const statuses = ['', 'present', 'absent', 'late', 'leave', 'unmarked'];
+    if (!intent || typeof intent !== 'object' || Array.isArray(intent)
+      || Object.keys(intent).sort().join(',') !== ['academicYear', 'attendanceStatus', 'date', 'grade', 'granularity', 'metric', 'scope'].sort().join(',')) return false;
+    if (!metrics.includes(intent.metric) || !scopes.includes(intent.scope)
+      || !(intent.grade === '' || grades.includes(intent.grade)) || !statuses.includes(intent.attendanceStatus)
+      || !['', 'today', 'selected', 'clarify'].includes(intent.date) && !/^\d{4}-\d{2}-\d{2}$/.test(intent.date)
+      || !['day', 'lesson', 'unspecified'].includes(intent.granularity)
+      || !(intent.academicYear === null || Number.isInteger(intent.academicYear) && intent.academicYear >= 2500 && intent.academicYear <= 3000)) return false;
+    if (intent.metric === 'grade_count') return Boolean(intent.grade) && ['selected_class', 'requested_class', 'needs_clarification'].includes(intent.scope)
+      && !intent.attendanceStatus && !intent.date && intent.granularity === 'unspecified' && intent.academicYear === null;
+    if (intent.metric === 'attendance_count') return Boolean(intent.attendanceStatus) && ['selected_class', 'requested_class', 'needs_clarification'].includes(intent.scope)
+      && Boolean(intent.date) && !intent.grade && intent.academicYear === null;
+    if (intent.metric === 'score_summary') return ['selected_class', 'requested_class', 'needs_clarification'].includes(intent.scope)
+      && !intent.grade && !intent.attendanceStatus && !intent.date && intent.granularity === 'unspecified' && intent.academicYear === null;
+    return !intent.grade && !intent.attendanceStatus && !intent.date && intent.granularity === 'unspecified'
+      && (intent.scope === 'academic_year' ? Number.isInteger(intent.academicYear) : intent.academicYear === null);
+  }
+
+  function dateKeyFromIntent(date, message) {
+    const today = typeof getTodayString === 'function' ? getTodayString() : new Date().toISOString().slice(0, 10);
+    const selected = ['checkin', 'attendance'].includes(screenNow()) && typeof swipeSelectedDate !== 'undefined' && swipeSelectedDate
+      ? getTodayString(swipeSelectedDate) : null;
+    const text = normalizeText(message);
+    const shiftDate = (key, days) => {
+      const value = new Date(`${key}T00:00:00`);
+      value.setDate(value.getDate() + days);
+      return getTodayString(value);
+    };
+    if (date === 'clarify') return { ok: false, reason: 'date_ambiguous' };
+    if (date === 'today' || date === 'selected') {
+      if (date === 'today' && /เมื่อวาน|พรุ่งนี้/u.test(text)) return { ok: false, reason: 'date_mismatch' };
+      return { ok: true, dateKey: date === 'selected' && selected ? selected : today };
+    }
+    const explicitIso = /\b(\d{4}-\d{2}-\d{2})\b/u.exec(text)?.[1] || null;
+    const slash = /(?:วัน(?:ที่)?\s*)?(\d{1,2})\s*[/-]\s*(\d{1,2})\s*[/-]\s*(25\d{2}|20\d{2})/u.exec(text);
+    let explicitNumeric = null;
+    if (slash) {
+      let year = Number(slash[3]);
+      if (year >= 2400) year -= 543;
+      const parsed = new Date(Date.UTC(year, Number(slash[2]) - 1, Number(slash[1])));
+      if (parsed.getUTCFullYear() === year && parsed.getUTCMonth() === Number(slash[2]) - 1 && parsed.getUTCDate() === Number(slash[1])) {
+        explicitNumeric = parsed.toISOString().slice(0, 10);
+      }
+    }
+    let relative = null;
+    if (/เมื่อวาน/u.test(text)) relative = shiftDate(today, -1);
+    else if (/พรุ่งนี้/u.test(text)) relative = shiftDate(today, 1);
+    else if (/วันนี้/u.test(text)) relative = today;
+    const permitted = explicitIso || explicitNumeric || relative;
+    if (!permitted || date !== permitted) return { ok: false, reason: 'date_not_verified' };
+    return { ok: true, dateKey: permitted };
+  }
+
+  function makeReadResult(intent, status, scope, source, fields = {}) {
+    return { toolResult: {
+      kind: 'classroom_read', metric: intent.metric, status, scope,
+      classLabel: fields.classLabel || null, academicYear: fields.academicYear ?? null,
+      date: fields.date ?? null, grade: intent.grade || '', attendanceStatus: intent.attendanceStatus || '',
+      count: fields.count ?? null, total: fields.total ?? null, complete: fields.complete ?? null,
+      incomplete: fields.incomplete ?? null, items: fields.items ?? null, recorded: fields.recorded ?? null,
+      missing: fields.missing ?? null, membershipsMayOverlap: fields.membershipsMayOverlap === true,
+      source: ['account', 'browser'].includes(source) ? source : 'unknown', reason: fields.reason || null
+    } };
+  }
+
+  function resolveReadRooms(intent, message, classes) {
+    if (intent.scope === 'requested_class') {
+      const room = requestedRoom(message);
+      if (!room) return [];
+      const parsed = { room, year: requestedYear(message), yearExplicit: hasRequestedYear(message), text: normalizeText(message) };
+      return matchingRooms(parsed, classes);
+    }
+    return [];
+  }
+
+  function readClassChoices(intent, classes, userId, message, expectedContext) {
+    const candidates = intent.scope === 'requested_class'
+      ? resolveReadRooms(intent, message, classes)
+      : classes.slice();
+    const counts = new Map();
+    candidates.forEach(item => counts.set(roomLabel(item), (counts.get(roomLabel(item)) || 0) + 1));
+    const seen = new Map();
+    return candidates.slice(0, 12).map(item => {
+      const base = roomLabel(item);
+      const duplicate = seen.get(base) || 0;
+      seen.set(base, duplicate + 1);
+      return {
+        label: counts.get(base) > 1 ? roomLabel(item, duplicate) : base,
+        classId: item.id,
+        kind: 'read',
+        run: () => executeReadIntent(intent, { userId, message, classId: item.id, selectedByUser: true, expectedContext })
+      };
+    });
+  }
+
+  function scoreReadTool(classroom, intent, source) {
+    if (!Array.isArray(classroom?.students)) return makeReadResult(intent, 'invalid_data', 'selected_class', source, { classLabel: roomLabel(classroom), reason: 'roster_unavailable' });
+    const scores = classroom.scores;
+    if (scores == null) {
+      return makeReadResult(intent, 'no_score_items', 'selected_class', source, { classLabel: roomLabel(classroom), total: classroom.students.length });
+    }
+    if (typeof scores !== 'object' || Array.isArray(scores)) return makeReadResult(intent, 'invalid_data', 'selected_class', source, { classLabel: roomLabel(classroom), reason: 'invalid_score_data' });
+    if (scores.items == null || Array.isArray(scores.items) && scores.items.length === 0) {
+      return makeReadResult(intent, 'no_score_items', 'selected_class', source, { classLabel: roomLabel(classroom), total: classroom.students.length });
+    }
+    if (!Array.isArray(scores.items)) return makeReadResult(intent, 'invalid_data', 'selected_class', source, { classLabel: roomLabel(classroom), reason: 'invalid_score_items' });
+    if (typeof scoreOrderedItems !== 'function' || typeof effectiveGrade !== 'function') {
+      return makeReadResult(intent, 'unsupported', 'selected_class', source, { classLabel: roomLabel(classroom), reason: 'score_helpers_unavailable' });
+    }
+    const ids = classroom.students.map(student => student && typeof student === 'object' ? student.id : null);
+    if (ids.some(id => id == null || String(id).trim() === '') || new Set(ids.map(String)).size !== ids.length) {
+      return makeReadResult(intent, 'invalid_data', 'selected_class', source, { classLabel: roomLabel(classroom), reason: 'invalid_roster' });
+    }
+    try {
+      const view = scoreReadView(classroom);
+      const items = scoreOrderedItems(view).filter(item => Number.isFinite(Number(item?.max)) && Number(item.max) > 0);
+      if (!items.length) return makeReadResult(intent, 'unsupported', 'selected_class', source, { classLabel: roomLabel(classroom), total: classroom.students.length, reason: 'no_positive_score_items' });
+      const marks = view.scores.marks;
+      let recorded = 0;
+      const completeStudents = view.students.filter(student => {
+        let complete = true;
+        items.forEach(item => {
+          const value = marks?.[item.id]?.[student?.id];
+          const valid = value !== null && value !== undefined && String(value).trim() !== '' && Number.isFinite(Number(value));
+          if (valid) recorded++;
+          else complete = false;
+        });
+        return complete;
+      });
+      const totalCells = view.students.length * items.length;
+      const baseFields = {
+        classLabel: roomLabel(classroom), academicYear: academicYear(classroom), total: view.students.length,
+        complete: completeStudents.length, incomplete: view.students.length - completeStudents.length,
+        items: items.length, recorded, missing: totalCells - recorded
+      };
+      if (intent.metric === 'score_summary') return makeReadResult(intent, 'ok', 'selected_class', source, baseFields);
+      const count = completeStudents.reduce((sum, student) => sum + (String(effectiveGrade(view, student.id)) === intent.grade ? 1 : 0), 0);
+      return makeReadResult(intent, 'ok', 'selected_class', source, { ...baseFields, count });
+    } catch (_) {
+      return makeReadResult(intent, 'invalid_data', 'selected_class', source, { classLabel: roomLabel(classroom), reason: 'invalid_score_data' });
+    }
+  }
+
+  function executeReadIntent(intent, options = {}) {
+    if (!validateReadIntent(intent)) return { ...makeReadResult({ metric: 'roster_count' }, 'unsupported', 'none', 'unknown', { reason: 'invalid_read_intent' }), localClassId: null };
+    const userId = options.userId;
+    const expectedContext = options.expectedContext || null;
+    const current = context();
+    if (expectedContext && (current.screen !== expectedContext.screen || currentClassId() !== expectedContext.classId
+      || expectedContext.academicYear != null && current.academicYear !== expectedContext.academicYear
+      || expectedContext.today && current.today !== expectedContext.today
+      || expectedContext.selectedAttendanceDate !== undefined && current.selectedAttendanceDate !== expectedContext.selectedAttendanceDate)) {
+      return { ...makeReadResult(intent, 'data_not_ready', 'none', 'unknown', { reason: 'context_changed' }), localClassId: null };
+    }
+    const snapshot = dataSnapshot(userId);
+    const source = snapshot?.source;
+    if (!snapshot.ready) return { ...makeReadResult(intent, 'data_not_ready', 'none', source, { reason: snapshot.reason || 'not_ready' }), localClassId: null };
+    const classes = snapshot.classes;
+    if (intent.scope === 'needs_clarification') {
+      return { ...makeReadResult(intent, 'clarification_required', 'none', source, { reason: 'scope_unclear' }), localClassId: null };
+    }
+    if (intent.metric === 'roster_count' && ['academic_year', 'all_classes'].includes(intent.scope)) {
+      const year = intent.scope === 'academic_year' ? intent.academicYear : null;
+      const rooms = classes.filter(item => year == null || academicYear(item) === year);
+      if (!rooms.length) return { ...makeReadResult(intent, 'no_classes', intent.scope, source, { academicYear: year }), localClassId: null };
+      if (rooms.some(item => !Array.isArray(item.students))) return { ...makeReadResult(intent, 'invalid_data', intent.scope, source, { academicYear: year, reason: 'roster_unavailable' }), localClassId: null };
+      const memberships = rooms.reduce((sum, item) => sum + (Array.isArray(item.students) ? item.students.length : 0), 0);
+      return { ...makeReadResult(intent, 'ok', intent.scope, source, { count: memberships, total: memberships, items: rooms.length, academicYear: year, membershipsMayOverlap: true }), localClassId: null };
+    }
+    let classroom = null;
+    let selectionChoices = [];
+    if (intent.scope === 'selected_class') {
+      const requestedId = options.classId || currentClassId();
+      classroom = requestedId ? classes.find(item => String(item.id) === String(requestedId)) || null : null;
+      if (!classroom) {
+        selectionChoices = readClassChoices(intent, classes, userId, options.message || '', expectedContext);
+        return { ...makeReadResult(intent, selectionChoices.length ? 'class_selection_required' : 'clarification_required', 'none', source, { total: selectionChoices.length }), choices: selectionChoices, localClassId: null };
+      }
+    } else if (intent.scope === 'requested_class') {
+      if (options.classId != null) classroom = classes.find(item => String(item.id) === String(options.classId)) || null;
+      else {
+        const matches = resolveReadRooms(intent, options.message || '', classes);
+        if (!matches.length) return { ...makeReadResult(intent, 'room_not_found', 'requested_class', source, { reason: 'class_not_found' }), localClassId: null };
+        if (matches.length > 1) {
+          selectionChoices = readClassChoices(intent, classes, userId, options.message || '', expectedContext);
+          return { ...makeReadResult(intent, 'room_ambiguous', 'requested_class', source, { total: matches.length }), choices: selectionChoices, localClassId: null };
+        }
+        classroom = matches[0];
+      }
+      if (!classroom) return { ...makeReadResult(intent, 'room_not_found', 'requested_class', source, { reason: 'class_unavailable' }), localClassId: null };
+    }
+    if (intent.metric === 'roster_count') {
+      if (!Array.isArray(classroom?.students)) return { ...makeReadResult(intent, 'invalid_data', intent.scope, source, { classLabel: roomLabel(classroom), reason: 'roster_unavailable' }), localClassId: classroom?.id || null };
+      const count = classroom.students.length;
+      return { ...makeReadResult(intent, 'ok', intent.scope, source, { classLabel: roomLabel(classroom), academicYear: academicYear(classroom), count, total: count }), localClassId: classroom.id };
+    }
+    if (intent.metric === 'grade_count' || intent.metric === 'score_summary') {
+      const result = scoreReadTool(classroom, intent, source);
+      return { ...result, localClassId: classroom.id };
+    }
+    if (intent.metric === 'attendance_count') {
+      if (intent.granularity === 'lesson') return { ...makeReadResult(intent, 'unsupported', intent.scope, source, { classLabel: roomLabel(classroom), reason: 'attendance_is_daily' }), localClassId: classroom.id };
+      const resolvedDate = dateKeyFromIntent(intent.date, options.message || '');
+      if (!resolvedDate.ok) return { ...makeReadResult(intent, 'clarification_required', intent.scope, source, { classLabel: roomLabel(classroom), reason: resolvedDate.reason }), localClassId: classroom.id };
+      const summary = window.ClassKruAttendanceRead?.summarize?.(classroom, resolvedDate.dateKey);
+      if (!summary?.ok) return { ...makeReadResult(intent, 'invalid_data', intent.scope, source, { classLabel: roomLabel(classroom), date: resolvedDate.dateKey, reason: summary?.reason || 'attendance_reader_unavailable' }), localClassId: classroom.id };
+      if (!summary.recorded) return { ...makeReadResult(intent, 'no_records', intent.scope, source, { classLabel: roomLabel(classroom), academicYear: academicYear(classroom), date: resolvedDate.dateKey, total: summary.total }), localClassId: classroom.id };
+      return { ...makeReadResult(intent, 'ok', intent.scope, source, { classLabel: roomLabel(classroom), academicYear: academicYear(classroom), date: resolvedDate.dateKey, count: summary[intent.attendanceStatus], total: summary.total }), localClassId: classroom.id };
+    }
+    return { ...makeReadResult(intent, 'unsupported', intent.scope, source, { reason: 'metric_unsupported' }), localClassId: classroom?.id || null };
+  }
+
+  function navigationToolResult(action, status, screen, options = {}) {
+    return {
+      kind: 'navigation_result', status, target: action.target,
+      screen: screenIds.has(screen) ? screen : 'dashboard',
+      guided: status === 'verified' && Boolean(options.guided),
+      guidance: status === 'verified' && ['add-control', 'menu', 'menu-button'].includes(options.guidance) ? options.guidance : null,
+      classLabel: options.classroom ? roomLabel(options.classroom) : null,
+      reason: options.reason ? String(options.reason).slice(0, 80) : null
+    };
+  }
+
+  async function executeModelAction(action, options = {}) {
+    const validated = validateAction(action, await registry());
+    if (!validated) return { toolResult: navigationToolResult({ target: 'dashboard' }, 'blocked', screenNow(), { reason: 'action_not_allowed' }), localClassId: null };
+    const { entry } = validated;
+    const userId = options.userId;
+    const expectedContext = options.expectedContext || { screen: screenNow(), classId: currentClassId() };
+    if (!entry.requiresClass) {
+      const outcome = await execute(action, { userId, expectedContext });
+      return { toolResult: navigationToolResult(action, outcome.ok ? 'verified' : 'blocked', outcome.screen || screenNow(), { guided: outcome.guided, guidance: outcome.guidance, reason: outcome.reason }), localClassId: null, navigation: outcome };
+    }
+    const readiness = window.ClassKruAiDataBridge?.readiness?.(userId);
+    if (!readiness?.ready) return { toolResult: navigationToolResult(action, 'blocked', screenNow(), { reason: readiness?.reason || 'owner_mismatch' }), localClassId: null };
+    const classes = classrooms();
+    let candidates = [];
+    const room = requestedRoom(options.message || '');
+    if (room) {
+      const parsed = { room, year: requestedYear(options.message), yearExplicit: hasRequestedYear(options.message), text: normalizeText(options.message) };
+      candidates = matchingRooms(parsed, classes);
+      if (!candidates.length) return { toolResult: navigationToolResult(action, 'blocked', screenNow(), { reason: 'class_not_found' }), localClassId: null };
+    } else {
+      const requestedId = options.classId || currentClassId();
+      const selected = requestedId ? classes.find(item => String(item.id) === String(requestedId)) : null;
+      if (selected) candidates = [selected];
+      else candidates = classes;
+    }
+    if (!candidates.length) return { toolResult: navigationToolResult(action, 'blocked', screenNow(), { reason: 'no_classes' }), localClassId: null };
+    if (candidates.length > 1 && options.classId == null) {
+      const counts = new Map();
+      candidates.forEach(item => counts.set(roomLabel(item), (counts.get(roomLabel(item)) || 0) + 1));
+      const seen = new Map();
+      const choices = candidates.slice(0, 12).map(classroom => {
+        const base = roomLabel(classroom);
+        const duplicate = seen.get(base) || 0;
+        seen.set(base, duplicate + 1);
+        return {
+          label: counts.get(base) > 1 ? roomLabel(classroom, duplicate) : base,
+          classId: classroom.id,
+          kind: 'navigation',
+          run: () => executeModelAction(action, { ...options, classId: classroom.id, selectedByUser: true, expectedContext })
+        };
+      });
+      return { toolResult: navigationToolResult(action, 'blocked', screenNow(), { reason: 'class_selection_required' }), choices, localClassId: null };
+    }
+    const classroom = candidates[0];
+    const outcome = await execute(action, { userId, classId: classroom.id, expectedContext });
+    return {
+      toolResult: navigationToolResult(action, outcome.ok ? 'verified' : 'blocked', outcome.screen || screenNow(), {
+        classroom, guided: outcome.guided, guidance: outcome.guidance, reason: outcome.reason
+      }),
+      localClassId: outcome.ok ? classroom.id : null,
+      navigation: outcome
+    };
+  }
+
+  function renderToolReply(template, toolResult) {
+    const allowed = {
+      class: toolResult?.classLabel,
+      year: toolResult?.academicYear,
+      date: toolResult?.date,
+      count: toolResult?.count,
+      total: toolResult?.total,
+      complete: toolResult?.complete,
+      incomplete: toolResult?.incomplete,
+      items: toolResult?.items,
+      recorded: toolResult?.recorded,
+      missing: toolResult?.missing,
+      grade: toolResult?.grade,
+      attendanceStatus: toolResult?.attendanceStatus,
+      routeStatus: toolResult?.kind === 'navigation_result'
+        ? (toolResult.status === 'verified' ? 'ยืนยันแล้ว' : 'ยังเปิดไม่สำเร็จ') : null
+    };
+    const text = String(template || '');
+    const withoutTokens = text.replace(/\{\{([A-Za-z]+)\}\}/g, (_match, key) => Object.hasOwn(allowed, key) && allowed[key] != null ? 'x' : '');
+    if (/[\p{N}]/u.test(withoutTokens) || /\{\{[^}]*\}\}/.test(withoutTokens)) throw new Error('unverified_numeric_reply');
+    return text.replace(/\{\{([A-Za-z]+)\}\}/g, (_match, key) => {
+      if (!Object.hasOwn(allowed, key) || allowed[key] == null) throw new Error('unverified_numeric_reply');
+      return String(allowed[key]);
+    });
+  }
+
   function localFailure(reason) {
     const messages = {
       loading: 'กำลังโหลดข้อมูลห้องเรียนจากบัญชีค่ะ ยังไม่สรุปตัวเลขเป็นศูนย์ ลองถามอีกครั้งเมื่อโหลดเสร็จ',
@@ -639,5 +1007,5 @@
     if (guideScreen && guideScreen !== screenNow()) hideGuide();
     else placeGuide();
   });
-  window.ClassKruAiActions = { context, currentClassId, execute, finish, handleLocal, hideGuide, validateAction, registry };
+  window.ClassKruAiActions = { context, currentClassId, execute, executeModelAction, executeReadIntent, finish, handleLocal, hideGuide, providerContext, renderToolReply, sanitizeForProvider, validateAction, registry };
 })();

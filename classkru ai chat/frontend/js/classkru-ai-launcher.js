@@ -3,8 +3,8 @@
   if (!launcher) return;
 
   launcher.addEventListener('click', () => {
-    if (typeof window.openClassKruAi === 'function') {
-      window.openClassKruAi();
+    if (typeof window.toggleClassKruAi === 'function') {
+      window.toggleClassKruAi();
       return;
     }
     if (typeof showToast === 'function') showToast('ClassKru AI กำลังพัฒนา', 'info');

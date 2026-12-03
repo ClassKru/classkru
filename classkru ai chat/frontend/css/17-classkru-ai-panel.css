@@ -28,8 +28,6 @@
 .ck-ai-form textarea { flex:1; min-width:0; max-height:110px; resize:vertical; border:0; outline:0; background:transparent; color:#273148; font:inherit; font-size:.84rem; line-height:1.4; }
 .ck-ai-form button { min-width:45px; height:36px; padding:0 8px; border:0; border-radius:10px; background:#6654d5; color:#fff; cursor:pointer; font:inherit; font-size:.8rem; font-weight:700; }
 .ck-ai-form button:disabled { opacity:.55; cursor:wait; }
-.ck-ai-panel.is-minimized { top:auto; bottom:16px; height:auto; width:260px; }
-.ck-ai-panel.is-minimized .ck-ai-panel-body { display:none; }
 .ck-ai-guide-ring { position:fixed; z-index:8501; pointer-events:none; border:3px solid #7754eb; border-radius:12px; box-shadow:0 0 0 5px #fff9,0 0 0 9px #aa87fa55,0 8px 24px #45329b35; }
 .ck-ai-guide-note { position:fixed; z-index:8502; display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px; border:1px solid #d7c9f6; border-radius:11px; background:#fff; color:#362663; box-shadow:0 9px 28px #29234b30; font-size:.78rem; }
 .ck-ai-guide-note button { padding:5px 7px; border:0; border-radius:7px; background:#eee7ff; color:#5035a0; cursor:pointer; font-size:.7rem; }
@@ -49,12 +47,16 @@
 .ck-ai-memory-recent li span { min-width:0; overflow-wrap:anywhere; }
 .ck-ai-memory-recent button { flex-shrink:0; min-height:30px; padding:4px 7px; font-size:.68rem; }
 .ck-ai-memory-footer #ck-ai-memory-delete { color:var(--color-absent); }
-.ck-ai-panel, .ck-ai-panel.is-minimized { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
+.ck-ai-panel { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
 @media (max-width:768px) {
   .ck-ai-token-total { right:0; bottom:-20px; }
   .ck-ai-panel { top:auto; right:0; bottom:calc(208px + env(safe-area-inset-bottom,0px)); left:0; width:100%; height:min(60dvh,540px,calc(100dvh - 224px)); border-radius:20px 20px 0 0; }
   .ck-ai-panel.is-expanded { bottom:0; height:100dvh; border-radius:0; padding-bottom:env(safe-area-inset-bottom,0px); }
-  .ck-ai-panel.is-minimized { left:auto; right:12px; bottom:calc(208px + env(safe-area-inset-bottom,0px)); width:230px; border-radius:16px; }
+  .ck-ai-panel-head { gap:6px; padding:10px; }
+  .ck-ai-panel-controls { flex-shrink:0; gap:3px; }
+  .ck-ai-panel-controls button { width:34px; height:36px; }
+  .ck-ai-panel-controls #ck-ai-new-chat { min-width:38px; padding:0 5px; font-size:.62rem; }
+  .ck-ai-panel-controls #ck-ai-memory-open { min-width:48px; padding:0 5px; font-size:.62rem; }
   .ck-ai-memory-card { padding:14px; }
   .ck-ai-memory-actions, .ck-ai-memory-footer { align-items:stretch; }
 }
