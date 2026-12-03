@@ -72,6 +72,15 @@
               </div>
               <small id="media-mode-help">จำตัวเลือกนี้ไว้สำหรับงานใหม่ครั้งต่อไป</small>
             </fieldset>
+            <fieldset id="benchmark-controls" class="benchmark-controls" hidden>
+              <legend>Runtime Benchmark · สำหรับนักพัฒนา</legend>
+              <div class="benchmark-inputs">
+                <label>ชื่อการทดลอง<input id="benchmark-test-name" type="text" maxlength="120" value="Runtime Benchmark" autocomplete="off"></label>
+                <label>หมวดหมู่<select id="benchmark-test-category"><option>Visual Benchmark</option><option>Geometry Benchmark</option><option>Animation Benchmark</option><option>Interaction Benchmark</option><option>Physics Benchmark</option><option>Performance Benchmark</option><option>Game Benchmark</option><option>Runtime Stress Test</option><option>Custom Test</option></select></label>
+              </div>
+              <label class="benchmark-capture"><input id="benchmark-capture-prompts" type="checkbox"><span>เก็บ Prompt และ Context ฉบับเต็มที่ส่งให้ AI</span></label>
+              <small>ค่าเริ่มต้นเก็บเฉพาะ Hash และขนาด หากเก็บฉบับเต็มให้ใช้ข้อมูลสังเคราะห์ และอย่าใส่ชื่อครู/นักเรียน รหัสผ่าน API Key หรือ Cookie</small>
+            </fieldset>
             <div class="composer-input-wrap">
               <textarea id="message-input" rows="2" maxlength="6000" aria-describedby="message-count" placeholder="เช่น ให้นักเรียนเข้าใจการตกอย่างอิสระ และทดลองเปลี่ยนตัวแปรได้" required></textarea>
               <button id="send-button" class="send-button" type="submit" aria-label="ส่งข้อความ"><span class="landing-send-label">✦ เริ่มพูดคุย <span aria-hidden="true">→</span></span><span class="session-send-label"><svg viewBox="0 0 24 24" focusable="false"><path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4Z"/></svg><span>ส่งข้อความ</span></span></button>
@@ -119,7 +128,7 @@
       </section>
 
       <section id="result-panel" class="result-panel" hidden aria-live="polite">
-        <div class="result-heading"><div><span class="eyebrow">YOUR LEARNING EXPERIENCE</span><h2 id="result-title">สื่อของคุณพร้อมให้ทดลองแล้ว</h2><p id="result-summary"></p></div><a id="runtime-link" class="runtime-link" target="_blank" rel="noopener" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 3h7v7M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>เปิดสื่อในแท็บใหม่</a></div>
+        <div class="result-heading"><div><span class="eyebrow">YOUR LEARNING EXPERIENCE</span><h2 id="result-title">สื่อของคุณพร้อมให้ทดลองแล้ว</h2><p id="result-summary"></p><small id="benchmark-runtime-status" class="benchmark-runtime-status" hidden></small></div><a id="runtime-link" class="runtime-link" target="_blank" rel="noopener" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 3h7v7M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>เปิดสื่อในแท็บใหม่</a></div>
         <iframe id="preview-frame" title="ตัวอย่างสื่อการเรียนรู้" sandbox="allow-scripts" hidden></iframe>
         <section id="share-panel" class="share-panel" hidden>
           <div class="share-panel-copy"><strong>เปิดและแชร์สื่อนี้แบบไม่หมดอายุ</strong><p id="share-status" role="status" aria-live="polite">กำลังตรวจสอบสถานะการแชร์…</p><small>ทุกคนที่มีลิงก์จะเปิดสื่อได้จนกว่าคุณจะยกเลิกการแชร์</small></div>
@@ -163,6 +172,12 @@
         <label>สร้างสื่อ · HTML Media Builder<select id="model-builder" required><option value="">กำลังโหลด…</option></select><small>สร้างและปรับปรุง HTML ของสื่อ</small></label>
         <p id="model-catalog-status" class="settings-note" role="status" aria-live="polite">กำลังโหลดรายชื่อโมเดล…</p>
         <button id="model-catalog-refresh" type="button" class="secondary-button">โหลดรายชื่อใหม่</button>
+        <fieldset id="benchmark-mode-settings" class="benchmark-mode-settings" hidden>
+          <legend>โหมดทดลองสำหรับนักพัฒนา</legend>
+          <label><input id="benchmark-mode-toggle" type="checkbox"><span>เปิด Runtime Benchmark Mode</span></label>
+          <small>บันทึกข้อมูล Prompt/API Call/ผลงาน/Runtime เพิ่มเติมเมื่อทดลอง โหมดนี้ไม่เปลี่ยนโมเดลหรือวิธีสร้างสื่อ</small>
+          <p id="benchmark-mode-status" role="status" aria-live="polite"></p>
+        </fieldset>
         <p id="model-settings-status" class="settings-note" role="status" aria-live="polite">การตั้งค่ามีผลกับการเรียก AI ครั้งถัดไป งานที่กำลังทำอยู่อาจใช้ค่าต่างกันในแต่ละขั้นตอน</p>
         <footer><button id="model-settings-defaults" type="button">คืนค่าเริ่มต้น</button><button id="model-settings-save" type="submit">บันทึก</button></footer>
       </main>

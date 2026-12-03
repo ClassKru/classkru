@@ -31,12 +31,12 @@ function unseal(name,value) {
     return JSON.parse(Buffer.concat([decipher.update(Buffer.from(value.data,'base64')),decipher.final()]).toString('utf8'));
   } catch (_) { throw fail('storage_integrity_failed',503); }
 }
-async function request(endpoint,{method='GET',body,missing=false,exclusive=false}={}) {
+async function request(endpoint,{method='GET',body,missing=false,exclusive=false,timeoutMs=20000}={}) {
   const {url,key}=configuration();
   const headers={apikey:key,'Content-Type':'application/json','Cache-Control':'no-store','x-upsert':'false'};
   if(!key.startsWith('sb_secret_')) headers.Authorization=`Bearer ${key}`;
   let response;
-  try { response=await fetch(`${url}/storage/v1/${endpoint}`,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(20000)}); }
+  try { response=await fetch(`${url}/storage/v1/${endpoint}`,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(timeoutMs)}); }
   catch (_) { throw fail('storage_unavailable',502); }
   const value=response.status===204?null:await response.json().catch(()=>null);
   if(!response.ok) {
@@ -63,13 +63,13 @@ async function checkBucket() {
   if(!info || info.public!==false) throw fail('storage_bucket_unsafe',503);
   return true;
 }
-async function get(name) {
-  const value=await request(`object/authenticated/${configuration().bucket}/${path(name)}?fresh=${crypto.randomUUID()}`,{missing:true});
+async function get(name,options={}) {
+  const value=await request(`object/authenticated/${configuration().bucket}/${path(name)}?fresh=${crypto.randomUUID()}`,{missing:true,timeoutMs:options.timeoutMs||20000});
   return value===null?null:unseal(name,value);
 }
-async function put(name,value) {
+async function put(name,value,options={}) {
   path(name);
-  return request(`object/${configuration().bucket}/${name}`,{method:'POST',body:seal(name,value),exclusive:true});
+  return request(`object/${configuration().bucket}/${name}`,{method:'POST',body:seal(name,value),exclusive:true,timeoutMs:options.timeoutMs||20000});
 }
 async function remove(name) {
   path(name);

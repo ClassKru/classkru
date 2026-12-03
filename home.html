@@ -20,7 +20,10 @@
         .some((key) => authParams.has(key));
       const route = decodeURIComponent(location.hash.slice(1)).split(':', 1)[0];
       if (hasOAuthResponse || appScreens.has(route)) {
-        location.replace(`index.html${location.search}${location.hash}`);
+        const forwardedParams = new URLSearchParams(location.search);
+        forwardedParams.delete('media_test');
+        const query = forwardedParams.toString();
+        location.replace(`index.html${query ? `?${query}` : ''}${location.hash}`);
       }
     })();
   </script>

@@ -82,13 +82,6 @@ function onLoginSuccess(email, user = null) {
   if (googleLinkResult === 'start' && hasGoogleIdentity) showToast('เชื่อม Google เข้าบัญชีเดิมแล้ว', 'success', 2500);
   refreshLoginIdentitySettings(user).catch(error => console.warn('Login identity status deferred:', error));
 
-  // Developer-only test entry: requires a normal Supabase login from an allowlisted email.
-  if (new URLSearchParams(window.location.search).get('media_test') === '1' && isClassKruMediaDeveloper(resolvedEmail)) {
-    window.setTimeout(() => {
-      if (typeof openInteractiveMediaStudio === 'function') openInteractiveMediaStudio();
-    }, 0);
-  }
-
   // มาจากลิงก์ตั้งรหัสใหม่ในอีเมล → เด้ง modal ตั้งรหัสทันทีหลังแอปโผล่
   if (pendingPasswordRecovery) { pendingPasswordRecovery = false; startPasswordRecovery(); }
 }
@@ -221,8 +214,11 @@ function getAuthRedirectTo() {
   const origin = window.location.protocol === 'file:' || publicHosts.has(hostname) || isVercelPreview
     ? publicOrigin
     : window.location.origin;
-  // พา query string กลับมาด้วย (เช่น ?media_test=1) เพื่อคง deep-link หลังล็อกอิน
-  return `${origin}/index.html${window.location.search || ''}`;
+  // Preserve auth/link parameters while discarding the old media test auto-open flag.
+  const redirectParams = new URLSearchParams(window.location.search);
+  redirectParams.delete('media_test');
+  const query = redirectParams.toString();
+  return `${origin}/index.html${query ? `?${query}` : ''}`;
 }
 
 // ==================== ลืมรหัสผ่าน ====================

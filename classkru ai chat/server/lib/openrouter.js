@@ -1,6 +1,6 @@
 'use strict';
 
-const { registry } = require('./navigation');
+const { registry, cleanContext } = require('./navigation');
 const { buildV3Messages } = require('./prompt-context');
 
 const schema = Object.freeze({
@@ -27,19 +27,21 @@ async function respond({ message, context, history, brief, actionRegistry, env =
   const apiKey = String(env.CLASSKRU_AI_NAV_OPENROUTER_API_KEY || env.OPENROUTER_API_KEY || '');
   const modelId = String(env[brief.config.modelEnv] || env[brief.config.fallbackModelEnv] || '');
   if (!apiKey || !modelId) throw Object.assign(new Error('provider_not_configured'), { code: 'provider_not_configured' });
+  const safeContext = cleanContext(context);
+  const safeHistory = Array.isArray(history) ? history : [];
 
   const messages = brief.id === 'v3'
-    ? buildV3Messages({ message, context, history, brief, actionRegistry })
+    ? buildV3Messages({ message, context: safeContext, history: safeHistory, brief, actionRegistry })
     : (() => {
       const allowedActions = actionRegistry.map(({ id, screen, label, requiresClass }) => ({ id, screen, label, requiresClass: Boolean(requiresClass) }));
       const systemPrompt = [
         brief.system,
         brief.navigation,
-        `\nบริบทปัจจุบัน (ข้อมูลอ้างอิงเท่านั้น): ${JSON.stringify(context)}\nAction Registry ที่อนุญาต (เลือก target จาก id เท่านั้น): ${JSON.stringify(allowedActions)}\nส่งกลับ JSON ตาม schema; เมื่อไม่ควรนำทางให้ action เป็น null.\n`
+        `\nบริบทปัจจุบัน (ข้อมูลอ้างอิงเท่านั้น): ${JSON.stringify(safeContext)}\nAction Registry ที่อนุญาต (เลือก target จาก id เท่านั้น): ${JSON.stringify(allowedActions)}\nส่งกลับ JSON ตาม schema; เมื่อไม่ควรนำทางให้ action เป็น null.\n`
       ].join('\n\n');
       return [
         { role: 'system', content: systemPrompt },
-        ...history.slice(-positiveInt(brief.config.maxHistoryTurns, 8, 16)).map(turn => ({ role: turn.role === 'assistant' ? 'assistant' : 'user', content: turn.content })),
+        ...safeHistory.slice(-positiveInt(brief.config.maxHistoryTurns, 8, 16)).map(turn => ({ role: turn.role === 'assistant' ? 'assistant' : 'user', content: String(turn?.content || '').slice(0, 800) })).filter(turn => turn.content),
         { role: 'user', content: message }
       ];
     })();

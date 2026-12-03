@@ -187,6 +187,23 @@ test('V5 blocks non-status API requests when async Storage readiness is false', 
   assert.equal(servicesCreated, false);
 });
 
+test('V5 developer can disable Benchmark Mode when Storage is unavailable', async () => {
+  let savedValue = null;
+  const handler = createInteractiveV5Handler({
+    env: { INTERACTIVE_V5_WEB_ENABLED: 'true' },
+    authenticate: async () => ({ id:'developer-id', email:'classkru.dev@gmail.com' }),
+    originIsValid: () => true,
+    storageIsReady: async () => false,
+    servicesForTeacher: async () => ({ settings:{ saveBenchmarkMode:async enabled => { savedValue=enabled; return enabled; } } })
+  });
+  const req = { ...request('benchmark-mode','POST'), body:{ enabled:false } };
+  const res = response();
+  await handler(req,res);
+  assert.equal(res.statusCode,200);
+  assert.deepEqual(res.payload,{ enabled:false });
+  assert.equal(savedValue,false);
+});
+
 test('V5 serves the pinned Three.js module with anonymous CORS for sandboxed previews', async () => {
   let authenticated = false;
   const handler = createInteractiveV5Handler({
@@ -223,7 +240,10 @@ test('runtime preview adds privacy-safe diagnostics before artifact scripts with
   assert.match(preview.html, /unhandledrejection/);
   assert.match(preview.html, /securitypolicyviolation/);
   assert.match(preview.html, /webgl_context_unavailable/);
-  assert.doesNotMatch(preview.html, /event\.message|reason\.message/);
+  assert.match(preview.html, /isExternalExtensionError/);
+  assert.ok(preview.html.includes('-extension:\\/\\/'));
+  assert.doesNotMatch(preview.html, /report\([^)]*(?:event\.message|reason\.message)/);
+  assert.doesNotMatch(preview.html, /panel\.textContent[^;]*(?:event\.message|reason\.message)/);
   assert.equal(preview.content_security_policy, RUNTIME_CSP);
   assert.equal(preview.iframe_sandbox, 'allow-scripts');
   assert.equal(preview.html.includes('private artifact detail'), true);

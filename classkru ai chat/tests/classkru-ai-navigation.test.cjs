@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { mockReply, validateAnswer, registry, cleanHistory } = require('../server/lib/navigation');
+const { mockReply, validateAnswer, registry, cleanContext, cleanHistory } = require('../server/lib/navigation');
 const { createHandler } = require('../server/handlers/navigation');
 
 function exchange(body, options = {}) {
@@ -57,6 +57,32 @@ test('history is bounded before it reaches the provider', () => {
   assert.ok(cleaned.every(turn => turn.content.length === 800));
 });
 
+test('provider context keeps only a verified screen hint, a class-presence bit, and explicit safe preferences', () => {
+  assert.deepEqual(cleanContext({
+    screen: 'scores', selectedClassId: 'private-class-id', hasSelectedClass: true,
+    preferences: ['ชอบตอบสั้น', 'คะแนน 95 ของนักเรียน', 'ห้องเรียน ม.3/2', 'อยากให้เรียกห้อง ม.๓/๒', 'อยากให้เรียก Ｍ．３／２', 'ใช้ภาษาไทย']
+  }), { screen: 'scores', hasSelectedClass: true, preferences: ['ชอบตอบสั้น', 'ใช้ภาษาไทย'] });
+  assert.deepEqual(cleanContext({ screen: 'forged-screen', selectedClassId: 'private-class-id' }), {
+    screen: 'unknown', hasSelectedClass: true, preferences: []
+  });
+});
+
+test('Unicode room-like preferences are absent from provider context', async () => {
+  let receivedContext;
+  const result = await exchange({
+    message: 'ช่วยอธิบายเมนูนี้',
+    context: { screen: 'scores', preferences: ['อยากให้เรียกห้อง ม.๓/๒', 'ชอบตอบสั้น'] }
+  }, {
+    provider: async (_message, context) => {
+      receivedContext = context;
+      return { reply: 'อธิบายเมนูได้ค่ะ', action: null };
+    }
+  });
+  assert.equal(result.statusCode, 200);
+  assert.deepEqual(receivedContext.preferences, ['ชอบตอบสั้น']);
+  assert.doesNotMatch(JSON.stringify(receivedContext), /๓|２/);
+});
+
 test('API denies access without a teacher session and when disabled', async () => {
   assert.equal((await exchange({ message: 'พาไปหน้าเช็กชื่อ' }, { authenticate: async () => null })).statusCode, 401);
   assert.equal((await exchange({ message: 'พาไปหน้าเช็กชื่อ' }, { disabled: true })).payload.error, 'navigation_disabled');
@@ -87,18 +113,23 @@ test('browser executor rejects unregistered or unowned destinations before routi
   const document = { createElement: element, body: { append() {} }, querySelector: () => null };
   const appState = { activeWebScreen: 'dashboard', classes: [] };
   const window = { addEventListener() {} };
+  const location = { hash: '' };
   const source = fs.readFileSync(path.join(__dirname, '../frontend/js/classkru-ai-actions.js'), 'utf8');
   vm.runInNewContext(source, {
-    document, window, appState, location: { hash: '' }, currentClassId: 'outside-class',
+    document, window, appState, location,
     fetch: async () => ({ ok: true, json: async () => registry }),
-    navigateToWebScreen: (screen, classId) => { navigationCalls.push([screen, classId]); appState.activeWebScreen = screen; },
+    navigateToWebScreen: (screen, classId) => {
+      navigationCalls.push([screen, classId]);
+      appState.activeWebScreen = screen;
+      location.hash = classId ? `#${screen}:${classId}` : `#${screen}`;
+    },
     getScreenFromHash: () => 'dashboard', cancelAnimationFrame() {}, requestAnimationFrame() {}
   });
   assert.equal((await window.ClassKruAiActions.execute({ type: 'navigate', target: 'delete_all' })).reason, 'action_not_allowed');
   assert.equal((await window.ClassKruAiActions.execute({ type: 'navigate', target: 'checkin' })).reason, 'class_required');
   assert.equal(navigationCalls.length, 0);
   appState.classes.push({ id: 'outside-class' });
-  assert.equal((await window.ClassKruAiActions.execute({ type: 'navigate', target: 'checkin' })).ok, true);
+  assert.equal((await window.ClassKruAiActions.execute({ type: 'navigate', target: 'checkin' }, { classId: 'outside-class' })).ok, true);
   assert.equal(navigationCalls[0][0], 'checkin');
   assert.equal(navigationCalls[0][1], 'outside-class');
 });

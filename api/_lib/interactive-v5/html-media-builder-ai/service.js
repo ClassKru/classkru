@@ -4,6 +4,7 @@ const { isConfigured } = require('./config');
 const { validateBuildSpecification, validateArtifact, codedError } = require('./contracts');
 const { buildRequest } = require('./prompts');
 const { classifyRevisionIntent } = require('../../revision-intent');
+const { artifactRecord } = require('../benchmark-analytics/records');
 
 const RETRYABLE = new Set(['html_builder_timeout', 'html_builder_rate_limited', 'html_builder_provider_unavailable']);
 const REPAIRABLE = new Set(['html_builder_invalid_response', 'artifact_response_invalid', 'artifact_validation_failed']);
@@ -28,7 +29,10 @@ function createHtmlMediaBuilderService({ provider, artifactStore, runtimePreview
     async deleteArtifacts({ artifactIds }) {
       return Object.freeze({ deleted_artifact_ids: await deleteArtifacts({ artifactIds }) });
     },
-    async build({ specification, revision = null }) {
+    async getArtifact({ artifactId }) {
+      return typeof artifactStore.getValidated === 'function' ? artifactStore.getValidated(artifactId) : null;
+    },
+    async build({ specification, revision = null, benchmark = null }) {
       const spec = validateBuildSpecification(specification);
       let revisionInput = null;
       if (revision) {
@@ -42,7 +46,7 @@ function createHtmlMediaBuilderService({ provider, artifactStore, runtimePreview
       let repairInput = null;
       while (true) {
         try {
-          const result = await provider.respond({ config, request: selectedBuildRequest(spec, revisionInput, repairInput) });
+          const result = await provider.respond({ config, request: selectedBuildRequest(spec, revisionInput, repairInput), benchmark:benchmark?{...benchmark,call_attempt_number:(benchmark.call_attempt_number||1)+attempt}:null });
           let artifact;
           try {
             artifact = validateArtifact(result.data, { maxHtmlCharacters: Math.min(config.maxHtmlCharacters, spec.html_requirements.max_html_characters), allowThreeJs: spec.media.rendering_strategy === 'html-css-three-js', interactionRequirement: spec.interaction.requirement || 'required', requireAccessibility: spec.schema_version === '1.1' });
@@ -56,7 +60,8 @@ function createHtmlMediaBuilderService({ provider, artifactStore, runtimePreview
             throw error;
           }
           const stored = await artifactStore.putValidated({ artifact, specification: spec, validationVersion: 'html-media-builder-validator-v3-adaptive-interaction' });
-          return Object.freeze({ artifact_id: stored.id, status: stored.status, preview_url: runtimePreview.previewUrl(stored.id), retry_count: attempt, usage: sanitizeUsage(result.usage), finish_reason: result.finishReason || 'unknown' });
+          const artifactMetadata=benchmark?.enabled?artifactRecord({html:artifact.html,artifactId:stored.id,specification:spec,validatorVersion:'html-media-builder-validator-v3-adaptive-interaction'}):null;
+          return Object.freeze({ artifact_id: stored.id, status: stored.status, preview_url: runtimePreview.previewUrl(stored.id), retry_count: attempt, usage: sanitizeUsage(result.usage), finish_reason: result.finishReason || 'unknown', ...(artifactMetadata?{artifact_metadata:artifactMetadata}:{}) });
         } catch (error) {
           if (!(RETRYABLE.has(error?.code) || REPAIRABLE.has(error?.code)) || attempt >= config.maxRetries) throw Object.assign(error, { retryCount: attempt });
           attempt += 1;

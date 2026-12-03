@@ -66,6 +66,31 @@ test('V5 cloud build exposes a process operation and persists a successful artif
   assert.equal((await build.get(accepted.job.id)).state, 'succeeded');
 });
 
+test('V5 build confirmation reopens a completed conversation benchmark as a queued generation', async () => {
+  const experimentId = 'ea99842a-2115-4fc9-a145-1ab15a1f5611';
+  const conversation = {
+    id:'conversation-benchmark', status:'draft', benchmark:{
+      enabled:true, experiment_id:experimentId, experiment_group_id:experimentId,
+      experiment_status:'conversation_succeeded', completed_at:'2026-11-30T00:00:01.000Z',
+      creation_mode:'new', attempt_number:1
+    }
+  };
+  const store = createStore({ id:conversation.id, state:{ conversation, jobs:[], active_operation:null } });
+  let updated;
+  const build = createCloudBuild({
+    store,
+    conversationClient:{ confirm:()=>({ brief:{ learning:{ topic:'synthetic' } }, conversation:{ ...conversation, status:'confirmed' } }) },
+    architectClient:{}, builderClient:{}, artifactStore:{ deleteValidated:async()=>true },
+    benchmarkStore:{ async updateExperiment(id, patch) { updated={ id, patch }; } }
+  });
+  const accepted = await build.confirm({ conversationId:conversation.id, editedDraft:{}, idempotencyKey:'benchmark-confirm-1' });
+  assert.equal(accepted.job.benchmark.experiment_id, experimentId);
+  assert.equal(accepted.job.benchmark.experiment_status, 'queued');
+  assert.equal(accepted.job.benchmark.completed_at, null);
+  assert.equal(updated.patch.experiment_status, 'queued');
+  assert.equal(updated.patch.job_id, accepted.job.id);
+});
+
 test('V5 cloud retry queues a retryable failure and processes it without relying on method binding', async () => {
   const job = { id: 'job-retry', state: 'retryable_failed', error: { code: 'html_builder_timeout' }, specification: { media: { title: 'ทดลอง' } }, brief: {} };
   const store = createStore({ id: 'conversation-1', state: { conversation: { id: 'conversation-1' }, jobs: [job], active_operation: null } });

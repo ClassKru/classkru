@@ -1,0 +1,14 @@
+.modal {
+  pointer-events: none;
+}
+
+.modal-card {
+  pointer-events: auto;
+}
+
+.modal-help {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.68rem;
+  line-height: 1.45;
+}

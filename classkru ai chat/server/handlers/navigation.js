@@ -92,10 +92,7 @@ function createHandler({ authenticate = authenticatedUser, originIsValid = reque
     if (recent.length >= 12) return sendJson(res, 429, { error: 'rate_limited' });
     recent.push(stamp);
     requests.set(user.id, recent);
-    const context = {
-      screen: String(body.context?.screen || '').slice(0, 40),
-      selectedClassId: String(body.context?.selectedClassId || '').slice(0, 100) || null
-    };
+    const context = navigation.cleanContext(body.context);
     const history = navigation.cleanHistory(body.history).slice(-Math.min(16, Number(brief.config.maxHistoryTurns) || 8));
     const requestId = crypto.randomUUID();
     const startedAt = now();
