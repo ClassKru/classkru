@@ -47,6 +47,7 @@
   let conversationId = null;
   let continuationToken = null;
   let conversationEpoch = 0;
+  let conversationResetGeneration = 0;
   let conversationTokenTotal = 0;
   let providerDiagnostic = null;
   let memoryLoadWarning = '';
@@ -336,6 +337,7 @@
 
   function resetConversation(version = null, message = 'เริ่มบทสนทนาใหม่แล้ว ความชอบที่บันทึกไว้ยังอยู่ค่ะ') {
     conversationEpoch++;
+    conversationResetGeneration++;
     history = [];
     conversationTokenTotal = 0;
     providerDiagnostic = null;
@@ -445,6 +447,7 @@
     }
     memoryStorageAvailable = true;
     conversationEpoch++;
+    conversationResetGeneration++;
     memory = emptyMemory();
     history = [];
     historyElement.replaceChildren();
@@ -591,6 +594,7 @@
     if (busy || !text || text.length > 1000) return;
     const submittedValue = input.value;
     const submittedRevision = composerRevision;
+    const sendResetGeneration = conversationResetGeneration;
     let sendConversationEpoch = conversationEpoch;
     const clearSubmittedValue = submittedValue.trim() === text;
     if (clearSubmittedValue) input.value = '';
@@ -604,6 +608,7 @@
     status('กำลังประมวลผล…');
     try {
       const identity = await readIdentity();
+      if (sendResetGeneration !== conversationResetGeneration) return;
       sendConversationEpoch = conversationEpoch;
       if (!identity.token || !identity.userId) {
         addMessage('user', text, { kind: 'live-data', persist: false });
