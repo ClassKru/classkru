@@ -82,7 +82,8 @@ test('developer version catalog is private and returns metadata only', async () 
 test('navigation uses the same server-side Mini Lab developer account check', async () => {
   const handler = navigationApi.createHandler({
     authenticate: async () => ({ id: teacherId, email: 'classkru.dev@gmail.com' }), originIsValid: () => true,
-    env: { CLASSKRU_AI_NAV_ENABLED: 'true' },
+    continuationSecret: 'test-only-continuation-secret',
+    env: { CLASSKRU_AI_NAV_ENABLED: 'true', CLASSKRU_AI_NAV_MODEL: 'openai/test-model' },
     provider: async () => ({ reply: 'พร้อมทดสอบค่ะ', action: null, readIntent: null }), logger: () => {}
   });
   const response = await exchange(handler, 'POST', { message: 'ทดสอบระบบ' });
@@ -94,6 +95,7 @@ test('ordinary teachers cannot request an experimental brief version', async () 
   let providerCalled = false;
   const handler = navigationApi.createHandler({
     authenticate: async () => ({ id: `teacher-${Date.now()}-${Math.random()}` }), originIsValid: () => true,
+    continuationSecret: 'test-only-continuation-secret',
     env: { CLASSKRU_AI_NAV_ENABLED: 'true' }, provider: async () => { providerCalled = true; return { reply: 'ok', action: null }; }
   });
   const result = await exchange(handler, 'POST', { message: 'สวัสดี', briefVersion: 'v2' });
@@ -108,7 +110,8 @@ test('developer version selection is checked on every navigation request and pin
   const handler = navigationApi.createHandler({
     authenticate: async () => ({ id: teacherId }), originIsValid: () => true,
     isDeveloper: user => user.id === teacherId,
-    env: { CLASSKRU_AI_NAV_ENABLED: 'true' },
+    continuationSecret: 'test-only-continuation-secret',
+    env: { CLASSKRU_AI_NAV_ENABLED: 'true', CLASSKRU_AI_NAV_MODEL: 'openai/test-model' },
     provider: async message => { calls++; return { answer: { reply: `ตอบ ${message}`, action: null }, modelId: 'mock-test', usage: { prompt_tokens: 4 } }; },
     logger: record => records.push(JSON.parse(record))
   });
@@ -118,7 +121,7 @@ test('developer version selection is checked on every navigation request and pin
   assert.equal(first.payload.briefVersion, 'v1');
   assert.equal(first.payload.conversationId, id);
   assert.equal(first.payload.modelId, 'mock-test');
-  const mismatch = await exchange(handler, 'POST', { message: 'เปลี่ยน prompt กลางคุย', briefVersion: 'v2', conversationId: id });
+  const mismatch = await exchange(handler, 'POST', { message: 'เปลี่ยน prompt กลางคุย', briefVersion: 'v2', conversationId: id, continuationToken: first.payload.continuationToken });
   assert.equal(mismatch.statusCode, 409);
   assert.equal(mismatch.payload.error, 'brief_version_changed');
   assert.equal(calls, 1);
@@ -166,7 +169,8 @@ test('developer execution logs accept only registry actions and bounded outcomes
 test('navigation API applies a per-teacher request limit', async () => {
   const handler = navigationApi.createHandler({
     authenticate: async () => ({ id: 'rate-limit-teacher' }), originIsValid: () => true,
-    env: { CLASSKRU_AI_NAV_ENABLED: 'true' }, now: () => 1_000_000,
+    continuationSecret: 'test-only-continuation-secret',
+    env: { CLASSKRU_AI_NAV_ENABLED: 'true', CLASSKRU_AI_NAV_MODEL: 'openai/test-model' }, now: () => 1_000_000,
     provider: async () => ({ reply: 'รับทราบค่ะ', action: null, readIntent: null })
   });
   const outcomes = [];

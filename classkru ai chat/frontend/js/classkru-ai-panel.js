@@ -45,6 +45,8 @@
   let composerRevision = 0;
   let activeBriefVersion = null;
   let conversationId = null;
+  let continuationToken = null;
+  let conversationEpoch = 0;
   let conversationTokenTotal = 0;
   let providerDiagnostic = null;
   let memoryLoadWarning = '';
@@ -221,6 +223,7 @@
     history = [];
     historyElement.replaceChildren();
     conversationId = null;
+    continuationToken = null;
     lastReadIntent = null;
     transientRoomContext = null;
     pendingToolTurn = null;
@@ -234,6 +237,7 @@
     if (identityUserId === userId && observedStorageOwner === storageOwner) return;
     identityUserId = userId || null;
     observedStorageOwner = storageOwner || '';
+    conversationEpoch++;
     identityEpoch++;
     history = [];
     historyElement.replaceChildren();
@@ -241,6 +245,7 @@
     providerDiagnostic = null;
     renderTokenTotal();
     conversationId = null;
+    continuationToken = null;
     activeBriefVersion = null;
     lastReadIntent = null;
     transientRoomContext = null;
@@ -277,7 +282,18 @@
   function contextFingerprint() {
     const context = ClassKruAiActions.context();
     const classId = ClassKruAiActions.currentClassId?.() || '';
-    return `${context.screen}:${classId}`;
+    return JSON.stringify([context.screen, classId, context.academicYear ?? null, context.today || null, context.selectedAttendanceDate ?? null]);
+  }
+
+  function contextSnapshot() {
+    const context = ClassKruAiActions.context();
+    return {
+      screen: context.screen,
+      classId: ClassKruAiActions.currentClassId?.() || null,
+      academicYear: context.academicYear ?? null,
+      today: context.today || null,
+      selectedAttendanceDate: context.selectedAttendanceDate ?? null
+    };
   }
 
   function providerContext() {
@@ -311,13 +327,15 @@
     else if (!next && (focus || restoreLauncherFocus)) launcher?.focus();
   }
 
-  async function identityStillCurrent(identity, expectedContext = null) {
+  async function identityStillCurrent(identity, expectedContext = null, expectedConversationEpoch = null) {
     const current = await readIdentity();
     return identityIsReady(current) && current.userId === identity.userId && current.epoch === identity.epoch
+      && (expectedConversationEpoch == null || expectedConversationEpoch === conversationEpoch)
       && (!expectedContext || contextFingerprint() === expectedContext);
   }
 
   function resetConversation(version = null, message = 'เริ่มบทสนทนาใหม่แล้ว ความชอบที่บันทึกไว้ยังอยู่ค่ะ') {
+    conversationEpoch++;
     history = [];
     conversationTokenTotal = 0;
     providerDiagnostic = null;
@@ -325,6 +343,7 @@
     historyElement.replaceChildren();
     activeBriefVersion = version;
     conversationId = newConversationId();
+    continuationToken = null;
     lastReadIntent = null;
     transientRoomContext = null;
     pendingToolTurn = null;
@@ -425,10 +444,12 @@
       return;
     }
     memoryStorageAvailable = true;
+    conversationEpoch++;
     memory = emptyMemory();
     history = [];
     historyElement.replaceChildren();
     conversationId = newConversationId();
+    continuationToken = null;
     conversationTokenTotal = 0;
     providerDiagnostic = null;
     lastReadIntent = null;
@@ -445,9 +466,10 @@
     sendButton.disabled = true;
     try {
       const turn = pendingToolTurn;
+      const turnConversationEpoch = turn?.conversationEpoch ?? conversationEpoch;
       const identity = await readIdentity();
       if (!identityIsReady(identity)) throw new Error('กำลังเตรียมข้อมูลบัญชีนี้ กรุณารอสักครู่แล้วลองใหม่');
-      if (turn && (!await identityStillCurrent(turn.identity, turn.contextAtRequest) || identity.userId !== turn.identity.userId)) {
+      if (turn && (!await identityStillCurrent(turn.identity, turn.contextAtRequest, turnConversationEpoch) || identity.userId !== turn.identity.userId)) {
         pendingToolTurn = null;
         throw new Error('บัญชีหรือห้องเรียนเปลี่ยนแล้ว กรุณาถามคำถามเดิมอีกครั้ง');
       }
@@ -455,8 +477,8 @@
       const result = await choice.run();
       const navigationChoice = choice.kind === 'navigation';
       if (navigationChoice
-        ? !await identityStillCurrent(identity)
-        : !await identityStillCurrent(identity, turn?.contextAtRequest || null)) {
+        ? !await identityStillCurrent(identity, null, turnConversationEpoch)
+        : !await identityStillCurrent(identity, turn?.contextAtRequest || null, turnConversationEpoch)) {
         pendingToolTurn = null;
         status('บัญชีหรือห้องเรียนเปลี่ยนระหว่างประมวลผล จึงไม่แสดงผลเดิมค่ะ', true);
         return;
@@ -473,7 +495,7 @@
           identity, message: turn.providerMessage, history: turn.history, mode: 'compose',
           toolResult: result.toolResult, expectedContext: responseContext
         });
-        if (!await identityStillCurrent(identity, responseContext)
+        if (!await identityStillCurrent(identity, responseContext, turnConversationEpoch)
           || result.navigation?.ok && !await verifyNavigation(result.navigation)) {
           pendingToolTurn = null;
           status('บัญชี ห้องเรียน หรือหน้าจอเปลี่ยนระหว่างเรียบเรียงคำตอบ จึงทิ้งผลเดิมค่ะ', true);
@@ -531,6 +553,9 @@
   }
 
   async function requestAi({ identity, message, history: previousHistory, mode = 'interpret', toolResult = null, expectedContext = null }) {
+    const requestConversationEpoch = conversationEpoch;
+    const requestConversationId = conversationId;
+    const requestContinuationToken = continuationToken;
     const response = await fetch('/api/ai/navigation', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${identity.token}` },
@@ -540,17 +565,21 @@
         history: safeProviderHistory(previousHistory),
         ...(mode === 'compose' ? { mode, toolResult } : {}),
         ...(activeBriefVersion ? { briefVersion: activeBriefVersion } : {}),
-        ...(conversationId ? { conversationId } : {})
+        ...(requestConversationId ? { conversationId: requestConversationId } : {}),
+        ...(requestContinuationToken ? { continuationToken: requestContinuationToken } : {})
       }),
       signal: AbortSignal.timeout(25000)
     });
     const result = await response.json().catch(() => ({}));
-    if (expectedContext && !await identityStillCurrent(identity, expectedContext)) throw new Error('บัญชีหรือห้องเรียนเปลี่ยนระหว่างประมวลผล จึงทิ้งคำตอบเดิมค่ะ');
+    if (expectedContext && !await identityStillCurrent(identity, expectedContext, requestConversationEpoch)) throw new Error('บัญชี ห้องเรียน หรือบทสนทนาเปลี่ยนระหว่างประมวลผล จึงทิ้งคำตอบเดิมค่ะ');
+    if (requestConversationEpoch !== conversationEpoch) throw new Error('บทสนทนาเริ่มใหม่ระหว่างประมวลผล จึงทิ้งคำตอบเดิมค่ะ');
     if (!response.ok) {
       if (['active_version_changed', 'brief_version_changed'].includes(result.error)) resetConversation(window.classKruAiDeveloper ? window.classKruAiBriefVersion : null);
       throw new Error(providerError(result));
     }
     if (typeof result.reply !== 'string' || !result.reply.trim()) throw new Error('คำตอบจากผู้ช่วยไม่ถูกต้อง');
+    if (typeof result.continuationToken === 'string' && result.continuationToken.length <= 4096) continuationToken = result.continuationToken;
+    else if (result.action || result.readIntent) throw new Error('ระบบต่อขั้นตอนตรวจข้อมูลไม่ได้ กรุณาเริ่มข้อความนี้ใหม่ค่ะ');
     activeBriefVersion = result.briefVersion || activeBriefVersion;
     conversationId = result.conversationId || conversationId;
     recordProviderDiagnostic(result);
@@ -562,10 +591,11 @@
     if (busy || !text || text.length > 1000) return;
     const submittedValue = input.value;
     const submittedRevision = composerRevision;
+    let sendConversationEpoch = conversationEpoch;
     const clearSubmittedValue = submittedValue.trim() === text;
     if (clearSubmittedValue) input.value = '';
     const restoreSubmittedValue = () => {
-      if (clearSubmittedValue && composerRevision === submittedRevision && !input.value) input.value = submittedValue;
+      if (sendConversationEpoch === conversationEpoch && clearSubmittedValue && composerRevision === submittedRevision && !input.value) input.value = submittedValue;
     };
     const previousHistory = history.filter(item => item.kind === 'conversation').slice(-8)
       .map(({ role, content }) => ({ role, content }));
@@ -574,6 +604,7 @@
     status('กำลังประมวลผล…');
     try {
       const identity = await readIdentity();
+      sendConversationEpoch = conversationEpoch;
       if (!identity.token || !identity.userId) {
         addMessage('user', text, { kind: 'live-data', persist: false });
         throw new Error('กรุณาเข้าสู่ระบบใหม่');
@@ -584,6 +615,7 @@
       }
 
       const contextAtRequest = contextFingerprint();
+      const readContextAtRequest = contextSnapshot();
       pendingToolTurn = null;
       addMessage('user', text, { kind: 'pending', persist: false });
       const providerMessage = ClassKruAiActions.sanitizeForProvider?.(text) || text;
@@ -596,10 +628,10 @@
       if (result.readIntent) {
         setLatestMessageKind('live-data');
         lastReadIntent = result.readIntent;
-        const turn = { identity, message: text, providerMessage, history: previousHistory, contextAtRequest, readIntent: result.readIntent };
+        const turn = { identity, message: text, providerMessage, history: previousHistory, contextAtRequest, conversationEpoch: sendConversationEpoch, readIntent: result.readIntent };
         pendingToolTurn = turn;
         const read = ClassKruAiActions.executeReadIntent(result.readIntent, {
-          userId: identity.userId, message: text, classId: transientRoomContext?.classId || undefined, expectedContext: { screen: ClassKruAiActions.context().screen, classId: ClassKruAiActions.currentClassId?.() || null }
+          userId: identity.userId, message: text, classId: transientRoomContext?.classId || undefined, expectedContext: readContextAtRequest
         });
         if (!await identityStillCurrent(identity, contextAtRequest)) {
           pendingToolTurn = null;
@@ -650,7 +682,7 @@
         const hasChoices = Array.isArray(outcome.choices) && outcome.choices.length > 0;
         if (hasChoices) pendingToolTurn = {
           identity, message: text, providerMessage, history: previousHistory, contextAtRequest,
-          choiceKind: 'navigation', persistAnswer: providerMessage === text
+          conversationEpoch: sendConversationEpoch, choiceKind: 'navigation', persistAnswer: providerMessage === text
         };
         const actionNavigation = outcome.navigation;
         if (actionNavigation?.ok && !await verifyNavigation(actionNavigation)) {

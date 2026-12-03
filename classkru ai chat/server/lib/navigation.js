@@ -120,7 +120,9 @@ function validateToolReply(value, toolResult) {
     recorded: toolResult.recorded,
     missing: toolResult.missing,
     grade: toolResult.grade,
-    attendanceStatus: toolResult.attendanceStatus
+    attendanceStatus: toolResult.attendanceStatus,
+    routeStatus: toolResult.kind === 'navigation_result'
+      ? (toolResult.status === 'verified' ? 'verified' : 'blocked') : null
   };
   const matched = [];
   const withoutPlaceholders = reply.replace(/\{\{([A-Za-z]+)\}\}/g, (_match, key) => {
@@ -139,6 +141,13 @@ function validateToolReply(value, toolResult) {
       && (!has('items') || !has('complete') || !has('incomplete') || !has('recorded') || !has('missing') || !has('class'))) throw new Error('invalid_ai_response');
     if (toolResult.status === 'no_records' && (!has('date') || !has('class'))) throw new Error('invalid_ai_response');
     if (toolResult.status === 'no_score_items' && !has('class')) throw new Error('invalid_ai_response');
+  } else if (toolResult.kind === 'navigation_result') {
+    if (!has('routeStatus')) throw new Error('invalid_ai_response');
+    const claimsSuccess = /(?:เปิด|พาไป|นำทาง)[^.!?\n]{0,36}(?<!ไม่)(?:แล้ว|เรียบร้อย|สำเร็จ)|(?<!ไม่)(?:สำเร็จ|เรียบร้อย|เสร็จ)(?:แล้ว|ค่ะ|นะคะ)?/u.test(withoutPlaceholders);
+    const claimsFailure = /(?:เปิด|พาไป|นำทาง)[^.!?\n]{0,36}(?:ไม่ได้|ไม่สำเร็จ|ไม่ตรง|ล้มเหลว)|(?:ไม่สำเร็จ|ล้มเหลว)/u.test(withoutPlaceholders);
+    if (toolResult.status === 'blocked' && claimsSuccess || toolResult.status === 'verified' && claimsFailure) {
+      throw new Error('invalid_ai_response');
+    }
   }
   return reply;
 }

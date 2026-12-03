@@ -9,7 +9,6 @@ const openrouter = require('../lib/openrouter');
 const cloudSettings = require('../lib/cloud-model-settings');
 const { isClassKruMediaDeveloper } = require('../../../api/_lib/classkru-developers');
 const requests = new Map();
-const conversations = new Map();
 const crypto = require('node:crypto');
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -51,6 +50,60 @@ function expectedToolForAnswer(answer) {
   return null;
 }
 
+function continuationSigningKey(env, explicitSecret = '') {
+  const secret = String(explicitSecret || env.CLASSKRU_AI_NAV_CONTINUATION_SECRET
+    || env.CLASSKRU_AI_NAV_OPENROUTER_API_KEY || env.OPENROUTER_API_KEY || '');
+  return secret ? crypto.createHash('sha256').update('classkru-ai-continuation:v1\0').update(secret).digest() : null;
+}
+
+function cleanExpectedTool(value) {
+  if (value == null) return null;
+  if (value.kind === 'navigation_result' && actionIds.has(value.target)
+    && Object.keys(value).sort().join(',') === 'kind,target') return { kind: 'navigation_result', target: value.target };
+  if (value.kind === 'classroom_read' && Object.keys(value).sort().join(',') === 'intent,kind') {
+    return { kind: 'classroom_read', intent: navigation.validateReadIntent(value.intent) };
+  }
+  throw Object.assign(new Error('invalid_continuation'), { code: 'invalid_continuation' });
+}
+
+function signContinuation({ userId, conversationId, versionId, modelId, provider, expectedTool }, key, now = Date.now) {
+  if (!key || !modelIdPattern.test(String(modelId || ''))) throw Object.assign(new Error('provider_not_configured'), { code: 'provider_not_configured' });
+  const issuedAt = Math.floor(now() / 1000);
+  const payload = {
+    v: 1, sub: String(userId), cid: String(conversationId), versionId: String(versionId),
+    modelId: String(modelId), provider: String(provider), expectedTool: cleanExpectedTool(expectedTool),
+    iat: issuedAt, exp: issuedAt + 1800
+  };
+  const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const signature = crypto.createHmac('sha256', key).update(encoded).digest('base64url');
+  return `${encoded}.${signature}`;
+}
+
+function verifyContinuation(token, key, { userId, conversationId, now = Date.now } = {}) {
+  const fail = code => { throw Object.assign(new Error(code), { code }); };
+  if (!key || typeof token !== 'string' || token.length > 4096) fail('invalid_continuation');
+  const [encoded, signature, extra] = token.split('.');
+  if (!encoded || !signature || extra !== undefined) fail('invalid_continuation');
+  const expected = crypto.createHmac('sha256', key).update(encoded).digest();
+  let received;
+  try { received = Buffer.from(signature, 'base64url'); } catch (_) { fail('invalid_continuation'); }
+  if (received.length !== expected.length || !crypto.timingSafeEqual(received, expected)) fail('invalid_continuation');
+  let payload;
+  try { payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')); } catch (_) { fail('invalid_continuation'); }
+  const keys = ['v', 'sub', 'cid', 'versionId', 'modelId', 'provider', 'expectedTool', 'iat', 'exp'];
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)
+    || Object.keys(payload).sort().join(',') !== keys.sort().join(',')
+    || payload.v !== 1 || payload.sub !== String(userId) || payload.cid !== String(conversationId)
+    || typeof payload.versionId !== 'string' || !payload.versionId
+    || !modelIdPattern.test(String(payload.modelId || ''))
+    || !['openrouter', 'injected-test-provider'].includes(payload.provider)
+    || !Number.isSafeInteger(payload.iat) || !Number.isSafeInteger(payload.exp)) fail('invalid_continuation');
+  const stamp = Math.floor(now() / 1000);
+  if (payload.exp <= stamp) fail('continuation_expired');
+  if (payload.iat > stamp + 60 || payload.exp <= payload.iat || payload.exp - payload.iat > 1800) fail('invalid_continuation');
+  return { ...payload, expectedTool: cleanExpectedTool(payload.expectedTool) };
+}
+
 function toolResultMatchesExpected(expected, result) {
   if (!expected || !result || result.kind !== expected.kind) return false;
   if (expected.kind === 'navigation_result') return result.target === expected.target;
@@ -76,10 +129,12 @@ function toolResultMatchesExpected(expected, result) {
 function isIntermediateToolResult(result) {
   return result?.status === 'class_selection_required'
     || result?.status === 'room_ambiguous'
-    || result?.status === 'clarification_required';
+    || result?.status === 'clarification_required'
+    || result?.kind === 'navigation_result' && result.status === 'blocked'
+      && ['class_selection_required', 'room_ambiguous', 'class_required'].includes(result.reason);
 }
 
-function createHandler({ authenticate = authenticatedUser, originIsValid = requestOriginIsValid, provider, isDeveloper = user => isClassKruMediaDeveloper(user?.email), env = process.env, now = Date.now, logger = record => console.info(record) } = {}) {
+function createHandler({ authenticate = authenticatedUser, originIsValid = requestOriginIsValid, provider, continuationSecret = '', isDeveloper = user => isClassKruMediaDeveloper(user?.email), env = process.env, now = Date.now, logger = record => console.info(record) } = {}) {
   return async function handler(req, res) {
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'method_not_allowed' });
     if (!originIsValid(req)) return sendJson(res, 403, { error: 'invalid_origin' });
@@ -98,6 +153,9 @@ function createHandler({ authenticate = authenticatedUser, originIsValid = reque
       logRecord(logger, { event: 'classkru_ai_navigation_execution', requestId: String(body.requestId || '').slice(0, 64), briefVersion: String(body.briefVersion || '').slice(0, 40), action: body.action, result: body.result });
       return sendJson(res, 200, { ok: true });
     }
+    const signingKey = continuationSigningKey(env, continuationSecret);
+    if (!signingKey) return sendJson(res, 503, { error: 'provider_not_configured' });
+    const selectedProvider = provider ? 'injected-test-provider' : 'openrouter';
     const message = navigation.cleanTeacherText(body.message);
     if (message.length < 2 || message.length > 1000) return sendJson(res, 400, { error: 'invalid_message' });
     const mode = body.mode == null ? 'interpret' : String(body.mode);
@@ -109,9 +167,12 @@ function createHandler({ authenticate = authenticatedUser, originIsValid = reque
     const conversationId = typeof body.conversationId === 'string' && uuidPattern.test(body.conversationId)
       ? body.conversationId.toLowerCase() : body.conversationId ? '' : crypto.randomUUID();
     if (!conversationId) return sendJson(res, 400, { error: 'invalid_conversation' });
-    const sessionKey = `${user.id}:${conversationId}`;
-    for (const [key, session] of conversations) if (session.expiresAt <= now()) conversations.delete(key);
-    const priorSession = conversations.get(sessionKey);
+    let priorSession = null;
+    if (body.continuationToken != null) {
+      try { priorSession = verifyContinuation(body.continuationToken, signingKey, { userId: user.id, conversationId, now }); }
+      catch (error) { return sendJson(res, 409, { error: error?.code === 'continuation_expired' ? 'continuation_expired' : 'invalid_continuation' }); }
+      if (priorSession.provider !== selectedProvider) return sendJson(res, 409, { error: 'invalid_continuation' });
+    }
     const requestedVersion = body.briefVersion ? String(body.briefVersion) : null;
     if (priorSession && requestedVersion && requestedVersion !== priorSession.versionId) return sendJson(res, 409, { error: 'brief_version_changed' });
     if (requestedVersion && !hasDeveloperAccess && requestedVersion !== catalog.activeVersion) return sendJson(res, 409, { error: 'active_version_changed' });
@@ -148,13 +209,6 @@ function createHandler({ authenticate = authenticatedUser, originIsValid = reque
       catch (_) { return sendJson(res, 503, { error: 'model_settings_unavailable' }); }
     }
     if (modelId && !modelIdPattern.test(modelId)) return sendJson(res, 503, { error: 'provider_not_configured' });
-    conversations.set(sessionKey, {
-      versionId,
-      ...(modelId ? { modelId } : {}),
-      ...(priorSession?.expectedTool ? { expectedTool: priorSession.expectedTool } : {}),
-      provider: provider ? 'injected-test-provider' : 'openrouter',
-      expiresAt: now() + 30 * 60 * 1000
-    });
     const requestEnv = { ...env, [brief.config.modelEnv]: modelId };
     try {
       let result;
@@ -176,15 +230,12 @@ function createHandler({ authenticate = authenticatedUser, originIsValid = reque
       const expectedTool = mode === 'interpret'
         ? expectedToolForAnswer(answer)
         : isIntermediateToolResult(toolResult) ? priorSession.expectedTool : null;
-      conversations.set(sessionKey, {
-        versionId,
-        ...(modelId ? { modelId } : {}),
-        ...(expectedTool ? { expectedTool } : {}),
-        provider: usedProvider,
-        expiresAt: now() + 30 * 60 * 1000
-      });
+      const continuationToken = signContinuation({
+        userId: user.id, conversationId, versionId, modelId,
+        provider: selectedProvider, expectedTool
+      }, signingKey, now);
       if (hasDeveloperAccess) logRecord(logger, { event: 'classkru_ai_navigation_request', requestId, briefVersion: brief.id, phase: mode, provider: usedProvider, modelId: usedModel, action: answer.action?.target || null, readMetric: answer.readIntent?.metric || null, actionValidation: 'accepted', latencyMs: Math.max(0, now() - startedAt), tokenUsage, errorType: null });
-      return sendJson(res, 200, { ...answer, phase: mode, briefVersion: brief.id, conversationId, requestId, ...(hasDeveloperAccess ? { provider: usedProvider, modelId: usedModel, tokenUsage } : {}) });
+      return sendJson(res, 200, { ...answer, phase: mode, briefVersion: brief.id, conversationId, continuationToken, requestId, ...(hasDeveloperAccess ? { provider: usedProvider, modelId: usedModel, tokenUsage } : {}) });
     } catch (error) {
       const code = ['invalid_brief_version', 'action_not_allowed', 'invalid_ai_response', 'invalid_read_intent', 'invalid_tool_result', 'provider_timeout', 'provider_rate_limited', 'provider_not_configured'].includes(error?.code || error?.message)
         ? (error.code || error.message) : 'provider_unavailable';

@@ -66,15 +66,31 @@
   }
 
   function context() {
-    return { screen: screenNow(), hasSelectedClass: Boolean(currentClassId()) };
+    const screen = screenNow();
+    const year = activeAcademicYear();
+    return {
+      screen,
+      hasSelectedClass: Boolean(currentClassId()),
+      academicYear: Number.isInteger(year) ? year : null,
+      today: todayDateKey(),
+      selectedAttendanceDate: selectedAttendanceDate(screen)
+    };
+  }
+
+  function todayDateKey() {
+    return typeof getTodayString === 'function' ? getTodayString() : new Date().toISOString().slice(0, 10);
+  }
+
+  function selectedAttendanceDate(screen = screenNow()) {
+    return ['checkin', 'attendance'].includes(screen) && typeof swipeSelectedDate !== 'undefined' && swipeSelectedDate
+      ? getTodayString(swipeSelectedDate) : null;
   }
 
   function providerContext(priorRead = null, transientClassId = null) {
     const screen = screenNow();
     const year = activeAcademicYear();
-    const today = typeof getTodayString === 'function' ? getTodayString() : new Date().toISOString().slice(0, 10);
-    const selectedDate = ['checkin', 'attendance'].includes(screen) && typeof swipeSelectedDate !== 'undefined' && swipeSelectedDate
-      ? getTodayString(swipeSelectedDate) : null;
+    const today = todayDateKey();
+    const selectedDate = selectedAttendanceDate(screen);
     const classId = currentClassId() || transientClassId;
     const selectedClass = classId ? classrooms().find(item => String(item?.id) === String(classId)) : null;
     return {
@@ -676,7 +692,11 @@
     if (!validateReadIntent(intent)) return { ...makeReadResult({ metric: 'roster_count' }, 'unsupported', 'none', 'unknown', { reason: 'invalid_read_intent' }), localClassId: null };
     const userId = options.userId;
     const expectedContext = options.expectedContext || null;
-    if (expectedContext && (screenNow() !== expectedContext.screen || currentClassId() !== expectedContext.classId)) {
+    const current = context();
+    if (expectedContext && (current.screen !== expectedContext.screen || currentClassId() !== expectedContext.classId
+      || expectedContext.academicYear != null && current.academicYear !== expectedContext.academicYear
+      || expectedContext.today && current.today !== expectedContext.today
+      || expectedContext.selectedAttendanceDate !== undefined && current.selectedAttendanceDate !== expectedContext.selectedAttendanceDate)) {
       return { ...makeReadResult(intent, 'data_not_ready', 'none', 'unknown', { reason: 'context_changed' }), localClassId: null };
     }
     const snapshot = dataSnapshot(userId);
@@ -815,7 +835,9 @@
       recorded: toolResult?.recorded,
       missing: toolResult?.missing,
       grade: toolResult?.grade,
-      attendanceStatus: toolResult?.attendanceStatus
+      attendanceStatus: toolResult?.attendanceStatus,
+      routeStatus: toolResult?.kind === 'navigation_result'
+        ? (toolResult.status === 'verified' ? 'ยืนยันแล้ว' : 'ยังเปิดไม่สำเร็จ') : null
     };
     const text = String(template || '');
     const withoutTokens = text.replace(/\{\{([A-Za-z]+)\}\}/g, (_match, key) => Object.hasOwn(allowed, key) && allowed[key] != null ? 'x' : '');

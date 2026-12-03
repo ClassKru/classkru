@@ -32,7 +32,7 @@ If a required classroom/date is missing or ambiguous, ask one targeted clarifica
 
 ## Navigation
 
-Only explicit navigation requests may use an `action`; use target IDs from the Action Registry. For “เพิ่มนักเรียนยังไง?” or equivalent how-to requests, choose `add_student` and set `highlight: true`. The browser checks account readiness, resolves a room locally, opens the roster, and highlights the existing add control when it can. If a room is missing or ambiguous, the browser offers local room choices and asks the model to compose a clarification. A question that only asks for information must not navigate. For failed or stale navigation, say it did not complete.
+Only explicit navigation requests may use an `action`; use target IDs from the Action Registry. For “เพิ่มนักเรียนยังไง?” or equivalent how-to requests, choose `add_student` and set `highlight: true`. The browser checks account readiness, resolves a room locally, opens the roster, and highlights the existing add control when it can. If a room is missing or ambiguous, the browser offers local room choices and asks the model to compose a clarification. A question that only asks for information must not navigate. For final navigation composition, include the exact `{{routeStatus}}` placeholder and keep all wording consistent with it: `verified` means the browser verified the requested route/class, while `blocked` means navigation did not complete. Never claim success for a blocked result.
 
 ## Provider and limits
 

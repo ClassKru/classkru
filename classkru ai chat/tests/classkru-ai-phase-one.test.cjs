@@ -37,7 +37,7 @@ function makeActions({ classes = [], screen = 'dashboard', hash, readiness = { r
       if (nextScreen === 'students') studentFilter.value = classId || '';
     },
     getCurrentThaiAcademicYear: () => 2569,
-    getTodayString: value => typeof value === 'string' ? value : value ? value.toISOString().slice(0, 10) : '2026-12-03',
+    getTodayString: value => typeof value === 'string' ? value : value?.current || (value ? value.toISOString().slice(0, 10) : '2026-12-03'),
     getScreenFromHash: () => String(location.hash).replace(/^#/, '').split(':')[0],
     scoreOrderedItems: orderedItemsImpl,
     effectiveGrade: effectiveGradeImpl,
@@ -484,4 +484,37 @@ test('API attendance intent never falls back to roster count and separates missi
   const lesson = fixture.actions.executeReadIntent({ ...intent, granularity: 'lesson' }, { userId: 'teacher-a', message: `คาบนี้มีนักเรียนขาดกี่คน ${date}` });
   assert.equal(lesson.toolResult.status, 'unsupported');
   assert.equal(lesson.toolResult.metric, 'attendance_count');
+});
+
+test('selected attendance date is part of context and stale date reads fail closed', () => {
+  const selectedDate = { current: '2026-12-02' };
+  const classroom = room('selected-date-room', 'ภาษาไทย', 'ป.3/1', 2569, [{ id: 's1' }]);
+  const fixture = makeActions({
+    classes: [classroom], screen: 'checkin', hash: '#checkin:selected-date-room', selectedAttendanceDate: selectedDate,
+    attendanceReader: { summarize: (_room, date) => ({ ok: true, recorded: true, total: 1, present: 0, late: 0, absent: date === '2026-12-03' ? 1 : 0, leave: 0, unmarked: 0 }) }
+  });
+  const intent = { metric: 'attendance_count', scope: 'selected_class', grade: '', attendanceStatus: 'absent', date: 'selected', granularity: 'day', academicYear: null };
+  const context = fixture.actions.context();
+  assert.equal(context.selectedAttendanceDate, '2026-12-02');
+  const expectedContext = {
+    screen: context.screen, classId: 'selected-date-room', academicYear: context.academicYear,
+    today: context.today, selectedAttendanceDate: context.selectedAttendanceDate
+  };
+  const beforeChange = fixture.actions.executeReadIntent(intent, { userId: 'teacher-a', message: 'ขาดกี่คน', expectedContext });
+  assert.equal(beforeChange.toolResult.status, 'ok');
+  assert.equal(beforeChange.toolResult.date, '2026-12-02');
+  selectedDate.current = '2026-12-03';
+  const afterChange = fixture.actions.executeReadIntent(intent, { userId: 'teacher-a', message: 'ขาดกี่คน', expectedContext });
+  assert.equal(afterChange.toolResult.status, 'data_not_ready');
+  assert.equal(afterChange.toolResult.reason, 'context_changed');
+});
+
+test('navigation composition inserts only the locally verified route status', () => {
+  const actions = makeActions().actions;
+  assert.equal(actions.renderToolReply('ปลายทาง {{routeStatus}}', {
+    kind: 'navigation_result', status: 'verified'
+  }), 'ปลายทาง ยืนยันแล้ว');
+  assert.equal(actions.renderToolReply('ปลายทาง {{routeStatus}}', {
+    kind: 'navigation_result', status: 'blocked'
+  }), 'ปลายทาง ยังเปิดไม่สำเร็จ');
 });
