@@ -595,6 +595,8 @@
     const submittedValue = input.value;
     const submittedRevision = composerRevision;
     const sendResetGeneration = conversationResetGeneration;
+    const sendIdentityEpoch = identityEpoch;
+    const sendIdentityUserId = identityUserId;
     let sendConversationEpoch = conversationEpoch;
     const clearSubmittedValue = submittedValue.trim() === text;
     if (clearSubmittedValue) input.value = '';
@@ -608,7 +610,14 @@
     status('กำลังประมวลผล…');
     try {
       const identity = await readIdentity();
-      if (sendResetGeneration !== conversationResetGeneration) return;
+      if (sendResetGeneration !== conversationResetGeneration) {
+        status('เริ่มบทสนทนาใหม่ระหว่างยืนยันตัวตน จึงทิ้งข้อความเดิมค่ะ', true);
+        return;
+      }
+      if (sendIdentityUserId && (sendIdentityEpoch !== identityEpoch || sendIdentityUserId !== identityUserId)) {
+        status('บัญชีเปลี่ยนระหว่างเริ่มส่ง จึงทิ้งข้อความเดิมค่ะ', true);
+        return;
+      }
       sendConversationEpoch = conversationEpoch;
       if (!identity.token || !identity.userId) {
         addMessage('user', text, { kind: 'live-data', persist: false });

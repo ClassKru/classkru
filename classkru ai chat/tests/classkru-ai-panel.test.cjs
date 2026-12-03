@@ -275,9 +275,51 @@ test('new chat during identity lookup cancels the pending send without leaking o
   assert.equal(fixture.fetchCalls(), fetchesBeforePendingSend);
   assert.equal(fixture.fetchBodies.length, fetchesBeforePendingSend);
   assert.equal(fixture.elements['ck-ai-input'].value, 'ร่างใหม่ในแชตใหม่');
+  assert.match(fixture.elements['ck-ai-status'].textContent, /ทิ้งข้อความเดิม/u);
   const visibleMessages = fixture.elements['ck-ai-history'].children.map(item => item.children[0]?.textContent || '').join(' ');
   assert.doesNotMatch(visibleMessages, /ข้อความที่สร้างประวัติเก่า|ข้อความเก่าที่กำลังรอยืนยันบัญชี/u);
   assert.match(visibleMessages, /เริ่มบทสนทนาใหม่/u);
+});
+
+test('account switch during identity lookup discards the old account history and pending prompt', async () => {
+  let activeUserId = 'teacher-a';
+  let holdIdentity = false;
+  let resolveIdentity;
+  const fixture = makePanelHarness({
+    getSession: () => holdIdentity
+      ? new Promise(resolve => { resolveIdentity = resolve; })
+      : Promise.resolve({ data: { session: { access_token: `token-${activeUserId}`, user: { id: activeUserId } } } })
+  });
+  fixture.window.openClassKruAi();
+
+  fixture.elements['ck-ai-input'].value = 'บริบทส่วนตัวจากบัญชีเอ';
+  fixture.elements['ck-ai-form'].fire('submit', { preventDefault() {} });
+  for (let index = 0; index < 10 && fixture.elements['ck-ai-history'].children.at(-1)?.children[0]?.textContent !== 'คำตอบจาก API แล้วค่ะ'; index++) {
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.equal(fixture.fetchCalls(), 1);
+
+  const fetchesBeforePendingSend = fixture.fetchCalls();
+  holdIdentity = true;
+  fixture.elements['ck-ai-input'].value = 'ข้อความรอส่งจากบัญชีเอ';
+  fixture.elements['ck-ai-form'].fire('submit', { preventDefault() {} });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(typeof resolveIdentity, 'function');
+
+  activeUserId = 'teacher-b';
+  fixture.setCurrentAccount(activeUserId);
+  fixture.elements['ck-ai-input'].value = 'ร่างใหม่ของบัญชีบี';
+  fixture.elements['ck-ai-input'].fire('input');
+  resolveIdentity({ data: { session: { access_token: 'token-teacher-b', user: { id: 'teacher-b' } } } });
+  for (let index = 0; index < 10 && fixture.elements['ck-ai-send'].disabled; index++) await new Promise(resolve => setImmediate(resolve));
+
+  assert.equal(fixture.fetchCalls(), fetchesBeforePendingSend);
+  assert.equal(fixture.fetchBodies.length, fetchesBeforePendingSend);
+  assert.equal(fixture.elements['ck-ai-input'].value, 'ร่างใหม่ของบัญชีบี');
+  assert.match(fixture.elements['ck-ai-status'].textContent, /บัญชีเปลี่ยน/u);
+  const visibleMessages = fixture.elements['ck-ai-history'].children.map(item => item.children[0]?.textContent || '').join(' ');
+  assert.doesNotMatch(visibleMessages, /บริบทส่วนตัวจากบัญชีเอ|ข้อความรอส่งจากบัญชีเอ/u);
+  assert.match(visibleMessages, /สวัสดีค่ะ/u);
 });
 
 test('collapsing during an API request preserves the draft, history, and in-flight reply', async () => {
