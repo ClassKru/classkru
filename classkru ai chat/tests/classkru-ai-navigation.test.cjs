@@ -174,7 +174,7 @@ test('API first returns a structured read intent and then composes from a valida
   }, { provider });
   assert.equal(composed.statusCode, 200);
   assert.equal(composed.payload.phase, 'compose');
-  assert.equal(composed.payload.reply, 'คณิตศาสตร์ {{class}} มีผู้ได้เกรด {{grade}} จำนวน {{count}} คนค่ะ');
+  assert.equal(composed.payload.reply, 'คณิตศาสตร์ {{room}} มีผู้ได้เกรด {{grade}} จำนวน {{count}} คนค่ะ');
   assert.deepEqual(phases, ['interpret', 'compose']);
 });
 
@@ -347,7 +347,7 @@ test('compose rejects forged, incomplete or inconsistent tool results', () => {
   };
   assert.equal(
     validateToolReply('คณิตศาสตร์ ม.๓/๑ ปีการศึกษา ๒๕๖๙ มีผู้ได้เกรด ๓ จำนวน ๒ คนค่ะ', groundedGradeResult),
-    'คณิตศาสตร์ {{class}} ปีการศึกษา {{year}} มีผู้ได้เกรด {{grade}} จำนวน {{count}} คนค่ะ'
+    'คณิตศาสตร์ {{room}} ปีการศึกษา {{year}} มีผู้ได้เกรด {{grade}} จำนวน {{count}} คนค่ะ'
   );
   assert.throws(() => validateToolReply('คณิตศาสตร์ ม.3/1 มีผู้ได้เกรด 3 จำนวน 14 คนค่ะ', groundedGradeResult), /invalid_ai_response/);
   const blockedNavigation = {

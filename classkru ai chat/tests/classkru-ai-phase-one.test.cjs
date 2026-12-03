@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const actionRegistry = require('../assets/classkru-ai-actions.json');
+const { validateToolReply } = require('../server/lib/navigation');
 
 function element() {
   return { style: {}, hidden: true, isConnected: true, append() {}, addEventListener() {}, setAttribute() {},
@@ -517,4 +518,15 @@ test('navigation composition inserts only the locally verified route status', ()
   assert.equal(actions.renderToolReply('ปลายทาง {{routeStatus}}', {
     kind: 'navigation_result', status: 'blocked'
   }), 'ปลายทาง ยังเปิดไม่สำเร็จ');
+});
+
+test('grounded classroom reply uses a compact room placeholder without duplicating subject or year', () => {
+  const actions = makeActions().actions;
+  const result = {
+    kind: 'classroom_read', metric: 'grade_count', status: 'ok',
+    classLabel: 'คณิตศาสตร์ · ม.3/1 · ปีการศึกษา 2569', academicYear: 2569, grade: '3', count: 2
+  };
+  const template = validateToolReply('คณิตศาสตร์ ม.๓/๑ ปีการศึกษา ๒๕๖๙ มีผู้ได้เกรด ๓ จำนวน ๒ คนค่ะ', result);
+  assert.equal(template, 'คณิตศาสตร์ {{room}} ปีการศึกษา {{year}} มีผู้ได้เกรด {{grade}} จำนวน {{count}} คนค่ะ');
+  assert.equal(actions.renderToolReply(template, result), 'คณิตศาสตร์ ม.3/1 ปีการศึกษา 2569 มีผู้ได้เกรด 3 จำนวน 2 คนค่ะ');
 });

@@ -823,8 +823,15 @@
   }
 
   function renderToolReply(template, toolResult) {
+    function compactRoomCode(value) {
+      const match = String(value || '').match(/(?:ป|ม)\.?\s*[\p{N}]+(?:\s*\/\s*[\p{N}]+)?/iu);
+      if (!match) return null;
+      return match[0].normalize('NFKC').replace(/[๐-๙]/g, digit => String(thaiDigits.indexOf(digit)))
+        .replace(/\s*\/\s*/g, '/').replace(/^([ปม])(?=[0-9])/u, '$1.').replace(/\s+/g, '');
+    }
     const allowed = {
       class: toolResult?.classLabel,
+      room: compactRoomCode(toolResult?.classLabel),
       year: toolResult?.academicYear,
       date: toolResult?.date,
       count: toolResult?.count,

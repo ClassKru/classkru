@@ -120,6 +120,17 @@ function normalizedRoomCode(value) {
     .replace(/[.\s]/g, '').toLocaleLowerCase();
 }
 
+function compactRoomCode(value) {
+  const match = String(value || '').match(/(?:ป|ม)\.?\s*[\p{N}]+(?:\s*\/\s*[\p{N}]+)?/iu);
+  if (!match) return null;
+  const thaiDigits = '๐๑๒๓๔๕๖๗๘๙';
+  return match[0].normalize('NFKC')
+    .replace(/[๐-๙]/g, digit => String(thaiDigits.indexOf(digit)))
+    .replace(/\s*\/\s*/g, '/')
+    .replace(/^([ปม])(?=[0-9])/u, '$1.')
+    .replace(/\s+/g, '');
+}
+
 function normalizeGroundedToolLiterals(value, toolResult) {
   let reply = String(value || '');
   const replaceLiteral = (literal, token) => {
@@ -132,7 +143,7 @@ function normalizeGroundedToolLiterals(value, toolResult) {
 
   const roomCodePattern = /(?:ป|ม)\.?\s*[\p{N}]+(?:\s*\/\s*[\p{N}]+)?/giu;
   const roomCodes = String(toolResult.classLabel || '').match(roomCodePattern) || [];
-  reply = reply.replace(roomCodePattern, value => roomCodes.some(code => normalizedRoomCode(code) === normalizedRoomCode(value)) ? '{{class}}' : value);
+  reply = reply.replace(roomCodePattern, value => roomCodes.some(code => normalizedRoomCode(code) === normalizedRoomCode(value)) ? '{{room}}' : value);
 
   if (toolResult.grade != null && toolResult.grade !== '') {
     reply = reply.replace(/((?:เกรด|grade)\s*)([\p{N}]+(?:[.,][\p{N}]+)?)/giu, (match, prefix, value) =>
@@ -159,6 +170,7 @@ function validateToolReply(value, toolResult) {
   if (!reply.trim() || reply.length > 1500) throw new Error('invalid_ai_response');
   const fields = {
     class: toolResult.classLabel,
+    room: compactRoomCode(toolResult.classLabel),
     year: toolResult.academicYear,
     date: toolResult.date,
     count: toolResult.count,
@@ -182,14 +194,15 @@ function validateToolReply(value, toolResult) {
   if (/[\p{N}]/u.test(withoutPlaceholders) || /\{\{[^}]*\}\}/.test(withoutPlaceholders)) throw new Error('invalid_ai_response');
   if (hasUnverifiedMetricCount('กี่คน', { reply: withoutPlaceholders })) throw new Error('invalid_ai_response');
   const has = key => matched.includes(key);
+  const hasClass = () => has('class') || has('room');
   if (toolResult.kind === 'classroom_read') {
-    if (toolResult.status === 'ok' && toolResult.metric === 'grade_count' && (!has('count') || !has('grade') || !has('class'))) throw new Error('invalid_ai_response');
-    if (toolResult.status === 'ok' && toolResult.metric === 'attendance_count' && (!has('count') || !has('date') || !has('class'))) throw new Error('invalid_ai_response');
+    if (toolResult.status === 'ok' && toolResult.metric === 'grade_count' && (!has('count') || !has('grade') || !hasClass())) throw new Error('invalid_ai_response');
+    if (toolResult.status === 'ok' && toolResult.metric === 'attendance_count' && (!has('count') || !has('date') || !hasClass())) throw new Error('invalid_ai_response');
     if (toolResult.status === 'ok' && toolResult.metric === 'roster_count' && !has('count')) throw new Error('invalid_ai_response');
     if (toolResult.status === 'ok' && toolResult.metric === 'score_summary'
-      && (!has('items') || !has('complete') || !has('incomplete') || !has('recorded') || !has('missing') || !has('class'))) throw new Error('invalid_ai_response');
-    if (toolResult.status === 'no_records' && (!has('date') || !has('class'))) throw new Error('invalid_ai_response');
-    if (toolResult.status === 'no_score_items' && !has('class')) throw new Error('invalid_ai_response');
+      && (!has('items') || !has('complete') || !has('incomplete') || !has('recorded') || !has('missing') || !hasClass())) throw new Error('invalid_ai_response');
+    if (toolResult.status === 'no_records' && (!has('date') || !hasClass())) throw new Error('invalid_ai_response');
+    if (toolResult.status === 'no_score_items' && !hasClass()) throw new Error('invalid_ai_response');
   } else if (toolResult.kind === 'navigation_result') {
     if (!has('routeStatus')) throw new Error('invalid_ai_response');
     const claimsSuccess = /(?:เปิด|พาไป|นำทาง)[^.!?\n]{0,36}(?<!ไม่)(?:แล้ว|เรียบร้อย|สำเร็จ)|(?<!ไม่)(?:สำเร็จ|เรียบร้อย|เสร็จ)(?:แล้ว|ค่ะ|นะคะ)?/u.test(withoutPlaceholders);
