@@ -44,6 +44,17 @@ function cleanUsage(value) {
   return Object.keys(output).length ? output : null;
 }
 
+function combineUsage(values) {
+  const clean = values.map(cleanUsage).filter(Boolean);
+  if (!clean.length) return null;
+  const output = {};
+  for (const key of ['prompt_tokens', 'completion_tokens', 'total_tokens', 'cost']) {
+    const present = clean.map(value => value[key]).filter(Number.isFinite);
+    if (present.length) output[key] = present.reduce((sum, value) => sum + value, 0);
+  }
+  return Object.keys(output).length ? output : null;
+}
+
 function expectedToolForAnswer(answer) {
   if (answer.readIntent) return { kind: 'classroom_read', intent: answer.readIntent };
   if (answer.action) return { kind: 'navigation_result', target: answer.action.target };
@@ -203,6 +214,9 @@ function createHandler({ authenticate = authenticatedUser, originIsValid = reque
     const history = navigation.cleanHistory(body.history).slice(-Math.min(16, Number(brief.config.maxHistoryTurns) || 8));
     const requestId = crypto.randomUUID();
     const startedAt = now();
+    const providerResults = [];
+    let repairAttempted = false;
+    let failureStage = 'provider';
     let modelId = priorSession?.modelId || resolveModelId(brief, env);
     if (!priorSession?.modelId && hasDeveloperAccess && cloudSettings.enabled(env)) {
       try { modelId = await cloudSettings.createStore().get(user.id) || modelId; }
@@ -211,21 +225,45 @@ function createHandler({ authenticate = authenticatedUser, originIsValid = reque
     if (modelId && !modelIdPattern.test(modelId)) return sendJson(res, 503, { error: 'provider_not_configured' });
     const requestEnv = { ...env, [brief.config.modelEnv]: modelId };
     try {
+      const callProvider = async repairAttempt => {
+        let result;
+        if (provider) {
+          result = await provider(message, context, history, { brief, actionRegistry: navigation.registry, mode, toolResult, repairAttempt });
+        } else if (env.CLASSKRU_AI_NAV_PROVIDER === 'openrouter') {
+          result = await openrouter.respond({ message, context, history, brief, actionRegistry: navigation.registry, mode, toolResult, repairAttempt, env: requestEnv });
+        } else {
+          throw Object.assign(new Error('provider_not_configured'), { code: 'provider_not_configured' });
+        }
+        providerResults.push(result);
+        return result;
+      };
+      const validateProviderResult = result => {
+        failureStage = 'answer_schema';
+        const answer = navigation.validateAnswer(result?.answer || result, { readSupport: brief.id === 'v5' && mode === 'interpret', compose: mode === 'compose' });
+        if (brief.id === 'v5' && mode === 'interpret' && navigation.hasUnverifiedMetricCount(message, answer)) {
+          throw Object.assign(new Error('invalid_ai_response'), { code: 'invalid_ai_response' });
+        }
+        if (mode === 'compose') {
+          failureStage = 'grounded_compose';
+          answer.reply = navigation.validateToolReply(answer.reply, toolResult);
+        }
+        return answer;
+      };
       let result;
-      if (provider) {
-        result = await provider(message, context, history, { brief, actionRegistry: navigation.registry, mode, toolResult });
-      } else if (env.CLASSKRU_AI_NAV_PROVIDER === 'openrouter') {
-        result = await openrouter.respond({ message, context, history, brief, actionRegistry: navigation.registry, mode, toolResult, env: requestEnv });
-      } else {
-        throw Object.assign(new Error('provider_not_configured'), { code: 'provider_not_configured' });
+      let answer;
+      try {
+        result = await callProvider(false);
+        answer = validateProviderResult(result);
+      } catch (error) {
+        const code = error?.code || error?.message;
+        if (mode !== 'compose' || code !== 'invalid_ai_response') throw error;
+        repairAttempted = true;
+        failureStage = 'compose_repair';
+        result = await callProvider(true);
+        answer = validateProviderResult(result);
       }
-      const answer = navigation.validateAnswer(result?.answer || result, { readSupport: brief.id === 'v5' && mode === 'interpret', compose: mode === 'compose' });
-      if (brief.id === 'v5' && mode === 'interpret' && navigation.hasUnverifiedMetricCount(message, answer)) {
-        throw Object.assign(new Error('invalid_ai_response'), { code: 'invalid_ai_response' });
-      }
-      if (mode === 'compose') answer.reply = navigation.validateToolReply(answer.reply, toolResult);
       const usedModel = String(result?.modelId || modelId || 'unknown');
-      const tokenUsage = cleanUsage(result?.usage);
+      const tokenUsage = combineUsage(providerResults.map(item => item?.usage));
       const usedProvider = String(result?.provider || (provider ? 'injected-test-provider' : 'openrouter'));
       const expectedTool = mode === 'interpret'
         ? expectedToolForAnswer(answer)
@@ -234,12 +272,12 @@ function createHandler({ authenticate = authenticatedUser, originIsValid = reque
         userId: user.id, conversationId, versionId, modelId,
         provider: selectedProvider, expectedTool
       }, signingKey, now);
-      if (hasDeveloperAccess) logRecord(logger, { event: 'classkru_ai_navigation_request', requestId, briefVersion: brief.id, phase: mode, provider: usedProvider, modelId: usedModel, action: answer.action?.target || null, readMetric: answer.readIntent?.metric || null, actionValidation: 'accepted', latencyMs: Math.max(0, now() - startedAt), tokenUsage, errorType: null });
+      if (hasDeveloperAccess) logRecord(logger, { event: 'classkru_ai_navigation_request', requestId, briefVersion: brief.id, phase: mode, provider: usedProvider, modelId: usedModel, action: answer.action?.target || null, readMetric: answer.readIntent?.metric || null, actionValidation: 'accepted', composeRepairUsed: repairAttempted, latencyMs: Math.max(0, now() - startedAt), tokenUsage, errorType: null });
       return sendJson(res, 200, { ...answer, phase: mode, briefVersion: brief.id, conversationId, continuationToken, requestId, ...(hasDeveloperAccess ? { provider: usedProvider, modelId: usedModel, tokenUsage } : {}) });
     } catch (error) {
       const code = ['invalid_brief_version', 'action_not_allowed', 'invalid_ai_response', 'invalid_read_intent', 'invalid_tool_result', 'provider_timeout', 'provider_rate_limited', 'provider_not_configured'].includes(error?.code || error?.message)
         ? (error.code || error.message) : 'provider_unavailable';
-      if (hasDeveloperAccess) logRecord(logger, { event: 'classkru_ai_navigation_request', requestId, briefVersion: brief.id, phase: mode, provider: provider ? 'injected-test-provider' : 'openrouter', modelId: modelId || 'unknown', action: null, readMetric: null, actionValidation: code === 'action_not_allowed' || code === 'invalid_read_intent' ? 'rejected' : 'not_available', latencyMs: Math.max(0, now() - startedAt), tokenUsage: null, errorType: code });
+      if (hasDeveloperAccess) logRecord(logger, { event: 'classkru_ai_navigation_request', requestId, briefVersion: brief.id, phase: mode, provider: provider ? 'injected-test-provider' : 'openrouter', modelId: modelId || 'unknown', action: null, readMetric: null, actionValidation: code === 'action_not_allowed' || code === 'invalid_read_intent' ? 'rejected' : 'not_available', composeRepairUsed: repairAttempted, failureStage, latencyMs: Math.max(0, now() - startedAt), tokenUsage: combineUsage(providerResults.map(item => item?.usage)), errorType: code });
       return sendJson(res, 502, { error: code });
     }
   };

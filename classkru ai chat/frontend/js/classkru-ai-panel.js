@@ -34,6 +34,8 @@
   const MAX_MEMORY_MESSAGE_CHARS = 600;
   const MAX_PREFERENCES = 3;
   const MAX_PREFERENCE_CHARS = 80;
+  const DEFAULT_TURN_TIMEOUT_MS = 45000;
+  const MAX_TEST_TURN_TIMEOUT_MS = 60000;
 
   let history = [];
   let identityUserId = null;
@@ -42,6 +44,8 @@
   let memory = emptyMemory();
   let memoryStorageAvailable = true;
   let busy = false;
+  let activeTurn = null;
+  let nextTurnId = 0;
   let composerRevision = 0;
   let activeBriefVersion = null;
   let conversationId = null;
@@ -100,6 +104,125 @@
     if (!statusElement) return;
     statusElement.textContent = message;
     statusElement.classList.toggle('error', error);
+  }
+
+  function isCurrentTurn(turn) { return Boolean(turn && activeTurn === turn && !turn.cancelled); }
+
+  function turnAbortError() {
+    const error = new Error('ยกเลิกการประมวลผลแล้ว');
+    error.name = 'AbortError';
+    return error;
+  }
+
+  function turnTimeoutError() {
+    const error = new Error('ผู้ช่วยใช้เวลานานเกินกำหนด');
+    error.name = 'TimeoutError';
+    return error;
+  }
+
+  function turnTimeoutMs() {
+    const override = Number(window.classKruAiTurnTimeoutMs);
+    return window.classKruAiDeveloper && Number.isFinite(override) && override >= 1 && override <= MAX_TEST_TURN_TIMEOUT_MS
+      ? override : DEFAULT_TURN_TIMEOUT_MS;
+  }
+
+  function updateTurnProgress(turn) {
+    if (!isCurrentTurn(turn)) return;
+    const elapsed = Math.floor((Date.now() - turn.startedAt) / 1000);
+    status(`${turn.stage} · ${elapsed} วินาที`);
+  }
+
+  function setTurnStage(turn, stage) {
+    if (!isCurrentTurn(turn)) throw turnAbortError();
+    turn.stage = stage;
+    updateTurnProgress(turn);
+  }
+
+  function beginTurn(stage) {
+    if (busy) return null;
+    const timeoutMs = turnTimeoutMs();
+    const turn = {
+      id: ++nextTurnId, startedAt: Date.now(), deadline: Date.now() + timeoutMs,
+      timeoutMs, stage, controller: new AbortController(), cancelled: false,
+      userId: identityUserId, ownerId: observedStorageOwner, cancelReason: null
+    };
+    activeTurn = turn;
+    busy = true;
+    if (sendButton) {
+      sendButton.disabled = false;
+      sendButton.textContent = 'ยกเลิก';
+      sendButton.setAttribute('aria-label', 'ยกเลิกการตอบ');
+      sendButton.setAttribute('title', 'ยกเลิกการประมวลผล');
+    }
+    updateTurnProgress(turn);
+    turn.progressTimer = setInterval(() => updateTurnProgress(turn), 1000);
+    return turn;
+  }
+
+  function finishTurn(turn) {
+    if (turn?.progressTimer) clearInterval(turn.progressTimer);
+    if (activeTurn !== turn) return;
+    activeTurn = null;
+    busy = false;
+    if (sendButton) {
+      sendButton.disabled = false;
+      sendButton.textContent = 'ส่ง';
+      sendButton.setAttribute('aria-label', 'ส่งข้อความ');
+      sendButton.setAttribute('title', 'ส่งข้อความ');
+    }
+  }
+
+  function cancelActiveTurn(reason = 'user') {
+    const turn = activeTurn;
+    if (!turn || turn.cancelled) return;
+    turn.cancelled = true;
+    turn.cancelReason = reason;
+    try { turn.controller.abort(); } catch (_) {}
+    pendingToolTurn = null;
+    if (reason === 'user') {
+      turn.restoreSubmittedValue?.();
+      status('หยุดรอแล้วค่ะ แก้ข้อความหรือกดส่งอีกครั้งได้');
+    } else if (reason === 'account_changed') {
+      status('บัญชีเปลี่ยนแล้ว จึงหยุดคำตอบเดิมค่ะ', true);
+    }
+    finishTurn(turn);
+  }
+
+  function expireTurn(turn) {
+    if (!isCurrentTurn(turn)) return;
+    turn.cancelled = true;
+    turn.cancelReason = 'timeout';
+    try { turn.controller.abort(); } catch (_) {}
+  }
+
+  async function awaitTurn(value, turn, stage = turn?.stage) {
+    if (!isCurrentTurn(turn)) throw turnAbortError();
+    setTurnStage(turn, stage);
+    const remaining = turn.deadline - Date.now();
+    if (remaining <= 0) { expireTurn(turn); throw turnTimeoutError(); }
+    let timer;
+    let onAbort;
+    try {
+      const result = await Promise.race([
+        Promise.resolve(value),
+        new Promise((_, reject) => {
+          onAbort = () => reject(turnAbortError());
+          turn.controller.signal.addEventListener('abort', onAbort, { once: true });
+          if (turn.controller.signal.aborted) onAbort();
+        }),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => {
+            expireTurn(turn);
+            reject(turnTimeoutError());
+          }, remaining);
+        })
+      ]);
+      if (!isCurrentTurn(turn)) throw turnAbortError();
+      return result;
+    } finally {
+      if (timer) clearTimeout(timer);
+      if (onAbort) turn.controller.signal.removeEventListener('abort', onAbort);
+    }
   }
 
   function ownerSnapshot() {
@@ -235,9 +358,14 @@
   }
 
   function adoptIdentity(userId, storageOwner) {
-    if (identityUserId === userId && observedStorageOwner === storageOwner) return;
-    identityUserId = userId || null;
-    observedStorageOwner = storageOwner || '';
+    const nextUserId = userId || null;
+    const nextStorageOwner = storageOwner || '';
+    if (identityUserId === nextUserId && observedStorageOwner === nextStorageOwner) return;
+    if (activeTurn?.userId && (activeTurn.userId !== nextUserId || activeTurn.ownerId !== nextStorageOwner)) {
+      cancelActiveTurn('account_changed');
+    }
+    identityUserId = nextUserId;
+    observedStorageOwner = nextStorageOwner;
     conversationEpoch++;
     identityEpoch++;
     history = [];
@@ -257,16 +385,25 @@
     if (!memoryDialog.hidden) renderMemoryDialog();
   }
 
-  async function readIdentity() {
+  async function readIdentity(turn = null) {
     let session = null;
     try {
       const client = typeof supabaseClient !== 'undefined' ? supabaseClient : null;
-      const result = await client?.auth?.getSession();
+      const request = client?.auth?.getSession();
+      const result = turn ? await awaitTurn(request, turn, 'กำลังยืนยันบัญชี') : await request;
       session = result?.data?.session || null;
-    } catch (_) {}
+    } catch (error) {
+      if (turn && (error.name === 'TimeoutError' || !isCurrentTurn(turn))) throw error;
+    }
+    if (turn && !isCurrentTurn(turn)) throw turnAbortError();
     const userId = String(session?.user?.id || '').trim() || null;
     const owner = ownerSnapshot();
     adoptIdentity(userId, owner.available ? owner.ownerId : null);
+    if (turn && !isCurrentTurn(turn)) throw turnAbortError();
+    if (turn && !turn.userId) {
+      turn.userId = userId;
+      turn.ownerId = owner.ownerId;
+    }
     return {
       userId,
       token: session?.access_token || null,
@@ -328,14 +465,15 @@
     else if (!next && (focus || restoreLauncherFocus)) launcher?.focus();
   }
 
-  async function identityStillCurrent(identity, expectedContext = null, expectedConversationEpoch = null) {
-    const current = await readIdentity();
+  async function identityStillCurrent(identity, expectedContext = null, expectedConversationEpoch = null, turn = null) {
+    const current = await readIdentity(turn);
     return identityIsReady(current) && current.userId === identity.userId && current.epoch === identity.epoch
       && (expectedConversationEpoch == null || expectedConversationEpoch === conversationEpoch)
       && (!expectedContext || contextFingerprint() === expectedContext);
   }
 
   function resetConversation(version = null, message = 'เริ่มบทสนทนาใหม่แล้ว ความชอบที่บันทึกไว้ยังอยู่ค่ะ') {
+    cancelActiveTurn('reset');
     conversationEpoch++;
     conversationResetGeneration++;
     history = [];
@@ -445,6 +583,7 @@
       updateMemoryStatus('เบราว์เซอร์ลบความจำไม่ได้', true);
       return;
     }
+    cancelActiveTurn('reset');
     memoryStorageAvailable = true;
     conversationEpoch++;
     conversationResetGeneration++;
@@ -465,29 +604,34 @@
 
   async function runLocalChoice(choice) {
     if (busy || typeof choice?.run !== 'function') return;
-    busy = true;
-    sendButton.disabled = true;
+    const choiceTurn = pendingToolTurn;
+    if (!choiceTurn || choice.turnId && choice.turnId !== choiceTurn.turnId) return;
+    const turn = beginTurn('กำลังตรวจตัวเลือกห้องเรียน');
+    if (!turn) return;
     try {
-      const turn = pendingToolTurn;
-      const turnConversationEpoch = turn?.conversationEpoch ?? conversationEpoch;
-      const identity = await readIdentity();
+      const turnConversationEpoch = choiceTurn.conversationEpoch ?? conversationEpoch;
+      const identity = await readIdentity(turn);
       if (!identityIsReady(identity)) throw new Error('กำลังเตรียมข้อมูลบัญชีนี้ กรุณารอสักครู่แล้วลองใหม่');
-      if (turn && (!await identityStillCurrent(turn.identity, turn.contextAtRequest, turnConversationEpoch) || identity.userId !== turn.identity.userId)) {
+      if (!await identityStillCurrent(choiceTurn.identity, choiceTurn.contextAtRequest, turnConversationEpoch, turn)
+        || identity.userId !== choiceTurn.identity.userId) {
         pendingToolTurn = null;
         throw new Error('บัญชีหรือห้องเรียนเปลี่ยนแล้ว กรุณาถามคำถามเดิมอีกครั้ง');
       }
       addMessage('user', choice.label, { kind: 'live-data', persist: false });
-      const result = await choice.run();
+      const result = await awaitTurn(Promise.resolve().then(() => {
+        if (!isCurrentTurn(turn)) throw turnAbortError();
+        return choice.run(turn.controller.signal);
+      }), turn, 'กำลังอ่านข้อมูลห้องเรียน');
       const navigationChoice = choice.kind === 'navigation';
       if (navigationChoice
-        ? !await identityStillCurrent(identity, null, turnConversationEpoch)
-        : !await identityStillCurrent(identity, turn?.contextAtRequest || null, turnConversationEpoch)) {
+        ? !await identityStillCurrent(identity, null, turnConversationEpoch, turn)
+        : !await identityStillCurrent(identity, choiceTurn.contextAtRequest || null, turnConversationEpoch, turn)) {
         pendingToolTurn = null;
         status('บัญชีหรือห้องเรียนเปลี่ยนระหว่างประมวลผล จึงไม่แสดงผลเดิมค่ะ', true);
         return;
       }
       if (result?.localClassId) transientRoomContext = { classId: result.localClassId, fingerprint: contextFingerprint() };
-      if (result?.toolResult && turn) {
+      if (result?.toolResult && choiceTurn) {
         const responseContext = contextFingerprint();
         if (result.navigation?.ok && !await verifyNavigation(result.navigation)) {
           pendingToolTurn = null;
@@ -495,17 +639,17 @@
           return;
         }
         const composed = await requestAi({
-          identity, message: turn.providerMessage, history: turn.history, mode: 'compose',
-          toolResult: result.toolResult, expectedContext: responseContext
+          identity, message: choiceTurn.providerMessage, history: choiceTurn.history, mode: 'compose',
+          toolResult: result.toolResult, expectedContext: responseContext, turn
         });
-        if (!await identityStillCurrent(identity, responseContext, turnConversationEpoch)
+        if (!await identityStillCurrent(identity, responseContext, turnConversationEpoch, turn)
           || result.navigation?.ok && !await verifyNavigation(result.navigation)) {
           pendingToolTurn = null;
           status('บัญชี ห้องเรียน หรือหน้าจอเปลี่ยนระหว่างเรียบเรียงคำตอบ จึงทิ้งผลเดิมค่ะ', true);
           return;
         }
         const reply = ClassKruAiActions.renderToolReply(composed.reply, result.toolResult);
-        addMessage('assistant', reply, { kind: turn.persistAnswer ? 'conversation' : 'live-data', persist: Boolean(turn.persistAnswer) });
+        addMessage('assistant', reply, { kind: choiceTurn.persistAnswer ? 'conversation' : 'live-data', persist: Boolean(choiceTurn.persistAnswer) });
         pendingToolTurn = null;
         if (result.navigation?.ok) {
           transientRoomContext = null;
@@ -513,14 +657,23 @@
           minimizeAfterNavigation();
         } else status('');
       } else {
-        addMessage('assistant', result?.reply || 'ยังอ่านข้อมูลที่เลือกไม่ได้ค่ะ', { kind: 'live-data', persist: false, choices: (result?.choices || []).map(item => ({ label: item.label, classId: item.classId, kind: item.kind, run: item.run })) });
+        addMessage('assistant', result?.reply || 'ยังอ่านข้อมูลที่เลือกไม่ได้ค่ะ', {
+          kind: 'live-data', persist: false,
+          choices: (result?.choices || []).map(item => ({ label: item.label, classId: item.classId, kind: item.kind, run: item.run, turnId: choiceTurn.turnId }))
+        });
       }
       if (!result?.navigation?.ok) status('');
     } catch (error) {
-      status(error.message || 'เลือกข้อมูลไม่สำเร็จ กรุณาลองอีกครั้ง', true);
+      if (turn.cancelled && turn.cancelReason !== 'timeout') return;
+      if (turn.cancelReason === 'timeout' || error.name === 'TimeoutError') {
+        if (!turn.cancelled) expireTurn(turn);
+        pendingToolTurn = null;
+        status(`เกิน ${Math.ceil(turn.timeoutMs / 1000)} วินาทีแล้ว จึงหยุดรอ กดถามหรือเลือกห้องอีกครั้งได้ค่ะ`, true);
+      } else {
+        status(error.message || 'เลือกข้อมูลไม่สำเร็จ กรุณาลองอีกครั้ง', true);
+      }
     } finally {
-      busy = false;
-      sendButton.disabled = false;
+      finishTurn(turn);
     }
   }
 
@@ -555,11 +708,13 @@
       : message;
   }
 
-  async function requestAi({ identity, message, history: previousHistory, mode = 'interpret', toolResult = null, expectedContext = null }) {
+  async function requestAi({ identity, message, history: previousHistory, mode = 'interpret', toolResult = null, expectedContext = null, turn }) {
+    if (!isCurrentTurn(turn)) throw turnAbortError();
     const requestConversationEpoch = conversationEpoch;
     const requestConversationId = conversationId;
     const requestContinuationToken = continuationToken;
-    const response = await fetch('/api/ai/navigation', {
+    const stage = mode === 'compose' ? 'กำลังให้ AI เรียบเรียงคำตอบ' : 'กำลังให้ AI วิเคราะห์ข้อความ';
+    const response = await awaitTurn(fetch('/api/ai/navigation', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${identity.token}` },
       body: JSON.stringify({
@@ -571,10 +726,16 @@
         ...(requestConversationId ? { conversationId: requestConversationId } : {}),
         ...(requestContinuationToken ? { continuationToken: requestContinuationToken } : {})
       }),
-      signal: AbortSignal.timeout(25000)
-    });
-    const result = await response.json().catch(() => ({}));
-    if (expectedContext && !await identityStillCurrent(identity, expectedContext, requestConversationEpoch)) throw new Error('บัญชี ห้องเรียน หรือบทสนทนาเปลี่ยนระหว่างประมวลผล จึงทิ้งคำตอบเดิมค่ะ');
+      signal: turn.controller.signal
+    }), turn, stage);
+    let result;
+    try {
+      result = await awaitTurn(response.json(), turn, 'กำลังรับผลจาก AI');
+    } catch (error) {
+      if (error.name === 'TimeoutError' || !isCurrentTurn(turn)) throw error;
+      result = {};
+    }
+    if (expectedContext && !await identityStillCurrent(identity, expectedContext, requestConversationEpoch, turn)) throw new Error('บัญชี ห้องเรียน หรือบทสนทนาเปลี่ยนระหว่างประมวลผล จึงทิ้งคำตอบเดิมค่ะ');
     if (requestConversationEpoch !== conversationEpoch) throw new Error('บทสนทนาเริ่มใหม่ระหว่างประมวลผล จึงทิ้งคำตอบเดิมค่ะ');
     if (!response.ok) {
       if (['active_version_changed', 'brief_version_changed'].includes(result.error)) resetConversation(window.classKruAiDeveloper ? window.classKruAiBriefVersion : null);
@@ -583,6 +744,7 @@
     const hasReadIntent = result.readIntent && typeof result.readIntent === 'object' && !Array.isArray(result.readIntent);
     const blankInterpretation = mode === 'interpret' && hasReadIntent && result.action == null;
     if (typeof result.reply !== 'string' || !result.reply.trim() && !blankInterpretation) throw new Error('คำตอบจากผู้ช่วยไม่ถูกต้อง');
+    if (!isCurrentTurn(turn)) throw turnAbortError();
     if (typeof result.continuationToken === 'string' && result.continuationToken.length <= 4096) continuationToken = result.continuationToken;
     else if (result.action || result.readIntent) throw new Error('ระบบต่อขั้นตอนตรวจข้อมูลไม่ได้ กรุณาเริ่มข้อความนี้ใหม่ค่ะ');
     activeBriefVersion = result.briefVersion || activeBriefVersion;
@@ -594,6 +756,8 @@
   async function send(message) {
     const text = String(message || '').trim();
     if (busy || !text || text.length > 1000) return;
+    const turn = beginTurn('กำลังยืนยันบัญชี');
+    if (!turn) return;
     const submittedValue = input.value;
     const submittedRevision = composerRevision;
     const sendResetGeneration = conversationResetGeneration;
@@ -601,17 +765,16 @@
     const sendIdentityUserId = identityUserId;
     let sendConversationEpoch = conversationEpoch;
     const clearSubmittedValue = submittedValue.trim() === text;
-    if (clearSubmittedValue) input.value = '';
     const restoreSubmittedValue = () => {
       if (sendConversationEpoch === conversationEpoch && clearSubmittedValue && composerRevision === submittedRevision && !input.value) input.value = submittedValue;
     };
+    turn.restoreSubmittedValue = restoreSubmittedValue;
+    if (clearSubmittedValue) input.value = '';
     const previousHistory = history.filter(item => item.kind === 'conversation').slice(-8)
       .map(({ role, content }) => ({ role, content }));
-    busy = true;
-    sendButton.disabled = true;
-    status('กำลังประมวลผล…');
     try {
-      const identity = await readIdentity();
+      const identity = await readIdentity(turn);
+      if (!isCurrentTurn(turn)) throw turnAbortError();
       if (sendResetGeneration !== conversationResetGeneration) {
         status('เริ่มบทสนทนาใหม่ระหว่างยืนยันตัวตน จึงทิ้งข้อความเดิมค่ะ', true);
         return;
@@ -635,8 +798,9 @@
       pendingToolTurn = null;
       addMessage('user', text, { kind: 'pending', persist: false });
       const providerMessage = ClassKruAiActions.sanitizeForProvider?.(text) || text;
-      const result = await requestAi({ identity, message: providerMessage, history: previousHistory, expectedContext: contextAtRequest });
-      if (!await identityStillCurrent(identity, contextAtRequest)) {
+      const result = await requestAi({ identity, message: providerMessage, history: previousHistory, expectedContext: contextAtRequest, turn });
+      if (!isCurrentTurn(turn)) throw turnAbortError();
+      if (!await identityStillCurrent(identity, contextAtRequest, null, turn)) {
         status('บัญชีหรือห้องเรียนเปลี่ยนระหว่างประมวลผล จึงทิ้งคำตอบเดิมค่ะ', true);
         return;
       }
@@ -644,25 +808,29 @@
       if (result.readIntent) {
         setLatestMessageKind('live-data');
         lastReadIntent = result.readIntent;
-        const turn = { identity, message: text, providerMessage, history: previousHistory, contextAtRequest, conversationEpoch: sendConversationEpoch, readIntent: result.readIntent };
-        pendingToolTurn = turn;
-        const read = ClassKruAiActions.executeReadIntent(result.readIntent, {
-          userId: identity.userId, message: text, classId: transientRoomContext?.classId || undefined, expectedContext: readContextAtRequest
-        });
-        if (!await identityStillCurrent(identity, contextAtRequest)) {
+        pendingToolTurn = { identity, message: text, providerMessage, history: previousHistory, contextAtRequest,
+          conversationEpoch: sendConversationEpoch, turnId: turn.id, readIntent: result.readIntent };
+        const read = await awaitTurn(Promise.resolve().then(() => {
+          if (!isCurrentTurn(turn)) throw turnAbortError();
+          return ClassKruAiActions.executeReadIntent(result.readIntent, {
+            userId: identity.userId, message: text, classId: transientRoomContext?.classId || undefined,
+            expectedContext: readContextAtRequest, signal: turn.controller.signal
+          });
+        }), turn, 'กำลังอ่านข้อมูลห้องเรียน');
+        if (!await identityStillCurrent(identity, contextAtRequest, sendConversationEpoch, turn)) {
           pendingToolTurn = null;
           status('บัญชีหรือห้องเรียนเปลี่ยนระหว่างอ่านข้อมูล จึงทิ้งผลเดิมค่ะ', true);
           return;
         }
         const needsRoomChoice = Array.isArray(read.choices) && read.choices.length > 0;
-        const composed = await requestAi({ identity, message: providerMessage, history: previousHistory, mode: 'compose', toolResult: read.toolResult, expectedContext: contextAtRequest });
-        if (!await identityStillCurrent(identity, contextAtRequest)) {
+        const composed = await requestAi({ identity, message: providerMessage, history: previousHistory, mode: 'compose', toolResult: read.toolResult, expectedContext: contextAtRequest, turn });
+        if (!await identityStillCurrent(identity, contextAtRequest, sendConversationEpoch, turn)) {
           pendingToolTurn = null;
           status('บัญชีหรือห้องเรียนเปลี่ยนระหว่างเรียบเรียงคำตอบ จึงทิ้งผลเดิมค่ะ', true);
           return;
         }
         const reply = ClassKruAiActions.renderToolReply(composed.reply, read.toolResult);
-        const choices = needsRoomChoice ? read.choices.map(option => ({ label: option.label, classId: option.classId, run: option.run })) : [];
+        const choices = needsRoomChoice ? read.choices.map(option => ({ label: option.label, classId: option.classId, kind: option.kind, run: option.run, turnId: turn.id })) : [];
         if (!needsRoomChoice) {
           if (read.localClassId) transientRoomContext = { classId: read.localClassId, fingerprint: contextFingerprint() };
           pendingToolTurn = null;
@@ -678,13 +846,14 @@
           screen: ClassKruAiActions.context().screen,
           classId: ClassKruAiActions.currentClassId?.() || transientRoomContext?.classId || null
         };
-        const outcome = await ClassKruAiActions.executeModelAction(result.action, {
+        const outcome = await awaitTurn(ClassKruAiActions.executeModelAction(result.action, {
           message: text,
           classId: routingContextAtRequest.classId,
           expectedContext: routingContextAtRequest,
-          userId: identity.userId
-        });
-        if (!await identityStillCurrent(identity)) {
+          userId: identity.userId,
+          signal: turn.controller.signal
+        }), turn, 'กำลังตรวจเส้นทางใน ClassKru');
+        if (!await identityStillCurrent(identity, null, sendConversationEpoch, turn)) {
           status('บัญชีหรือห้องเรียนเปลี่ยนระหว่างนำทาง จึงไม่ยืนยันผลเดิมค่ะ', true);
           return;
         }
@@ -698,7 +867,7 @@
         const hasChoices = Array.isArray(outcome.choices) && outcome.choices.length > 0;
         if (hasChoices) pendingToolTurn = {
           identity, message: text, providerMessage, history: previousHistory, contextAtRequest,
-          conversationEpoch: sendConversationEpoch, choiceKind: 'navigation', persistAnswer: providerMessage === text
+          conversationEpoch: sendConversationEpoch, turnId: turn.id, choiceKind: 'navigation', persistAnswer: providerMessage === text
         };
         const actionNavigation = outcome.navigation;
         if (actionNavigation?.ok && !await verifyNavigation(actionNavigation)) {
@@ -707,14 +876,14 @@
           return;
         }
         const navigationFingerprint = contextFingerprint();
-        const composed = await requestAi({ identity, message: providerMessage, history: previousHistory, mode: 'compose', toolResult: navigationResult, expectedContext: navigationFingerprint });
-        if (!await identityStillCurrent(identity, navigationFingerprint) || actionNavigation?.ok && !await verifyNavigation(actionNavigation)) {
+        const composed = await requestAi({ identity, message: providerMessage, history: previousHistory, mode: 'compose', toolResult: navigationResult, expectedContext: navigationFingerprint, turn });
+        if (!await identityStillCurrent(identity, navigationFingerprint, sendConversationEpoch, turn) || actionNavigation?.ok && !await verifyNavigation(actionNavigation)) {
           pendingToolTurn = null;
           status('หน้าจอเปลี่ยนระหว่างยืนยันการนำทาง จึงทิ้งคำตอบเดิมค่ะ', true);
           return;
         }
         const reply = ClassKruAiActions.renderToolReply(composed.reply, navigationResult);
-        const choices = hasChoices ? outcome.choices.map(option => ({ label: option.label, classId: option.classId, kind: option.kind, run: option.run })) : [];
+        const choices = hasChoices ? outcome.choices.map(option => ({ label: option.label, classId: option.classId, kind: option.kind, run: option.run, turnId: turn.id })) : [];
         addMessage('assistant', reply, { kind: providerMessage === text ? 'conversation' : 'live-data', persist: providerMessage === text, choices });
         if (!hasChoices) pendingToolTurn = null;
         transientRoomContext = null;
@@ -727,13 +896,20 @@
         status('');
       }
     } catch (error) {
+      if (turn.cancelled && turn.cancelReason !== 'timeout') return;
+      if (turn.cancelReason === 'timeout' || error.name === 'TimeoutError') {
+        if (!turn.cancelled) expireTurn(turn);
+        pendingToolTurn = null;
+        restoreSubmittedValue();
+        status(`เกิน ${Math.ceil(turn.timeoutMs / 1000)} วินาทีแล้ว จึงหยุดรอคำตอบ กดส่งอีกครั้งได้ค่ะ`, true);
+        return;
+      }
+      if (!isCurrentTurn(turn)) return;
       pendingToolTurn = null;
       restoreSubmittedValue();
-      const message = error.name === 'TimeoutError' ? 'การตอบกลับใช้เวลานานเกินไป กรุณาลองอีกครั้ง' : error.message || 'เชื่อมต่อผู้ช่วยไม่ได้';
-      status(message, true);
+      status(error.message || 'เชื่อมต่อผู้ช่วยไม่ได้', true);
     } finally {
-      busy = false;
-      sendButton.disabled = false;
+      finishTurn(turn);
     }
   }
 
@@ -754,9 +930,22 @@
   };
 
   input.addEventListener('input', () => { composerRevision += 1; });
-  form.addEventListener('submit', event => { event.preventDefault(); void send(input.value); });
+  sendButton.addEventListener('click', event => {
+    if (!activeTurn) return;
+    event.preventDefault();
+    cancelActiveTurn('user');
+  });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (activeTurn) cancelActiveTurn('user');
+    else void send(input.value);
+  });
   input.addEventListener('keydown', event => {
-    if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send(input.value); }
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      if (activeTurn) cancelActiveTurn('user');
+      else void send(input.value);
+    }
   });
   starters.addEventListener('click', event => {
     const prompt = event.target.closest('[data-prompt]')?.dataset.prompt;

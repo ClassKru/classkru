@@ -178,7 +178,9 @@
   }
 
   async function execute(action, options = {}) {
-    const validated = validateAction(action, await registry());
+    const entries = await registry();
+    if (options.signal?.aborted) return { ok: false, reason: 'cancelled' };
+    const validated = validateAction(action, entries);
     if (!validated) return { ok: false, reason: 'action_not_allowed' };
     const { entry, highlight } = validated;
     if (options.expectedContext && (screenNow() !== options.expectedContext.screen
@@ -192,6 +194,7 @@
     const classId = options.classId !== undefined ? options.classId : currentClassId();
     if (entry.requiresClass && !classId) return { ok: false, reason: 'class_required' };
     if (classId && !classExists(classId)) return { ok: false, reason: 'class_unavailable' };
+    if (options.signal?.aborted) return { ok: false, reason: 'cancelled' };
     hideGuide();
     navigateToWebScreen(entry.screen, entry.requiresClass ? classId : undefined);
     const route = parsedHash();
@@ -635,7 +638,7 @@
         label: counts.get(base) > 1 ? roomLabel(item, duplicate) : base,
         classId: item.id,
         kind: 'read',
-        run: () => executeReadIntent(intent, { userId, message, classId: item.id, selectedByUser: true, expectedContext })
+        run: signal => executeReadIntent(intent, { userId, message, classId: item.id, selectedByUser: true, expectedContext, signal })
       };
     });
   }
@@ -769,13 +772,15 @@
   }
 
   async function executeModelAction(action, options = {}) {
-    const validated = validateAction(action, await registry());
+    const entries = await registry();
+    if (options.signal?.aborted) return { toolResult: navigationToolResult(action || { target: 'dashboard' }, 'blocked', screenNow(), { reason: 'cancelled' }), localClassId: null };
+    const validated = validateAction(action, entries);
     if (!validated) return { toolResult: navigationToolResult({ target: 'dashboard' }, 'blocked', screenNow(), { reason: 'action_not_allowed' }), localClassId: null };
     const { entry } = validated;
     const userId = options.userId;
     const expectedContext = options.expectedContext || { screen: screenNow(), classId: currentClassId() };
     if (!entry.requiresClass) {
-      const outcome = await execute(action, { userId, expectedContext });
+      const outcome = await execute(action, { userId, expectedContext, signal: options.signal });
       return { toolResult: navigationToolResult(action, outcome.ok ? 'verified' : 'blocked', outcome.screen || screenNow(), { guided: outcome.guided, guidance: outcome.guidance, reason: outcome.reason }), localClassId: null, navigation: outcome };
     }
     const readiness = window.ClassKruAiDataBridge?.readiness?.(userId);
@@ -806,13 +811,13 @@
           label: counts.get(base) > 1 ? roomLabel(classroom, duplicate) : base,
           classId: classroom.id,
           kind: 'navigation',
-          run: () => executeModelAction(action, { ...options, classId: classroom.id, selectedByUser: true, expectedContext })
+          run: signal => executeModelAction(action, { ...options, signal, classId: classroom.id, selectedByUser: true, expectedContext })
         };
       });
       return { toolResult: navigationToolResult(action, 'blocked', screenNow(), { reason: 'class_selection_required' }), choices, localClassId: null };
     }
     const classroom = candidates[0];
-    const outcome = await execute(action, { userId, classId: classroom.id, expectedContext });
+    const outcome = await execute(action, { userId, classId: classroom.id, expectedContext, signal: options.signal });
     return {
       toolResult: navigationToolResult(action, outcome.ok ? 'verified' : 'blocked', outcome.screen || screenNow(), {
         classroom, guided: outcome.guided, guidance: outcome.guidance, reason: outcome.reason

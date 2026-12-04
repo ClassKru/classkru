@@ -31,9 +31,23 @@ Firefox reproduced the reported grade-query failure on the live app. The request
 
 The server now discards preliminary reply text whenever a valid read intent is returned; the browser accepts that intentionally blank interpretation reply only with a structured read intent and never renders it. For final composition it may convert a literal full classroom label, compact room code, grade, academic year, or count into a placeholder only when that literal matches the validated tool result. The compact room placeholder renders only the room code, so wording that already names the subject and year does not repeat those labels. A mismatched count or any other ungrounded numeric claim is still rejected, and the browser renders only the normalized placeholders. Regression tests cover the exact named-class grade question, Thai and Arabic numeral preambles, blank interpretation through local read and composition, final room-label rendering, grounded composition, and a mismatched count. The live upstream completion was not captured, so this establishes the confirmed server protocol defect and its safe correction without claiming the provider's exact wording. After release, Firefox must repeat the real-provider grade query and verify a correct room choice/read result and model-composed answer; injected-provider tests alone do not prove the live runtime.
 
+## Production compose-contract correction — 2026-12-04
+
+A later Firefox smoke of the same named-class grade question reached interpretation successfully and produced a valid local `grade_count` result, but the compose request returned HTTP 502 `invalid_ai_response`. The browser exposed only the sanitized error; the upstream model completion was not captured, so the particular missing or invalid token is unknown. The failure was therefore traced to the compose validation boundary, not attributed to a specific provider sentence.
+
+Compose instructions now state the required result placeholders for each supported metric/status, including an explicit `{{count}}` even when the verified count is zero and the `{{class}}`/`{{room}}` choice. If the configured provider's first compose draft fails the existing schema or grounded-result validation, the server makes at most one repair request to that same provider and model with the same bounded query, history, and verified aggregate, plus a format-only repair instruction. It does not expose the rejected draft, calculate or insert an answer, switch to a template, or relax validation. If the repaired draft still fails, the API returns the existing honest `invalid_ai_response` error. Developer-only diagnostics record whether repair was attempted, the validation stage, and combined token usage without storing model text or student data.
+
+Mocked-provider protocol regressions cover an incomplete first draft followed by a valid model repair, failure of both drafts without a canned response, mandatory zero-count tokens, and the repair instructions. These checks prove the bounded retry contract but do not substitute for the required post-release Firefox smoke with the real configured provider.
+
 ## Panel behavior
 
 The existing ClassKru AI launcher is the only collapsed control. It toggles the full panel; the header minimize button, close button, Escape, and successful navigation all use the same hidden/open state. The panel preserves draft, history, and in-flight replies while collapsed. The launcher exposes `aria-expanded`/`aria-controls`; closing returns keyboard focus to it. There is no second minimized card.
+
+## Bounded send lifecycle
+
+Each send or room-choice continuation has one 45-second end-to-end deadline. It covers session lookup, identity/context rechecks, provider fetch and response parsing, local reads/navigation, and final composition; the stages and elapsed seconds appear in the status line. The Send control becomes a keyboard-accessible Cancel action while the turn runs. Cancel, timeout, new-chat reset, and account change release the control immediately. A timed-out request restores its submitted text only if the teacher has not edited the composer; a newer draft is preserved. Late completions from an expired or cancelled turn cannot update the conversation or navigate, and cannot unlock a newer send. The 45-second cap is shared across interpretation, optional repair, and composition rather than restarted for each provider call.
+
+Deleting all saved memory first verifies that the current storage owner is the signed-in account, then cancels any active turn before clearing conversation state. A delayed provider or navigation registry result cannot continue after that reset.
 
 ## Local checks
 
