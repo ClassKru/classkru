@@ -51,7 +51,39 @@ function positiveInt(value, fallback, max) {
   return Number.isInteger(number) && number > 0 ? Math.min(number, max) : fallback;
 }
 
-async function respond({ message, context, history, brief, actionRegistry, mode = 'interpret', toolResult = null, env = process.env, fetchImpl = globalThis.fetch }) {
+function requiredComposeTokenGroups(toolResult) {
+  if (toolResult?.kind === 'navigation_result') return [['routeStatus']];
+  if (toolResult?.kind !== 'classroom_read') return [];
+  const hasCompactRoom = /(?:ป|ม)\.?\s*[\p{N}]+(?:\s*\/\s*[\p{N}]+)?/iu.test(String(toolResult.classLabel || ''));
+  const classToken = hasCompactRoom ? ['class', 'room'] : ['class'];
+  if (toolResult.status === 'ok') {
+    if (toolResult.metric === 'grade_count') return [['grade'], ['count'], classToken];
+    if (toolResult.metric === 'attendance_count') return [['count'], ['date'], classToken];
+    if (toolResult.metric === 'roster_count') return [['count']];
+    if (toolResult.metric === 'score_summary') return [['items'], ['complete'], ['incomplete'], ['recorded'], ['missing'], classToken];
+  }
+  if (toolResult.status === 'no_records') return [['date'], classToken];
+  if (toolResult.status === 'no_score_items') return [classToken];
+  return [];
+}
+
+function composeTokenInstruction(toolResult, repairAttempt) {
+  const groups = requiredComposeTokenGroups(toolResult);
+  const required = groups.map(group => group.map(key => `{{${key}}}`).join(' หรือ ')).join(', ');
+  const base = required
+    ? `องค์ประกอบที่ต้องมีใน reply นี้: ${required}. ใส่ token ตามตัวอักษรทุกตัว ห้ามพิมพ์ค่าตัวเลขของ token เอง; ระบบจะแทนด้วยค่าจากผล tool ที่ตรวจแล้ว`
+    : 'อธิบายสถานะตามผล tool โดยไม่เพิ่มตัวเลขหรืออ้างข้อมูลนอกผลนั้น';
+  const zeroCount = toolResult?.kind === 'classroom_read' && toolResult.status === 'ok'
+    && ['grade_count', 'attendance_count', 'roster_count'].includes(toolResult.metric) && toolResult.count === 0
+    ? ' แม้ count เป็นศูนย์ก็ต้องใส่ {{count}} อย่างชัดเจน เช่น “มี {{count}} คน” ห้ามตัดจำนวนออกหรือเปลี่ยนเป็นข้อสรุปที่ไม่ระบุจำนวน' : '';
+  const roomGuidance = groups.some(group => group.includes('class'))
+    ? ' ถ้าข้อความมีชื่อวิชาหรือปีการศึกษาอยู่แล้ว ให้เลือก {{room}} เพื่อแสดงเฉพาะรหัสห้อง; ใช้ {{class}} เมื่อระบุป้ายห้องเต็มในประโยคเดียว' : '';
+  const retry = repairAttempt
+    ? ' ร่างก่อนหน้าไม่ผ่านการตรวจรูปแบบ ให้เขียนคำตอบใหม่ทั้งหมดโดยไม่กล่าวถึงการตรวจหรือร่างก่อนหน้า และทำตาม token ที่กำหนดครบถ้วน' : '';
+  return `\nข้อกำหนดรูปแบบคำตอบจากผลที่ตรวจแล้ว: ${base}.${zeroCount}${roomGuidance}${retry}`;
+}
+
+async function respond({ message, context, history, brief, actionRegistry, mode = 'interpret', toolResult = null, repairAttempt = false, env = process.env, fetchImpl = globalThis.fetch }) {
   const apiKey = String(env.CLASSKRU_AI_NAV_OPENROUTER_API_KEY || env.OPENROUTER_API_KEY || '');
   const modelId = String(env[brief.config.modelEnv] || env[brief.config.fallbackModelEnv] || '');
   if (!apiKey || !modelId) throw Object.assign(new Error('provider_not_configured'), { code: 'provider_not_configured' });
@@ -74,7 +106,7 @@ async function respond({ message, context, history, brief, actionRegistry, mode 
       ];
       if (brief.id === 'v5') {
         systemPrompt.push(mode === 'compose'
-          ? `\nขั้นตอน compose: ระบบดำเนินการ tool ในแอปและส่งผลที่ตรวจสอบแล้วด้านล่าง ใช้เฉพาะผลนั้นในการตอบ ห้ามเพิ่มหรือคาดเดาตัวเลข ห้ามเรียก tool ซ้ำหรือส่ง action/readIntent ในขั้นนี้ หาก status ไม่ใช่ ok ให้บอกข้อจำกัดตามผลอย่างตรงไปตรงมา และคงขอบเขต/วันที่/วิชาที่ระบุไว้\nผล tool ที่ผ่าน allowlist แล้ว: ${JSON.stringify(safeToolResult)}`
+          ? `\nขั้นตอน compose: ระบบดำเนินการ tool ในแอปและส่งผลที่ตรวจสอบแล้วด้านล่าง ใช้เฉพาะผลนั้นในการตอบ ห้ามเพิ่มหรือคาดเดาตัวเลข ห้ามเรียก tool ซ้ำหรือส่ง action/readIntent ในขั้นนี้ หาก status ไม่ใช่ ok ให้บอกข้อจำกัดตามผลอย่างตรงไปตรงมา และคงขอบเขต/วันที่/วิชาที่ระบุไว้\nผล tool ที่ผ่าน allowlist แล้ว: ${JSON.stringify(safeToolResult)}${composeTokenInstruction(safeToolResult, repairAttempt)}`
           : '\nขั้นตอน interpret: เข้าใจเจตนาจากภาษาธรรมชาติ ใช้ readIntent เฉพาะคำถามข้อมูลห้อง/คะแนน/เช็กชื่อที่รองรับ และส่งเฉพาะ metric/filter ใน allowlist ห้ามคำนวณหรือแต่งตัวเลข หากต้องเลือกห้อง/วันที่/คาบ ให้ตอบถามเฉพาะสิ่งที่ขาดและให้ readIntent เป็น null หรือ scope=needs_clarification. ห้ามมี action และ readIntent พร้อมกัน. หากต้องนำทางให้ใช้ action จาก registry. เมื่อมี readIntent ค่า reply เป็นข้อมูล protocol ก่อน tool ที่เซิร์ฟเวอร์จะทิ้ง ไม่แสดงให้ครูเห็น และห้ามใส่ผลรวมที่ยังไม่ตรวจ; สามารถทวนตัวเลขที่เป็นเพียงชั้น/ห้อง/เกรด/วันที่จากคำถามได้. คำตอบที่ครูเห็นต้องเกิดหลัง browser tool อ่านข้อมูลจริงและ model compose เท่านั้น');
       }
       const systemText = systemPrompt.join('\n\n');

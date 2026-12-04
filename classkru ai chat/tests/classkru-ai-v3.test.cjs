@@ -126,3 +126,31 @@ test('V5 compose receives only a minimal verified aggregate for model wording', 
   assert.ok(!system.includes('student-secret'));
   assert.ok(!/ชื่อส่วนตัว|student-secret/u.test(system));
 });
+
+test('V5 compose repair prompt names mandatory grounded tokens and zero-count handling', async () => {
+  const brief = briefs.load('v5');
+  const toolResult = {
+    kind: 'classroom_read', metric: 'grade_count', status: 'ok', scope: 'selected_class',
+    classLabel: 'คณิตศาสตร์ · ม.3/1 · ปีการศึกษา 2569', academicYear: 2569, date: null,
+    grade: '3', attendanceStatus: '', count: 0, total: 14, complete: 14, incomplete: 0,
+    items: 2, recorded: 28, missing: 0, membershipsMayOverlap: false, source: 'account', reason: null
+  };
+  let requestBody;
+  const result = await openrouter.respond({
+    message: 'ห้องนี้มีเกรด 3 กี่คน', context: { screen: 'scores', hasSelectedClass: true }, history: [], brief,
+    actionRegistry: navigation.registry, mode: 'compose', toolResult, repairAttempt: true,
+    env: { CLASSKRU_AI_NAV_MODEL: 'openai/test-model', CLASSKRU_AI_NAV_OPENROUTER_API_KEY: 'test-only' },
+    fetchImpl: async (_url, options) => {
+      requestBody = JSON.parse(options.body);
+      return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({ reply: 'คณิตศาสตร์ {{room}} เกรด {{grade}} มี {{count}} คนค่ะ', action: null, readIntent: null }) } }] }) };
+    }
+  });
+  assert.equal(result.answer.reply, 'คณิตศาสตร์ {{room}} เกรด {{grade}} มี {{count}} คนค่ะ');
+  const system = requestBody.messages[0].content;
+  assert.match(system, /องค์ประกอบที่ต้องมีใน reply นี้/);
+  assert.match(system, /\{\{grade\}\}/);
+  assert.match(system, /\{\{count\}\}/);
+  assert.match(system, /\{\{class\}\} หรือ \{\{room\}\}/);
+  assert.match(system, /แม้ count เป็นศูนย์ก็ต้องใส่ \{\{count\}\}/);
+  assert.match(system, /ร่างก่อนหน้าไม่ผ่านการตรวจรูปแบบ/);
+});

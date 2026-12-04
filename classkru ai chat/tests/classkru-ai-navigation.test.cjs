@@ -178,6 +178,62 @@ test('API first returns a structured read intent and then composes from a valida
   assert.deepEqual(phases, ['interpret', 'compose']);
 });
 
+test('compose retries one invalid model draft with the same provider and accepts only grounded placeholders', async () => {
+  const intent = { metric: 'grade_count', scope: 'selected_class', grade: '3', attendanceStatus: '', date: '', granularity: 'unspecified', academicYear: null };
+  const toolResult = {
+    kind: 'classroom_read', metric: 'grade_count', status: 'ok', scope: 'selected_class',
+    classLabel: 'คณิตศาสตร์ · ม.3/1 · ปีการศึกษา 2569', academicYear: 2569, date: null,
+    grade: '3', attendanceStatus: '', count: 2, total: 4, complete: 3, incomplete: 1,
+    items: 2, recorded: 5, missing: 3, membershipsMayOverlap: false, source: 'account', reason: null
+  };
+  const calls = [];
+  const provider = async (_message, _context, _history, options) => {
+    calls.push({ mode: options.mode, repairAttempt: options.repairAttempt });
+    if (options.mode === 'interpret') return { answer: { reply: 'กำลังตรวจค่ะ', action: null, readIntent: intent }, modelId: 'openai/test-model' };
+    if (!options.repairAttempt) return { answer: { reply: 'เกรด 3 มี 2 คนค่ะ', action: null, readIntent: null }, modelId: 'openai/test-model' };
+    return { answer: { reply: 'คณิตศาสตร์ {{room}} มีผู้ได้เกรด {{grade}} จำนวน {{count}} คนค่ะ', action: null, readIntent: null }, modelId: 'openai/test-model' };
+  };
+  const interpreted = await exchange({ message: 'ห้องนี้มีเกรด 3 กี่คน' }, { provider });
+  assert.equal(interpreted.statusCode, 200);
+  const composed = await exchange({
+    message: 'ห้องนี้มีเกรด 3 กี่คน', mode: 'compose', toolResult,
+    conversationId: interpreted.payload.conversationId, continuationToken: interpreted.payload.continuationToken
+  }, { provider });
+  assert.equal(composed.statusCode, 200, JSON.stringify(composed.payload));
+  assert.equal(composed.payload.reply, 'คณิตศาสตร์ {{room}} มีผู้ได้เกรด {{grade}} จำนวน {{count}} คนค่ะ');
+  assert.deepEqual(calls, [
+    { mode: 'interpret', repairAttempt: false },
+    { mode: 'compose', repairAttempt: false },
+    { mode: 'compose', repairAttempt: true }
+  ]);
+});
+
+test('compose stays an honest error when the one model repair is still ungrounded', async () => {
+  const intent = { metric: 'grade_count', scope: 'selected_class', grade: '3', attendanceStatus: '', date: '', granularity: 'unspecified', academicYear: null };
+  const toolResult = {
+    kind: 'classroom_read', metric: 'grade_count', status: 'ok', scope: 'selected_class',
+    classLabel: 'คณิตศาสตร์ · ม.3/1 · ปีการศึกษา 2569', academicYear: 2569, date: null,
+    grade: '3', attendanceStatus: '', count: 2, total: 4, complete: 3, incomplete: 1,
+    items: 2, recorded: 5, missing: 3, membershipsMayOverlap: false, source: 'account', reason: null
+  };
+  const calls = [];
+  const provider = async (_message, _context, _history, options) => {
+    calls.push(options.repairAttempt);
+    return options.mode === 'interpret'
+      ? { answer: { reply: 'กำลังตรวจค่ะ', action: null, readIntent: intent }, modelId: 'openai/test-model' }
+      : { answer: { reply: 'เกรด 3 มี 2 คนค่ะ', action: null, readIntent: null }, modelId: 'openai/test-model' };
+  };
+  const interpreted = await exchange({ message: 'ห้องนี้มีเกรด 3 กี่คน' }, { provider });
+  const composed = await exchange({
+    message: 'ห้องนี้มีเกรด 3 กี่คน', mode: 'compose', toolResult,
+    conversationId: interpreted.payload.conversationId, continuationToken: interpreted.payload.continuationToken
+  }, { provider });
+  assert.equal(composed.statusCode, 502);
+  assert.equal(composed.payload.error, 'invalid_ai_response');
+  assert.equal(composed.payload.reply, undefined, 'never replace a failed model response with a canned count');
+  assert.deepEqual(calls, [false, false, true]);
+});
+
 test('named classroom grade interpretation accepts realistic numeric preambles but returns only the structured intent', async () => {
   const intent = { metric: 'grade_count', scope: 'requested_class', grade: '3', attendanceStatus: '', date: '', granularity: 'unspecified', academicYear: null };
   const result = await exchange({
