@@ -41,6 +41,7 @@ function makePanelHarness(options = {}) {
   elements['ck-ai-panel'].hidden = true;
   elements['ck-ai-memory-dialog'].hidden = true;
   const store = new Map([['classkru_state_owner_v1', 'teacher-a']]);
+  elements['ck-ai-send'].textContent = 'ส่ง';
   let failSetItem = false;
   const localStorage = {
     getItem(key) { return store.get(key) || null; },
@@ -53,6 +54,7 @@ function makePanelHarness(options = {}) {
   const fetchBodies = [];
   const window = {};
   const documentListeners = new Map();
+  let authStateCallback = null;
   const document = {
     readyState: 'complete',
     getElementById: id => elements[id],
@@ -65,7 +67,7 @@ function makePanelHarness(options = {}) {
     window, document, localStorage,
     supabaseClient: { auth: {
       getSession: options.getSession || (async () => ({ data: { session: { access_token: 'test-token', user: { id: currentUserId } } } })),
-      onAuthStateChange() {}
+      onAuthStateChange(_listener, callback) { authStateCallback = callback; }
     } },
     ClassKruAiActions: options.actions || {
       context: () => ({ screen: currentScreen, hasSelectedClass: false }), providerContext: () => ({ screen: currentScreen, hasSelectedClass: false }), currentClassId: () => null,
@@ -93,19 +95,33 @@ function makePanelHarness(options = {}) {
           : { reply: 'คำตอบจาก API แล้วค่ะ', action: null, readIntent: null };
       return { ok: true, json: async () => ({ ...answer, conversationId: body.conversationId || '00000000-0000-4000-8000-000000000001', continuationToken: 'signed-test-continuation' }) };
     }),
-    matchMedia: () => ({ matches: true }), AbortSignal, showToast() {},
+    matchMedia: () => ({ matches: true }), AbortSignal, AbortController,
+    setTimeout, clearTimeout, setInterval, clearInterval, showToast() {},
     crypto: { randomUUID: () => 'conversation-test' }
   });
   return {
     window, document, elements, localStorage, store,
-    setCurrentAccount(userId) { currentUserId = userId; localStorage.setItem('classkru_state_owner_v1', userId); },
+    setCurrentAccount(userId) {
+      currentUserId = userId;
+      localStorage.setItem('classkru_state_owner_v1', userId);
+      authStateCallback?.('SIGNED_IN', { access_token: `token-${userId}`, user: { id: userId } });
+    },
+    useShortTurnTimeout(ms = 25) { window.classKruAiDeveloper = true; window.classKruAiTurnTimeoutMs = ms; },
     setSetItemFailure(value) { failSetItem = Boolean(value); },
     fetchCalls: () => fetchCalls,
     fetchBodies
   };
 }
 
-function makeActions({ readiness }) {
+async function waitForIdle(fixture, limit = 40) {
+  for (let index = 0; index < limit && fixture.elements['ck-ai-send'].textContent === 'ยกเลิก'; index++) {
+    await new Promise(resolve => setImmediate(resolve));
+  }
+}
+
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+function makeActions({ readiness, registryFetch = async () => ({ ok: true, json: async () => actionRegistry }) }) {
   const appState = { activeWebScreen: 'dashboard', classes: [] };
   const location = { hash: '#dashboard' };
   const navigationCalls = [];
@@ -114,7 +130,7 @@ function makeActions({ readiness }) {
   const source = fs.readFileSync(path.join(__dirname, '../frontend/js/classkru-ai-actions.js'), 'utf8');
   vm.runInNewContext(source, {
     document, window, appState, location,
-    fetch: async () => ({ ok: true, json: async () => actionRegistry }),
+    fetch: registryFetch,
     navigateToWebScreen: (screen, classId) => {
       navigationCalls.push({ screen, classId: classId || null });
       appState.activeWebScreen = screen;
@@ -231,7 +247,7 @@ test('a response from the prior chat cannot restore its continuation after reset
   for (let index = 0; index < 10 && !releaseResponse; index++) await new Promise(resolve => setImmediate(resolve));
   fixture.elements['ck-ai-new-chat'].fire('click');
   releaseResponse();
-  for (let index = 0; index < 10 && fixture.elements['ck-ai-send'].disabled; index++) await new Promise(resolve => setImmediate(resolve));
+  await waitForIdle(fixture);
   const oldVisible = fixture.elements['ck-ai-history'].children.map(item => item.children[0]?.textContent).join(' ');
   assert.doesNotMatch(oldVisible, /คำตอบเก่าหลังเริ่มแชตใหม่/);
   assert.equal(fixture.elements['ck-ai-input'].value, '');
@@ -270,12 +286,12 @@ test('new chat during identity lookup cancels the pending send without leaking o
   fixture.elements['ck-ai-input'].value = 'ร่างใหม่ในแชตใหม่';
   fixture.elements['ck-ai-input'].fire('input');
   resolveIdentity({ data: { session: { access_token: 'test-token', user: { id: 'teacher-a' } } } });
-  for (let index = 0; index < 10 && fixture.elements['ck-ai-send'].disabled; index++) await new Promise(resolve => setImmediate(resolve));
+  await waitForIdle(fixture);
 
   assert.equal(fixture.fetchCalls(), fetchesBeforePendingSend);
   assert.equal(fixture.fetchBodies.length, fetchesBeforePendingSend);
   assert.equal(fixture.elements['ck-ai-input'].value, 'ร่างใหม่ในแชตใหม่');
-  assert.match(fixture.elements['ck-ai-status'].textContent, /ทิ้งข้อความเดิม/u);
+  assert.match(fixture.elements['ck-ai-status'].textContent, /เริ่มบทสนทนาใหม่/u);
   const visibleMessages = fixture.elements['ck-ai-history'].children.map(item => item.children[0]?.textContent || '').join(' ');
   assert.doesNotMatch(visibleMessages, /ข้อความที่สร้างประวัติเก่า|ข้อความเก่าที่กำลังรอยืนยันบัญชี/u);
   assert.match(visibleMessages, /เริ่มบทสนทนาใหม่/u);
@@ -311,7 +327,7 @@ test('account switch during identity lookup discards the old account history and
   fixture.elements['ck-ai-input'].value = 'ร่างใหม่ของบัญชีบี';
   fixture.elements['ck-ai-input'].fire('input');
   resolveIdentity({ data: { session: { access_token: 'token-teacher-b', user: { id: 'teacher-b' } } } });
-  for (let index = 0; index < 10 && fixture.elements['ck-ai-send'].disabled; index++) await new Promise(resolve => setImmediate(resolve));
+  await waitForIdle(fixture);
 
   assert.equal(fixture.fetchCalls(), fetchesBeforePendingSend);
   assert.equal(fixture.fetchBodies.length, fetchesBeforePendingSend);
@@ -411,6 +427,195 @@ test('provider errors restore the submitted text when the composer has not chang
   }
   assert.match(fixture.elements['ck-ai-status'].textContent, /เวลานานเกินไป/);
   assert.equal(fixture.elements['ck-ai-input'].value, 'ช่วยอธิบายเรื่องทั่วไป');
+});
+
+test('the whole turn deadline releases Send when Supabase getSession never resolves', async () => {
+  const fixture = makePanelHarness({ getSession: () => new Promise(() => {}) });
+  fixture.useShortTurnTimeout(20);
+  fixture.window.openClassKruAi();
+  fixture.elements['ck-ai-input'].value = 'ช่วยแนะนำกิจกรรม';
+  fixture.elements['ck-ai-form'].fire('submit', { preventDefault() {} });
+  await delay(60);
+  assert.equal(fixture.fetchCalls(), 0);
+  assert.equal(fixture.elements['ck-ai-send'].textContent, 'ส่ง');
+  assert.equal(fixture.elements['ck-ai-send'].disabled, false);
+  assert.equal(fixture.elements['ck-ai-input'].value, 'ช่วยแนะนำกิจกรรม');
+  assert.match(fixture.elements['ck-ai-status'].textContent, /หยุดรอคำตอบ/);
+});
+
+test('timeout preserves a newly typed draft and late fetch completion cannot affect a newer turn', async () => {
+  let calls = 0;
+  let releaseOldFetch;
+  const fixture = makePanelHarness({ fetch: (_url, request) => {
+    const body = JSON.parse(request.body);
+    fixture.fetchBodies.push(body);
+    calls++;
+    if (calls === 1) return new Promise(resolve => {
+      releaseOldFetch = () => resolve({ ok: true, json: async () => ({
+        reply: 'คำตอบเก่ามาช้า', action: null, conversationId: body.conversationId,
+        continuationToken: 'old-continuation', provider: 'openrouter', modelId: 'model-x', tokenUsage: { total_tokens: 100 }
+      }) });
+    });
+    return Promise.resolve({ ok: true, json: async () => ({
+      reply: 'คำตอบใหม่สำเร็จ', action: null, conversationId: body.conversationId,
+      continuationToken: 'new-continuation', provider: 'openrouter', modelId: 'model-x', tokenUsage: { total_tokens: 7 }
+    }) });
+  } });
+  fixture.useShortTurnTimeout(25);
+  fixture.window.openClassKruAi();
+  fixture.elements['ck-ai-input'].value = 'คำถามเก่าที่ช้า';
+  fixture.elements['ck-ai-form'].fire('submit', { preventDefault() {} });
+  for (let index = 0; index < 10 && !releaseOldFetch; index++) await new Promise(resolve => setImmediate(resolve));
+  assert.equal(typeof releaseOldFetch, 'function');
+  fixture.elements['ck-ai-input'].value = 'ร่างที่พิมพ์ระหว่างรอ';
+  fixture.elements['ck-ai-input'].fire('input');
+  await delay(60);
+  assert.equal(fixture.elements['ck-ai-input'].value, 'ร่างที่พิมพ์ระหว่างรอ');
+  assert.match(fixture.elements['ck-ai-status'].textContent, /หยุดรอคำตอบ/);
+
+  fixture.elements['ck-ai-input'].value = 'คำถามใหม่';
+  fixture.elements['ck-ai-input'].fire('input');
+  fixture.elements['ck-ai-form'].fire('submit', { preventDefault() {} });
+  await waitForIdle(fixture);
+  assert.equal(fixture.fetchBodies[1].continuationToken, undefined);
+  releaseOldFetch();
+  await delay(10);
+  const visible = fixture.elements['ck-ai-history'].children.map(item => item.children[0]?.textContent || '').join(' ');
+  assert.match(visible, /คำตอบใหม่สำเร็จ/);
+  assert.doesNotMatch(visible, /คำตอบเก่ามาช้า/);
+  assert.match(fixture.elements['ck-ai-token-total'].textContent, /7 tokens/);
+  assert.doesNotMatch(fixture.elements['ck-ai-token-total'].textContent, /107 tokens/);
+  assert.equal(fixture.elements['ck-ai-send'].textContent, 'ส่ง');
+});
+
+test('a stalled response body is bounded by the same whole-turn deadline', async () => {
+  const fixture = makePanelHarness({ fetch: async () => ({ ok: true, json: () => new Promise(() => {}) }) });
+  fixture.useShortTurnTimeout(20);
+  fixture.window.openClassKruAi();
+  fixture.elements['ck-ai-input'].value = 'คำถามที่ body ไม่จบ';
+  fixture.elements['ck-ai-form'].fire('submit', { preventDefault() {} });
+  await delay(60);
+  assert.equal(fixture.elements['ck-ai-input'].value, 'คำถามที่ body ไม่จบ');
+  assert.match(fixture.elements['ck-ai-status'].textContent, /หยุดรอคำตอบ/);
+  assert.equal(fixture.elements['ck-ai-send'].textContent, 'ส่ง');
+});
+
+test('a stalled compose phase cannot leave the turn busy after interpretation and local read', async () => {
+  const intent = { metric: 'grade_count', scope: 'selected_class', grade: '3', attendanceStatus: '', date: '', granularity: 'unspecified', academicYear: null };
+  let calls = 0;
+  const actions = {
+    context: () => ({ screen: 'scores', hasSelectedClass: true }),
+    providerContext: () => ({ screen: 'scores', hasSelectedClass: true }),
+    currentClassId: () => 'room-3-1', sanitizeForProvider: value => value,
+    executeReadIntent: () => ({ toolResult: { kind: 'classroom_read', metric: 'grade_count', status: 'ok', scope: 'selected_class', count: 2, total: 4, grade: '3' }, localClassId: 'room-3-1' }),
+    renderToolReply: value => value, hideGuide() {}
+  };
+  const fixture = makePanelHarness({ actions, fetch: (_url, request) => {
+    calls++;
+    if (calls === 1) return Promise.resolve({ ok: true, json: async () => ({
+      reply: '', action: null, readIntent: intent, conversationId: 'conversation-read', continuationToken: 'read-token'
+    }) });
+    return new Promise(() => {});
+  } });
+  fixture.useShortTurnTimeout(25);
+  fixture.window.openClassKruAi();
+  fixture.elements['ck-ai-input'].value = 'ห้องนี้มีเกรด 3 กี่คน';
+  fixture.elements['ck-ai-form'].fire('submit', { preventDefault() {} });
+  await delay(60);
+  assert.equal(calls, 2);
+  assert.equal(fixture.elements['ck-ai-input'].value, 'ห้องนี้มีเกรด 3 กี่คน');
+  assert.match(fixture.elements['ck-ai-status'].textContent, /หยุดรอคำตอบ/);
+  assert.doesNotMatch(fixture.elements['ck-ai-history'].children.map(item => item.children[0]?.textContent || '').join(' '), /เรียบเรียงเสร็จ/);
+  assert.equal(fixture.elements['ck-ai-send'].textContent, 'ส่ง');
+});
+
+test('a stalled room choice is bounded and cannot compose after its late result', async () => {
+  const intent = { metric: 'grade_count', scope: 'selected_class', grade: '3', attendanceStatus: '', date: '', granularity: 'unspecified', academicYear: null };
+  let calls = 0;
+  let releaseChoice;
+  const actions = {
+    context: () => ({ screen: 'scores', hasSelectedClass: false }),
+    providerContext: () => ({ screen: 'scores', hasSelectedClass: false }),
+    currentClassId: () => null, sanitizeForProvider: value => value,
+    executeReadIntent: () => ({
+      toolResult: { kind: 'classroom_read', metric: 'grade_count', status: 'blocked', reason: 'class_selection_required' },
+      choices: [{ label: 'คณิตศาสตร์ · ม.3/1', classId: 'room-3-1', run: () => new Promise(resolve => { releaseChoice = resolve; }) }]
+    }),
+    renderToolReply: value => value, hideGuide() {}
+  };
+  const fixture = makePanelHarness({ actions, fetch: async (_url, request) => {
+    calls++;
+    const body = JSON.parse(request.body);
+    return { ok: true, json: async () => body.mode === 'compose'
+      ? { reply: 'เลือกห้องเรียนก่อนค่ะ', action: null, readIntent: null, conversationId: 'conversation-choice', continuationToken: 'choice-token' }
+      : { reply: '', action: null, readIntent: intent, conversationId: 'conversation-choice', continuationToken: 'choice-token' } };
+  } });
+  fixture.useShortTurnTimeout(25);
+  fixture.window.openClassKruAi();
+  fixture.elements['ck-ai-input'].value = 'เกรด 3 กี่คน';
+  fixture.elements['ck-ai-form'].fire('submit', { preventDefault() {} });
+  for (let index = 0; index < 20 && !fixture.elements['ck-ai-history'].children.at(-1)?.children[1]?.children[0]; index++) {
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  const choiceButton = fixture.elements['ck-ai-history'].children.at(-1).children[1].children[0];
+  choiceButton.fire('click');
+  for (let index = 0; index < 10 && !releaseChoice; index++) await new Promise(resolve => setImmediate(resolve));
+  assert.equal(typeof releaseChoice, 'function');
+  await delay(60);
+  assert.match(fixture.elements['ck-ai-status'].textContent, /หยุดรอ กดถาม/);
+  assert.equal(fixture.elements['ck-ai-send'].textContent, 'ส่ง');
+  assert.equal(calls, 2);
+  releaseChoice({ reply: 'ผลเลือกห้องมาช้า', toolResult: {} });
+  await delay(10);
+  assert.equal(calls, 2);
+  assert.doesNotMatch(fixture.elements['ck-ai-history'].children.map(item => item.children[0]?.textContent || '').join(' '), /ผลเลือกห้องมาช้า/);
+});
+
+test('cancelling a model navigation prevents a late registry result from navigating', async () => {
+  let releaseRegistry;
+  const { actions, navigationCalls } = makeActions({
+    readiness: { ready: true },
+    registryFetch: () => new Promise(resolve => { releaseRegistry = () => resolve({ ok: true, json: async () => actionRegistry }); })
+  });
+  const fixture = makePanelHarness({ actions, fetch: async () => ({ ok: true, json: async () => ({
+    reply: 'กำลังเปิดตารางสอนค่ะ', action: { type: 'navigate', target: 'timetable' }, readIntent: null,
+    conversationId: 'conversation-route', continuationToken: 'route-token'
+  }) }) });
+  fixture.useShortTurnTimeout(5000);
+  fixture.window.openClassKruAi();
+  fixture.elements['ck-ai-input'].value = 'พาไปตารางสอน';
+  fixture.elements['ck-ai-form'].fire('submit', { preventDefault() {} });
+  for (let index = 0; index < 50 && !releaseRegistry; index++) await new Promise(resolve => setImmediate(resolve));
+  assert.equal(typeof releaseRegistry, 'function', fixture.elements['ck-ai-status'].textContent);
+  assert.equal(fixture.elements['ck-ai-input'].value, '');
+  fixture.elements['ck-ai-send'].fire('click', { preventDefault() {} });
+  assert.equal(fixture.elements['ck-ai-send'].textContent, 'ส่ง');
+  assert.equal(fixture.elements['ck-ai-input'].value, 'พาไปตารางสอน');
+  assert.match(fixture.elements['ck-ai-status'].textContent, /หยุดรอแล้ว/);
+  assert.equal(navigationCalls.length, 0);
+  releaseRegistry();
+  await delay(10);
+  assert.equal(navigationCalls.length, 0);
+  assert.match(fixture.elements['ck-ai-status'].textContent, /หยุดรอแล้ว/);
+});
+
+test('Enter cancels the active turn and preserves a draft typed while it was running', async () => {
+  let releaseFetch;
+  const fixture = makePanelHarness({ fetch: () => new Promise(resolve => { releaseFetch = resolve; }) });
+  fixture.window.openClassKruAi();
+  fixture.elements['ck-ai-input'].value = 'คำถามที่กำลังส่ง';
+  fixture.elements['ck-ai-form'].fire('submit', { preventDefault() {} });
+  for (let index = 0; index < 20 && !releaseFetch; index++) await new Promise(resolve => setImmediate(resolve));
+  fixture.elements['ck-ai-input'].value = 'ร่างใหม่ที่ยังไม่ส่ง';
+  fixture.elements['ck-ai-input'].fire('input');
+  fixture.elements['ck-ai-input'].fire('keydown', { key: 'Enter', shiftKey: false, preventDefault() {} });
+  assert.equal(fixture.elements['ck-ai-send'].textContent, 'ส่ง');
+  assert.equal(fixture.elements['ck-ai-input'].value, 'ร่างใหม่ที่ยังไม่ส่ง');
+  assert.match(fixture.elements['ck-ai-status'].textContent, /หยุดรอแล้ว/);
+  releaseFetch({ ok: true, json: async () => ({ reply: 'คำตอบที่มาช้า', action: null }) });
+  await delay(10);
+  const visible = fixture.elements['ck-ai-history'].children.map(item => item.children[0]?.textContent || '').join(' ');
+  assert.doesNotMatch(visible, /คำตอบที่มาช้า/);
 });
 
 test('memory is account-scoped and capped to short recent history', async () => {
