@@ -599,6 +599,42 @@ test('cancelling a model navigation prevents a late registry result from navigat
   assert.match(fixture.elements['ck-ai-status'].textContent, /หยุดรอแล้ว/);
 });
 
+test('deleting all memory cancels a pending navigation before a delayed registry can act', async () => {
+  let releaseRegistry;
+  const { actions, navigationCalls } = makeActions({
+    readiness: { ready: true },
+    registryFetch: () => new Promise(resolve => { releaseRegistry = () => resolve({ ok: true, json: async () => actionRegistry }); })
+  });
+  const fixture = makePanelHarness({ actions, fetch: async (_url, request) => {
+    const body = JSON.parse(request.body);
+    return { ok: true, json: async () => ({
+      reply: 'กำลังตรวจเส้นทางค่ะ', action: { type: 'navigate', target: 'timetable' }, readIntent: null,
+      conversationId: body.conversationId, continuationToken: 'pending-navigation-token'
+    }) };
+  } });
+  fixture.useShortTurnTimeout(5000);
+  fixture.store.set('classkru_ai_memory_v1:teacher-a', JSON.stringify({ version: 1, updatedAt: Date.now(), preferences: [], recent: [] }));
+  fixture.window.openClassKruAi();
+  await new Promise(resolve => setImmediate(resolve));
+  fixture.elements['ck-ai-input'].value = 'พาไปตารางสอน';
+  fixture.elements['ck-ai-form'].fire('submit', { preventDefault() {} });
+  for (let index = 0; index < 30 && !releaseRegistry; index++) await new Promise(resolve => setImmediate(resolve));
+  assert.equal(typeof releaseRegistry, 'function');
+  assert.equal(navigationCalls.length, 0);
+
+  fixture.elements['ck-ai-memory-open'].fire('click');
+  await new Promise(resolve => setImmediate(resolve));
+  fixture.elements['ck-ai-memory-delete'].fire('click');
+  assert.equal(fixture.store.has('classkru_ai_memory_v1:teacher-a'), false);
+  assert.equal(fixture.elements['ck-ai-history'].children.length, 0);
+  assert.equal(fixture.elements['ck-ai-send'].textContent, 'ส่ง');
+
+  releaseRegistry();
+  await delay(10);
+  assert.equal(navigationCalls.length, 0);
+  assert.equal(fixture.elements['ck-ai-history'].children.length, 0);
+});
+
 test('Enter cancels the active turn and preserves a draft typed while it was running', async () => {
   let releaseFetch;
   const fixture = makePanelHarness({ fetch: () => new Promise(resolve => { releaseFetch = resolve; }) });

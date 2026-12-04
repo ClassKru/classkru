@@ -583,6 +583,7 @@
       updateMemoryStatus('เบราว์เซอร์ลบความจำไม่ได้', true);
       return;
     }
+    cancelActiveTurn('reset');
     memoryStorageAvailable = true;
     conversationEpoch++;
     conversationResetGeneration++;

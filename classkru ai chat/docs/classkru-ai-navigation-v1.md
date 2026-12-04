@@ -47,6 +47,8 @@ The existing ClassKru AI launcher is the only collapsed control. It toggles the 
 
 Each send or room-choice continuation has one 45-second end-to-end deadline. It covers session lookup, identity/context rechecks, provider fetch and response parsing, local reads/navigation, and final composition; the stages and elapsed seconds appear in the status line. The Send control becomes a keyboard-accessible Cancel action while the turn runs. Cancel, timeout, new-chat reset, and account change release the control immediately. A timed-out request restores its submitted text only if the teacher has not edited the composer; a newer draft is preserved. Late completions from an expired or cancelled turn cannot update the conversation or navigate, and cannot unlock a newer send. The 45-second cap is shared across interpretation, optional repair, and composition rather than restarted for each provider call.
 
+Deleting all saved memory first verifies that the current storage owner is the signed-in account, then cancels any active turn before clearing conversation state. A delayed provider or navigation registry result cannot continue after that reset.
+
 ## Local checks
 
 Run the focused suites from the repository root:
