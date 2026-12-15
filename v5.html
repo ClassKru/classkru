@@ -8,6 +8,7 @@
   <title>ClassKru Interactive V5</title>
   <link rel="stylesheet" href="/base.css?v=568">
   <link rel="stylesheet" href="/v5.css?v=568">
+  <link rel="stylesheet" href="/v5-landing.css?v=ck-20261215-001">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -46,14 +47,12 @@
     <section class="workspace" aria-label="ออกแบบสื่อการเรียนรู้">
       <div class="intro">
         <div class="studio-hero">
-          <h1>สร้างสื่อการเรียนร่วมกับ<br><span>ClassKru AI</span></h1>
-          <div class="hero-art" aria-hidden="true">
-            <span class="hero-spark spark-one">✦</span><span class="hero-spark spark-two">✧</span><span class="hero-spark spark-three">✦</span>
-            <div class="media-tile tile-image"><div class="tile-picture"><i class="picture-sun"></i><i class="picture-mountain"></i></div><i class="tile-line"></i><i class="tile-line short"></i></div>
-            <div class="media-tile tile-game"><div class="tile-picture">🎮</div><i class="tile-line"></i><i class="tile-line short"></i></div>
-            <div class="media-tile tile-video"><div class="tile-picture"><span>▶</span></div><i class="video-track"></i><i class="tile-line short"></i></div>
-            <span class="hero-bulb">💡</span>
+          <img class="landing-hero-book" src="/assets/v5-landing/hero-book.svg" alt="" aria-hidden="true">
+          <div class="landing-hero-copy">
+            <h1>วันนี้อยากสร้างสื่อ<span>เรื่องอะไร?</span></h1>
+            <p class="landing-hero-subtitle">เริ่มจากไอเดียของคุณครู แล้วออกแบบสื่อการเรียนรู้ไปกับ AI</p>
           </div>
+          <img class="landing-hero-plane" src="/assets/v5-landing/hero-plane.svg" alt="" aria-hidden="true">
         </div>
 
         <section class="chat-card" aria-label="บทสนทนาออกแบบสื่อ">
@@ -63,15 +62,7 @@
           <div id="chat-log" class="chat-log" aria-live="polite" aria-label="บทสนทนา"></div>
           <form id="chat-form" class="composer">
             <label class="sr-only" for="message-input">พิมพ์ข้อความเพื่อคุยกับ AI</label>
-            <div class="composer-intro"><span class="composer-spark" aria-hidden="true">✎</span><strong>วันนี้อยากสร้างสื่อเรื่องอะไร?</strong><span id="message-count" class="message-count">0/6,000</span></div>
-            <fieldset id="media-mode-picker" class="media-mode-picker" aria-describedby="media-mode-help">
-              <legend>รูปแบบสื่อสำหรับงานใหม่</legend>
-              <div class="media-mode-options">
-                <label class="media-mode-option"><input type="radio" name="media-mode" value="normal" checked><span class="media-mode-copy"><strong>ปกติ</strong><small>สื่อทั่วไปแบบ 2D</small></span></label>
-                <label class="media-mode-option"><input type="radio" name="media-mode" value="3d"><span class="media-mode-copy"><strong>3D</strong><small>ฉากสามมิติแบบโต้ตอบ</small></span></label>
-              </div>
-              <small id="media-mode-help">จำตัวเลือกนี้ไว้สำหรับงานใหม่ครั้งต่อไป</small>
-            </fieldset>
+            <div class="composer-intro"><span class="composer-spark" aria-hidden="true">✎</span><strong>บอกไอเดียของคุณครู</strong><span id="message-count" class="message-count">0/6,000</span></div>
             <fieldset id="benchmark-controls" class="benchmark-controls" hidden>
               <legend>Runtime Benchmark · สำหรับนักพัฒนา</legend>
               <div class="benchmark-inputs">
@@ -83,6 +74,14 @@
             </fieldset>
             <div class="composer-input-wrap">
               <textarea id="message-input" rows="2" maxlength="6000" aria-describedby="message-count" placeholder="เช่น ให้นักเรียนเข้าใจการตกอย่างอิสระ และทดลองเปลี่ยนตัวแปรได้" required></textarea>
+            <fieldset id="media-mode-picker" class="media-mode-picker" aria-describedby="media-mode-help">
+              <legend>รูปแบบสื่อสำหรับงานใหม่</legend>
+              <div class="media-mode-options">
+                <label class="media-mode-option"><input type="radio" name="media-mode" value="normal" checked><span class="media-mode-copy"><strong>2D</strong><small>สื่อทั่วไป</small></span></label>
+                <label class="media-mode-option"><input type="radio" name="media-mode" value="3d"><span class="media-mode-copy"><strong>3D</strong><small>ฉากสามมิติแบบโต้ตอบ</small></span></label>
+              </div>
+              <small id="media-mode-help">จำตัวเลือกนี้ไว้สำหรับงานใหม่ครั้งต่อไป</small>
+            </fieldset>
               <button id="send-button" class="send-button" type="submit" aria-label="ส่งข้อความ"><span class="landing-send-label">✦ เริ่มพูดคุย <span aria-hidden="true">→</span></span><span class="session-send-label"><svg viewBox="0 0 24 24" focusable="false"><path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4Z"/></svg><span>ส่งข้อความ</span></span></button>
             </div>
             <div class="composer-footer"><span id="status-text" class="sr-only" role="status">เริ่มจากหัวข้อ ปัญหา หรือกิจกรรมที่อยากให้เด็กได้ลองทำ</span><div class="composer-actions"><button id="think-button" type="button" class="think-button" aria-label="ช่วยคิดไอเดียสำหรับงานใหม่"><span aria-hidden="true">✦</span><span class="think-label">AI ช่วยคิดไอเดียให้</span></button><button id="continue-last" class="secondary-button" type="button" hidden>ต่อจากงานล่าสุด</button><button id="review-brief" class="build-button" type="button" disabled>✦ สร้างสื่อ</button></div></div>
@@ -105,25 +104,25 @@
       </div>
 
       <section class="idea-starters" aria-labelledby="idea-starters-title">
-        <div class="idea-starters-heading"><span class="section-icon" aria-hidden="true">🎯</span><div><h2 id="idea-starters-title">เริ่มจากเป้าหมายการสอน</h2><p>เลือกสิ่งที่อยากให้นักเรียนเรียนรู้ แล้ว AI จะช่วยคิดแนวทางสื่อที่เหมาะสม</p></div></div>
+        <div class="idea-starters-heading"><div><p class="landing-section-kicker">01 / เป้าหมายการสอน</p><h2 id="idea-starters-title">เลือกจากสิ่งที่อยากให้เด็กเรียนรู้</h2><p>เลือกการ์ดเพื่อเริ่มสนทนากับ AI ได้ทันที</p></div></div>
         <div class="idea-grid">
-          <button class="idea-card goal-card" type="button" data-seed="อยากให้เด็กเข้าใจแนวคิดสำคัญเรื่อง "><span class="idea-icon" aria-hidden="true">💡</span><strong>เข้าใจแนวคิดสำคัญ</strong><small>ทำเรื่องยาก ซับซ้อน หรือนามธรรมให้ชัดขึ้น</small></button>
-          <button class="idea-card idea-match goal-card" type="button" data-seed="อยากให้นักเรียนทดลองเปลี่ยนค่าและสังเกตผลเรื่อง "><span class="idea-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M11 3h10M13 3v9L5 25a3 3 0 0 0 3 4h16a3 3 0 0 0 3-4l-8-13V3" fill="#a4ecff" stroke="#19a9e9" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="m9 21-2 4q-.7 1.5 1 1.5h16q1.7 0 1-1.5l-2-4Z" fill="#27c7f7"/><circle cx="14" cy="20" r="1.4" fill="white"/><circle cx="18" cy="24" r="1" fill="white"/></svg></span><strong>ทดลองและค้นพบ</strong><small>เปลี่ยนบางสิ่ง สังเกตผล และค้นหาความสัมพันธ์</small></button>
-          <button class="idea-card idea-decide goal-card" type="button" data-seed="อยากให้นักเรียนเรียนผ่านเกมฝึกเรื่อง "><span class="idea-icon">🎮</span><strong>เรียนผ่านเกม</strong><small>ฝึกทักษะผ่านโจทย์ ความท้าทาย และ Feedback</small></button>
-          <button class="idea-card idea-order goal-card" type="button" data-seed="อยากทำให้เรื่องที่มองไม่เห็นหรือจินตนาการยากอย่าง "><span class="idea-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M2 16s5-8 14-8 14 8 14 8-5 8-14 8S2 16 2 16Z" fill="#35bafa" stroke="#2088f5" stroke-width="2"/><circle cx="16" cy="16" r="6" fill="#2869ef"/><circle cx="16" cy="16" r="3" fill="#17206a"/><circle cx="18" cy="14" r="1.6" fill="white"/></svg></span><strong>ทำสิ่งที่มองไม่เห็นให้มองเห็น</strong><small>สำรวจสิ่งที่จินตนาการหรือมองตามได้ยาก</small></button>
-          <button class="idea-card goal-card" type="button" data-seed="อยากให้นักเรียนฝึกทักษะและแก้ปัญหาเรื่อง "><span class="idea-icon">🧩</span><strong>ฝึกทักษะและแก้ปัญหา</strong><small>ลงมือทำ ลองผิดลองถูก และพัฒนาทักษะ</small></button>
-          <button class="idea-card idea-match goal-card" type="button" data-seed="อยากให้นักเรียนเปรียบเทียบและสังเกตเรื่อง "><span class="idea-icon">⚖️</span><strong>เปรียบเทียบและสังเกต</strong><small>ค้นหาความเหมือน ความต่าง และรูปแบบ</small></button>
-          <button class="idea-card idea-decide goal-card" type="button" data-seed="อยากให้นักเรียนเข้าใจกระบวนการเรื่อง "><span class="idea-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 3h6c-1 5 5 5 6 0h6a4 4 0 0 1 4 4v6c-5-1-5 5 0 6v6a4 4 0 0 1-4 4h-6c1-5-5-5-6 0H7a4 4 0 0 1-4-4v-6c5 1 5-5 0-6V7a4 4 0 0 1 4-4Z" fill="#258cff"/><path d="M16 9v14M9 16h14" stroke="white" stroke-width="4" stroke-linecap="round"/></svg></span><strong>เข้าใจกระบวนการ</strong><small>เห็นขั้นตอน การเปลี่ยนแปลง และเหตุผล</small></button>
-          <button class="idea-card idea-order goal-card" type="button" data-seed="อยากให้นักเรียนลองทำนายและตรวจสอบเรื่อง "><span class="idea-icon">💭</span><strong>ทำนายและตรวจสอบ</strong><small>คิดก่อน ทดลอง แล้วอธิบายผลที่เกิดขึ้น</small></button>
+          <button class="idea-card goal-card" type="button" data-seed="อยากให้เด็กเข้าใจแนวคิดสำคัญเรื่อง "><span class="landing-card-art" aria-hidden="true"><img src="/assets/v5-landing/concept.svg" alt="" loading="lazy"></span><span class="landing-card-copy"><strong>เข้าใจแนวคิดสำคัญ</strong><small>ทำเรื่องยาก ซับซ้อน หรือนามธรรมให้ชัดขึ้น</small></span><span class="landing-card-action" aria-hidden="true">เริ่มคุย <span>→</span></span></button>
+          <button class="idea-card idea-match goal-card" type="button" data-seed="อยากให้นักเรียนทดลองเปลี่ยนค่าและสังเกตผลเรื่อง "><span class="landing-card-art" aria-hidden="true"><img src="/assets/v5-landing/experiment.svg" alt="" loading="lazy"></span><span class="landing-card-copy"><strong>ทดลองและค้นพบ</strong><small>เปลี่ยนบางสิ่ง สังเกตผล และค้นหาความสัมพันธ์</small></span><span class="landing-card-action" aria-hidden="true">เริ่มคุย <span>→</span></span></button>
+          <button class="idea-card idea-decide goal-card" type="button" data-seed="อยากให้นักเรียนเรียนผ่านเกมฝึกเรื่อง "><span class="landing-card-art" aria-hidden="true"><img src="/assets/v5-landing/game.svg" alt="" loading="lazy"></span><span class="landing-card-copy"><strong>เรียนผ่านเกม</strong><small>ฝึกทักษะผ่านโจทย์ ความท้าทาย และ Feedback</small></span><span class="landing-card-action" aria-hidden="true">เริ่มคุย <span>→</span></span></button>
+          <button class="idea-card idea-order goal-card" type="button" data-seed="อยากทำให้เรื่องที่มองไม่เห็นหรือจินตนาการยากอย่าง "><span class="landing-card-art" aria-hidden="true"><img src="/assets/v5-landing/visible.svg" alt="" loading="lazy"></span><span class="landing-card-copy"><strong>ทำสิ่งที่มองไม่เห็นให้มองเห็น</strong><small>สำรวจสิ่งที่จินตนาการหรือมองตามได้ยาก</small></span><span class="landing-card-action" aria-hidden="true">เริ่มคุย <span>→</span></span></button>
+          <button class="idea-card goal-card" type="button" data-seed="อยากให้นักเรียนฝึกทักษะและแก้ปัญหาเรื่อง "><span class="landing-card-art" aria-hidden="true"><img src="/assets/v5-landing/skills.svg" alt="" loading="lazy"></span><span class="landing-card-copy"><strong>ฝึกทักษะและแก้ปัญหา</strong><small>ลงมือทำ ลองผิดลองถูก และพัฒนาทักษะ</small></span><span class="landing-card-action" aria-hidden="true">เริ่มคุย <span>→</span></span></button>
+          <button class="idea-card idea-match goal-card" type="button" data-seed="อยากให้นักเรียนเปรียบเทียบและสังเกตเรื่อง "><span class="landing-card-art" aria-hidden="true"><img src="/assets/v5-landing/compare.svg" alt="" loading="lazy"></span><span class="landing-card-copy"><strong>เปรียบเทียบและสังเกต</strong><small>ค้นหาความเหมือน ความต่าง และรูปแบบ</small></span><span class="landing-card-action" aria-hidden="true">เริ่มคุย <span>→</span></span></button>
+          <button class="idea-card idea-decide goal-card" type="button" data-seed="อยากให้นักเรียนเข้าใจกระบวนการเรื่อง "><span class="landing-card-art" aria-hidden="true"><img src="/assets/v5-landing/process.svg" alt="" loading="lazy"></span><span class="landing-card-copy"><strong>เข้าใจกระบวนการ</strong><small>เห็นขั้นตอน การเปลี่ยนแปลง และเหตุผล</small></span><span class="landing-card-action" aria-hidden="true">เริ่มคุย <span>→</span></span></button>
+          <button class="idea-card idea-order goal-card" type="button" data-seed="อยากให้นักเรียนลองทำนายและตรวจสอบเรื่อง "><span class="landing-card-art" aria-hidden="true"><img src="/assets/v5-landing/predict.svg" alt="" loading="lazy"></span><span class="landing-card-copy"><strong>ทำนายและตรวจสอบ</strong><small>คิดก่อน ทดลอง แล้วอธิบายผลที่เกิดขึ้น</small></span><span class="landing-card-action" aria-hidden="true">เริ่มคุย <span>→</span></span></button>
         </div>
-        <div class="idea-guide-heading"><span>⚡ ลองสร้างแบบนี้ไหม?</span><small>เลือกไอเดียตั้งต้น แล้วเติมรายละเอียดในช่องสนทนาได้เลย</small></div>
+        <div class="idea-guide-heading"><div><p class="landing-section-kicker">02 / แนวทางกิจกรรม</p><h2>ลองเริ่มจากคำถามหรือกิจกรรม</h2><small>เลือกแนวทางเพื่อเริ่มสนทนากับ AI ได้ทันที</small></div></div>
         <div class="idea-guide-grid idea-guide-grid--prompts">
-          <button class="idea-guide-card" type="button" data-seed="ถ้าเปลี่ยน... จะเกิดอะไรขึ้นกับ "><span>🔍</span><strong>ถ้าเปลี่ยน...</strong><small>จะเกิดอะไรขึ้น?</small></button>
-          <button class="idea-guide-card" type="button" data-seed="ทำไม... ถึงเป็นแบบนี้? เรื่องที่อยากชวนเด็กสำรวจคือ "><span>❓</span><strong>ทำไม...</strong><small>ถึงเป็นแบบนี้?</small></button>
-          <button class="idea-guide-card" type="button" data-seed="อยากให้นักเรียนลองทำนายและตรวจสอบเรื่อง "><span>💡</span><strong>ทำนายก่อน</strong><small>แล้วลองตรวจสอบ</small></button>
-          <button class="idea-guide-card" type="button" data-seed="อยากให้นักเรียนลองจัด เรียง หรือจับคู่เรื่อง "><span aria-hidden="true"><svg viewBox="0 0 32 32"><path d="m16 2 2 1 .5 2.4 2 .8 2-1.3 2 2-1.3 2 .8 2 2.4.5 1 2-1 2-2.4.5-.8 2 1.3 2-2 2-2-1.3-2 .8L18 27l-2 1-2-1-.5-2.4-2-.8-2 1.3-2-2 1.3-2-.8-2L5.6 18l-1-2 1-2 2.4-.5.8-2-1.3-2 2-2 2 1.3 2-.8L14 3Z" fill="#49c83c"/><circle cx="16" cy="15" r="4" fill="white"/><circle cx="7" cy="25" r="5" fill="#82dc52"/><circle cx="7" cy="25" r="2" fill="white"/></svg></span><strong>จัด / เรียง / จับคู่</strong><small>ให้เข้าใจได้ชัดขึ้น</small></button>
-          <button class="idea-guide-card" type="button" data-seed="อยากให้นักเรียนลองทำก่อน แล้วค่อยตรวจคำตอบเรื่อง "><span aria-hidden="true">✏️</span><strong>ลองทำก่อน</strong><small>แล้วค่อยตรวจคำตอบ</small></button>
-          <button class="idea-guide-card" type="button" data-seed="อยากให้นักเรียนเลือกคำตอบที่สมเหตุสมผลที่สุด แล้วอธิบายเหตุผลเรื่อง "><span>✅</span><strong>ลองเลือกคำตอบ</strong><small>ที่สมเหตุสมผลที่สุด</small></button>
+          <button class="idea-guide-card" type="button" data-seed="ถ้าเปลี่ยน... จะเกิดอะไรขึ้นกับ "><span class="landing-card-art" aria-hidden="true"><img src="/assets/v5-landing/change.svg" alt="" loading="lazy"></span><span class="landing-card-copy"><strong>ถ้าเปลี่ยน...</strong><small>จะเกิดอะไรขึ้น?</small></span><span class="landing-card-action" aria-hidden="true">เริ่มคุย <span>→</span></span></button>
+          <button class="idea-guide-card" type="button" data-seed="ทำไม... ถึงเป็นแบบนี้? เรื่องที่อยากชวนเด็กสำรวจคือ "><span class="landing-card-art" aria-hidden="true"><img src="/assets/v5-landing/why.svg" alt="" loading="lazy"></span><span class="landing-card-copy"><strong>ทำไม...</strong><small>ถึงเป็นแบบนี้?</small></span><span class="landing-card-action" aria-hidden="true">เริ่มคุย <span>→</span></span></button>
+          <button class="idea-guide-card" type="button" data-seed="อยากให้นักเรียนลองทำนายและตรวจสอบเรื่อง "><span class="landing-card-art" aria-hidden="true"><img src="/assets/v5-landing/forecast.svg" alt="" loading="lazy"></span><span class="landing-card-copy"><strong>ทำนายก่อน</strong><small>แล้วลองตรวจสอบ</small></span><span class="landing-card-action" aria-hidden="true">เริ่มคุย <span>→</span></span></button>
+          <button class="idea-guide-card" type="button" data-seed="อยากให้นักเรียนลองจัด เรียง หรือจับคู่เรื่อง "><span class="landing-card-art" aria-hidden="true"><img src="/assets/v5-landing/sort.svg" alt="" loading="lazy"></span><span class="landing-card-copy"><strong>จัด / เรียง / จับคู่</strong><small>ให้เข้าใจได้ชัดขึ้น</small></span><span class="landing-card-action" aria-hidden="true">เริ่มคุย <span>→</span></span></button>
+          <button class="idea-guide-card" type="button" data-seed="อยากให้นักเรียนลองทำก่อน แล้วค่อยตรวจคำตอบเรื่อง "><span class="landing-card-art" aria-hidden="true"><img src="/assets/v5-landing/try.svg" alt="" loading="lazy"></span><span class="landing-card-copy"><strong>ลองทำก่อน</strong><small>แล้วค่อยตรวจคำตอบ</small></span><span class="landing-card-action" aria-hidden="true">เริ่มคุย <span>→</span></span></button>
+          <button class="idea-guide-card" type="button" data-seed="อยากให้นักเรียนเลือกคำตอบที่สมเหตุสมผลที่สุด แล้วอธิบายเหตุผลเรื่อง "><span class="landing-card-art" aria-hidden="true"><img src="/assets/v5-landing/choose.svg" alt="" loading="lazy"></span><span class="landing-card-copy"><strong>ลองเลือกคำตอบ</strong><small>ที่สมเหตุสมผลที่สุด</small></span><span class="landing-card-action" aria-hidden="true">เริ่มคุย <span>→</span></span></button>
         </div>
       </section>
 
