@@ -8,7 +8,8 @@
   <title>ClassKru Interactive V5</title>
   <link rel="stylesheet" href="/base.css?v=568">
   <link rel="stylesheet" href="/v5.css?v=568">
-  <link rel="stylesheet" href="/v5-landing.css?v=ck-20261215-001">
+  <link rel="stylesheet" href="/v5-landing.css?v=ck-20261215-002-r2">
+  <link rel="stylesheet" href="/v5-session.css?v=ck-20261215-002-r2">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -24,7 +25,7 @@
   </section>
   <main id="app-shell" class="app-shell" data-view="landing" hidden>
     <aside class="studio-sidebar" aria-label="เมนูหลัก">
-      <a id="home-brand" class="brand" href="/mini-lab-v5" aria-label="ClassKru Studio · หน้าแรก"><span class="studio-logo" aria-hidden="true">✦</span><span>ClassKru <b>Studio</b></span></a>
+      <a id="home-brand" class="brand" href="/mini-lab-v5" aria-label="ClassKru Studio · หน้าแรก"><span class="studio-brand-mark" aria-hidden="true"><img src="/logo.png" alt=""></span><span>ClassKru <b>Studio</b></span></a>
       <nav class="studio-nav" aria-label="นำทาง">
         <button id="home-button" type="button"><span aria-hidden="true">⌂</span>หน้าแรก</button>
         <button id="library-open" type="button"><span aria-hidden="true">▣</span>ผลงานของฉัน</button>
@@ -47,12 +48,18 @@
     <section class="workspace" aria-label="ออกแบบสื่อการเรียนรู้">
       <div class="intro">
         <div class="studio-hero">
-          <img class="landing-hero-book" src="/assets/v5-landing/hero-book.svg" alt="" aria-hidden="true">
+          <div class="landing-orbit" aria-hidden="true">
+            <span class="folio-tile" style="--tile-x:0%;--tile-y:0%"><span></span></span>
+            <span class="folio-tile" style="--tile-x:0%;--tile-y:100%"><span></span></span>
+          </div>
           <div class="landing-hero-copy">
             <h1>วันนี้อยากสร้างสื่อ<span>เรื่องอะไร?</span></h1>
             <p class="landing-hero-subtitle">เริ่มจากไอเดียของคุณครู แล้วออกแบบสื่อการเรียนรู้ไปกับ AI</p>
           </div>
-          <img class="landing-hero-plane" src="/assets/v5-landing/hero-plane.svg" alt="" aria-hidden="true">
+          <div class="landing-orbit landing-orbit--right" aria-hidden="true">
+            <span class="folio-tile" style="--tile-x:50%;--tile-y:0%"><span></span></span>
+            <span class="folio-tile" style="--tile-x:100%;--tile-y:50%"><span></span></span>
+          </div>
         </div>
 
         <section class="chat-card" aria-label="บทสนทนาออกแบบสื่อ">

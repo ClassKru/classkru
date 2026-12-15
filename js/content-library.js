@@ -239,13 +239,15 @@
   function bindCreationCardActions(root) {
     root.querySelectorAll('[data-create-action]').forEach(card => {
       if (card.dataset.createAction === 'interactive') {
-        const status = card.querySelector('.cl-media-studio-status');
         const link = document.createElement('a');
         link.className = card.className;
         link.href = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://127.0.0.1:4178/interactive-v5' : new URL('/mini-lab-v5', window.location.origin).href;
+        link.target = '_blank';
+        link.rel = 'noopener';
         link.setAttribute('aria-describedby', 'cl-media-studio-status');
         link.innerHTML = card.innerHTML;
-        if (status) status.textContent = 'เปิด Mini Lab V5';
+        const status = link.querySelector('.cl-media-studio-status');
+        if (status) status.textContent = 'เปิด Mini Lab V5 ในแท็บใหม่ ↗';
         const description = link.querySelector('p');
         if (description) description.textContent = 'เล่าไอเดียหรือหัวข้อบทเรียน ให้ AI ช่วยสร้างสื่อโต้ตอบ แล้วบันทึกไว้กลับมาแก้ไขได้';
         card.replaceWith(link);
