@@ -111,6 +111,7 @@
   font-size: 1rem;
   line-height: 1.6;
 }
+:root .app-shell[data-view="session"] .composer-input-wrap textarea::placeholder { color: var(--studio-muted); opacity: 1; }
 .app-shell[data-view="session"] #send-button {
   right: 8px;
   bottom: 8px;

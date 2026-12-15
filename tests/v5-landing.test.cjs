@@ -112,7 +112,7 @@ test('existing form, navigation and state controls remain addressable', () => {
   assert.match(html, /name="media-mode" value="3d"/);
   assert.match(html, /id="review-brief"[^>]*disabled/);
   assert.match(html, /id="continue-last"[^>]*hidden/);
-  assert.match(html, /href="\/v5-landing\.css\?v=ck-20261215-002"/);
+  assert.match(html, /href="\/v5-landing\.css\?v=ck-20261215-002-r2"/);
 });
 
 test('landing styles include dark, small-screen, focus and reduced-motion support', () => {
@@ -136,5 +136,5 @@ test('V2 artwork, local fonts and licenses are bundled', () => {
     assert.ok(fs.statSync(path.join(root, 'assets/v5-landing', file)).size > 0, file);
   }
   assert.match(html, /src="\/logo\.png"/);
-  assert.match(html, /href="\/v5-session\.css\?v=ck-20261215-002"/);
+  assert.match(html, /href="\/v5-session\.css\?v=ck-20261215-002-r2"/);
 });

@@ -186,7 +186,10 @@
 .landing-orbit--right .folio-tile:first-child { left: 5%; transform: rotate(-6deg); }
 .landing-orbit--right .folio-tile:last-child { right: 5%; transform: rotate(7deg); }
 .app-shell[data-view="landing"] .studio-hero h1 {
-  margin: 0 0 6px;
+  width: 100%;
+  max-width: none;
+  margin: 0 auto 6px;
+  text-align: center;
   color: var(--studio-ink);
   font-size: clamp(1.9rem, 4.1vw, 3.25rem);
   font-weight: 700;
@@ -445,3 +448,7 @@
 @media (prefers-reduced-motion: reduce) {
   .app-shell[data-view="landing"] :is(.idea-card, .idea-guide-card):hover { transform: none; }
 }
+
+/* Keep the navigation icon consistent with the active theme. */
+:root .app-shell:is([data-view="landing"], [data-view="session"]) #home-button > span,
+:root[data-theme="dark"] .app-shell:is([data-view="landing"], [data-view="session"]) #home-button > span { color: inherit; }

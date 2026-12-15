@@ -22,3 +22,13 @@ test('conversation uses one centered column until a brief is present', () => {
     assert.match(html, new RegExp('id="' + id + '"'));
   }
 });
+
+test('session placeholder and shared navigation icon follow theme colors', () => {
+  const landing = fs.readFileSync(path.join(root, 'v5-landing.css'), 'utf8');
+  assert.match(css, /textarea::placeholder\s*\{\s*color: var\(--studio-muted\);\s*opacity: 1;/);
+  assert.match(landing, /#home-button > span\s*\{\s*color: inherit;/);
+  const heading = landing.match(/\.studio-hero h1\s*\{([^}]+)\}/)[1];
+  assert.match(heading, /width: 100%;/);
+  assert.match(heading, /max-width: none;/);
+  assert.match(heading, /text-align: center;/);
+});
