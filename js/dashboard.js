@@ -79,13 +79,15 @@ function studioTodaySummary(slots, classes, dateKey) {
     return Array.isArray(students) && students.length > 0 &&
       students.every(student => ['present','late','absent','leave'].includes(marks?.[student.id]));
   });
-  let absent = 0, missingItems = 0, firstAbsent = null, firstScore = null;
+  const absentPeople = new Set(), absentClasses = [], scoreClasses = [];
+  let missingItems = 0;
   classes.forEach(c => {
     const students = Array.isArray(c.students) ? c.students : [];
-    const count = students.filter(s => c.attendance?.[dateKey]?.[s.id] === 'absent').length;
-    absent += count;
-    if (count && firstAbsent === null) firstAbsent = c.id;
+    const absentStudents = students.filter(s => c.attendance?.[dateKey]?.[s.id] === 'absent');
+    absentStudents.forEach(s => absentPeople.add(s.studentCode ? 'code:' + String(s.studentCode).trim() : 'id:' + String(s.id)));
+    if (absentStudents.length) absentClasses.push({ id: c.id, count: absentStudents.length });
     const items = Array.isArray(c.scores?.items) ? c.scores.items : [];
+    let classMissing = 0;
     items.forEach(item => {
       if (!students.length) return;
       const missing = students.some(s => {
@@ -94,16 +96,18 @@ function studioTodaySummary(slots, classes, dateKey) {
       });
       if (missing) {
         missingItems++;
-        if (firstScore === null) firstScore = c.id;
+        classMissing++;
       }
     });
+    if (classMissing) scoreClasses.push({ id: c.id, count: classMissing });
   });
   const checked = new Set(complete);
   return { total: periods.length, checked: complete.length,
     unchecked: periods.length - complete.length,
-    firstPeriod: periods[0]?.classId ?? null,
+    firstPeriod: complete[0]?.classId ?? null,
+    complete, incomplete: periods.filter(slot => !checked.has(slot)), absentClasses, scoreClasses,
     firstUnchecked: periods.find(slot => !checked.has(slot))?.classId ?? null,
-    absent, firstAbsent, missingItems, firstScore };
+    absent: absentPeople.size, firstAbsent: absentClasses[0]?.id ?? null, missingItems, firstScore: scoreClasses[0]?.id ?? null };
 }
 
 function renderHomeInsights() {
@@ -114,26 +118,41 @@ function renderHomeInsights() {
   if (head) head.textContent = 'สิ่งที่ครูต้องจัดการวันนี้';
   const now = getNowDate();
   const summary = studioTodaySummary(buildDashboardScheduleSlots(now), appState.classes || [], getTodayString(now));
+  const periodGroups = list => [...new Set(list.map(slot => slot.classId))].map(id => ({id}));
   const entries = [
-    ['เช็กชื่อแล้ว', summary.total ? summary.checked + ' / ' + summary.total + ' คาบ' : 'ไม่มีคาบสอนวันนี้', 'done', () => summary.firstPeriod != null ? openSwipeAttendance(summary.firstPeriod, now) : navigateToWebScreen('classrooms')],
-    ['ยังไม่ได้เช็กชื่อ', summary.total ? summary.unchecked + ' คาบ' : 'ไม่มีคาบสอนวันนี้', 'warning', () => summary.firstUnchecked != null ? openSwipeAttendance(summary.firstUnchecked, now) : navigateToWebScreen('classrooms')],
-    ['นักเรียนขาดวันนี้', summary.absent + ' คนที่มีบันทึก', 'danger', () => navigateToWebScreen(summary.firstAbsent != null ? 'reports' : 'classrooms', summary.firstAbsent ?? undefined)],
-    ['งานคะแนนที่ยังไม่ครบทุกคน', summary.missingItems + ' งาน', 'warning', () => navigateToWebScreen(summary.firstScore != null ? 'scores' : 'classrooms', summary.firstScore ?? undefined)]
+    ['เช็กชื่อแล้ว', summary.total ? summary.checked + ' / ' + summary.total + ' คาบ' : 'ไม่มีคาบสอนวันนี้', 'done', periodGroups(summary.complete), 'checkin'],
+    ['ยังไม่ได้เช็กชื่อ', summary.total ? summary.unchecked + ' คาบ' : 'ไม่มีคาบสอนวันนี้', 'warning', periodGroups(summary.incomplete), 'checkin'],
+    ['นักเรียนขาดวันนี้', summary.absent + ' คนตามรหัสหรือ ID', 'danger', summary.absentClasses, 'reports'],
+    ['งานคะแนนที่ยังไม่ครบทุกคน', summary.missingItems + ' งาน', 'warning', summary.scoreClasses, 'scores']
   ];
   holder.replaceChildren();
-  entries.forEach(([title, detail, tone, action]) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'home-insight-item ' + tone;
+  entries.forEach(([title, detail, tone, groups, route]) => {
+    const panel = document.createElement('details');
+    panel.className = 'home-insight-item ' + tone;
+    const label = document.createElement('summary');
     const copy = document.createElement('span');
     copy.className = 'home-insight-copy';
     const strong = document.createElement('strong'), small = document.createElement('small');
     strong.textContent = title;
     small.textContent = detail;
     copy.append(strong, small);
-    button.append(copy);
-    button.onclick = action;
-    holder.append(button);
+    label.append(copy);
+    panel.append(label);
+    if (!groups.length) {
+      const empty = document.createElement('p');
+      empty.textContent = 'ไม่มีรายการให้เปิด';
+      panel.append(empty);
+    }
+    groups.forEach(group => {
+      const c = appState.classes.find(item => item.id === group.id);
+      if (!c) return;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = [c.subject, c.className, group.count == null ? '' : group.count + (route === 'scores' ? ' งาน' : ' คน')].filter(Boolean).join(' · ');
+      button.onclick = () => route === 'checkin' ? openSwipeAttendance(c.id, now) : navigateToWebScreen(route, c.id);
+      panel.append(button);
+    });
+    holder.append(panel);
   });
 }
 

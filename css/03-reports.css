@@ -295,3 +295,15 @@
 }
 #web-screen-reports .summary-pill { border-radius: 999px; }
 #web-screen-reports button:focus-visible { outline: 3px solid var(--studio-muted); outline-offset: 2px; }
+#web-screen-reports .rep-detail-header-card {
+  border-radius: 18px;
+  background: var(--studio-paper);
+  border-color: var(--studio-line);
+}
+#web-screen-reports .btn-back,
+#web-screen-reports .ck-hdr-action { border-radius: 999px; min-height: 40px; }
+#web-screen-reports .report-stat-item {
+  background: var(--studio-paper);
+  border-color: var(--studio-line);
+}
+#web-screen-reports .term-grid-header { background: var(--studio-ground); }

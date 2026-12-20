@@ -1623,3 +1623,29 @@
   min-height: 40px;
 }
 #web-screen-students .student-card-avatar { border-radius: 50%; }
+#swipe-overlay { background: var(--studio-ground); }
+#swipe-overlay .swipe-class-card {
+  margin: 12px clamp(12px, 3vw, 44px) 0;
+  padding: 14px 18px;
+  box-shadow: none;
+}
+#swipe-overlay :is(.btn-back, .ck-hdr-action, .d-status-btn, .swipe-mini-btn) {
+  border-radius: 999px;
+}
+#swipe-overlay .swipe-summary-pills { gap: 8px; }
+#swipe-overlay .s-pill { border-radius: 14px; padding: 10px 12px; }
+#swipe-desktop-view .d-student-header-row {
+  background: var(--studio-ground);
+  border-radius: 12px;
+  color: var(--studio-muted);
+}
+#web-screen-students .student-card { box-shadow: none; }
+#web-screen-students .rep-detail-header-card .btn-primary {
+  background: var(--studio-pill);
+  color: var(--studio-paper);
+  border-radius: 999px;
+}
+@media (max-width: 768px) {
+  #swipe-overlay .swipe-class-card { padding: 10px; }
+  #swipe-overlay .s-pill { padding: 6px; }
+}

@@ -22,3 +22,12 @@ test('missing attendance is unchecked and does not invent absences', () => {
   assert.equal(result.absent,0);
   assert.equal(result.firstUnchecked,'a');
 });
+test('distinct absent students and per-class score drilldowns', () => {
+  const classes = ['a','b'].map(id => ({id, students:[{id:'s',studentCode:'123'}],
+    attendance:{today:{s:'absent'}}, scores:{items:[{id:'i'}],marks:{}}}));
+  const result = context.studioTodaySummary([{classId:'x',period:1},{classId:'a',period:2}], classes, 'today');
+  assert.equal(result.absent,1);
+  assert.equal(result.firstPeriod,'a');
+  assert.equal(result.absentClasses.length,2);
+  assert.equal(result.scoreClasses.length,2);
+});
