@@ -190,9 +190,10 @@ function renderWebClassrooms() {
     // แตะตัวการ์ด = เปิดแฟ้มนักเรียนของห้องนั้น · เช็คชื่อยังเป็นปุ่ม action ชัดเจนด้านล่าง
     // เคยตัดปุ่มพวกนี้ออกไปให้การ์ดสะอาด แล้วพบว่าทำให้ต้องมีสถานะซ่อนคอยเดาปลายทางแทน
     // ซึ่งสับสนกว่ามาก รอบนี้เอากลับมาเป็นไอคอนล้วน เตี้ยกว่าปุ่มชุดเดิม
-    card.style.cssText = `padding:0;overflow:hidden;gap:0;cursor:pointer;--cc:${col.text};border-top:4px solid ${col.text};`;
+    card.style.cssText = `padding:0;gap:0;cursor:pointer;--cc:${col.text};${studioTileStyle(c.subject)};`;
     card.onclick = () => enterClassRoom(c.id);
     card.innerHTML = `
+      <div class="studio-class-art" aria-hidden="true"></div>
       <div style="padding:16px 18px;display:flex;align-items:flex-start;gap:8px;">
         <div style="flex:1;min-width:0;">
           <strong style="font-size:1.05rem;font-weight:700;display:flex;align-items:center;gap:9px;line-height:1.2;"><span class="ck-class-dot" style="width:11px;height:11px;border-radius:50%;background:${col.text};flex-shrink:0;"></span>${c.subject}</strong>
