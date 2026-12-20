@@ -1,3 +1,17 @@
+// Shared subject artwork from the ClassKru subject sheet.
+function studioSubjectTile(subject) {
+  const name = String(subject || '');
+  const index = /คอม|เทคโนโลยี|วิทยาการ/.test(name) ? 8 : /คณิต/.test(name) ? 1 : /ไทย/.test(name) ? 0 : /วิทย|ฟิสิกส์|เคมี|ชีว/.test(name) ? 2 :
+    /อังกฤษ|ภาษา/.test(name) ? 3 : /สังคม|ประวัติ|ภูมิ/.test(name) ? 4 :
+    /สุขศึกษา|พลศึกษา/.test(name) ? 5 : /ดนตรี|ศิลปะ/.test(name) ? 6 : /เกษตร/.test(name) ? 7 : 1;
+  return { x: (index % 3) * 50, y: Math.floor(index / 3) * 50 };
+}
+
+function studioTileStyle(subject) {
+  const tile = studioSubjectTile(subject);
+  return '--tile-x:' + tile.x + '%;--tile-y:' + tile.y + '%';
+}
+
 function buildDashboardScheduleSlots(date) {
   return getTimetableEntriesForDay(date.getDay())
     .map(t => {
@@ -52,6 +66,30 @@ function escapeHomeHtml(value) {
 function renderHomeInsights(options) {
   const holder = document.getElementById('home-insight-list');
   if (!holder) return;
+  const aside = holder.closest('.home-insight-card');
+  if (aside) {
+    let rooms = aside.querySelector('.studio-quick-rooms');
+    if (!rooms) {
+      rooms = document.createElement('section');
+      rooms.className = 'studio-quick-rooms';
+      aside.prepend(rooms);
+    }
+    rooms.innerHTML = '<h3>ห้องเรียนของฉัน</h3><button type="button" class="studio-all-rooms">ดูทั้งหมด →</button>';
+    rooms.querySelector('button').onclick = () => navigateToWebScreen('classrooms');
+    (appState.classes || []).slice(0, 6).forEach(c => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'studio-room-link';
+      const art = document.createElement('span');
+      art.className = 'studio-subject-art';
+      art.style.cssText = studioTileStyle(c.subject);
+      const label = document.createElement('span');
+      label.textContent = (c.subject || '') + ' · ' + (c.className || '');
+      button.append(art, label);
+      button.onclick = () => enterClassRoom(c.id);
+      rooms.append(button);
+    });
+  }
   const dateKey = options.dateKey;
   const viewSlots = options.viewSlots || [];
   const unchecked = options.unchecked || [];
@@ -209,7 +247,7 @@ function renderWebDashboard() {
     const upcoming = currentSlots.find(t => nowMin < t.startMin);
     if (ongoing) {
       const roomColor = getClassColor(ongoing.classId).text;
-      nextArea.innerHTML = `<div class="home-next-card is-ongoing" onclick="openSwipeAttendance('${ongoing.classId}', getNowDate());">
+      nextArea.innerHTML = `<div class="home-next-card is-ongoing" style="${studioTileStyle(ongoing.subject)}" onclick="openSwipeAttendance('${ongoing.classId}', getNowDate());">
         <div class="next-tag">วันนี้ · กำลังสอนขณะนี้ · ${ongoing.slotStart}–${ongoing.slotEnd} น.</div>
         <div class="next-subject">${ongoing.subject} <span><i class="home-room-dot" style="background:${roomColor};"></i>${ongoing.className}</span></div>
         <div class="next-meta">คาบ ${ongoing.period} · เปิดเช็กชื่อได้ทันทีจากตรงนี้</div>
@@ -217,7 +255,7 @@ function renderWebDashboard() {
       </div>`;
     } else if (upcoming) {
       const roomColor = getClassColor(upcoming.classId).text;
-      nextArea.innerHTML = `<div class="home-next-card is-upcoming" onclick="openSwipeAttendance('${upcoming.classId}', getNowDate());">
+      nextArea.innerHTML = `<div class="home-next-card is-upcoming" style="${studioTileStyle(upcoming.subject)}" onclick="openSwipeAttendance('${upcoming.classId}', getNowDate());">
         <div class="next-tag">วันนี้ · คาบถัดไป · ${upcoming.slotStart}–${upcoming.slotEnd} น.</div>
         <div class="next-subject">${upcoming.subject} <span><i class="home-room-dot" style="background:${roomColor};"></i>${upcoming.className}</span></div>
         <div class="next-meta">คาบ ${upcoming.period} · เริ่มในอีก ${upcoming.startMin - nowMin} นาที</div>
@@ -293,6 +331,7 @@ function renderWebDashboard() {
     else if (isPast) { dotClass = 'absent'; badgeHtml = `<span class="home-schedule-badge" style="background:var(--color-absent-bg);color:var(--color-absent);">!</span>`; }
 
     const row = document.createElement('div');
+    row.style.cssText = studioTileStyle(t.subject);
     row.className = 'home-schedule-row' + (isOngoing ? ' is-now' : '');
     // hover = สีประจำห้อง, กดแล้วเปิดเช็คชื่อของวันที่กำลังดู
     row.style.setProperty('--row-hover', getClassColor(t.classId).bg);

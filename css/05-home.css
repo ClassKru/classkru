@@ -655,3 +655,146 @@
   .home-schedule-time { min-width: 48px; font-size: 0.78rem; }
   .home-calendar-popup { width: 280px; left: 0; right: auto; }
 }
+
+/* Studio surfaces are confined to Home and My Classrooms. */
+.main-content:has(#web-screen-dashboard:not([style*="display: none"])),
+.main-content:has(#web-screen-classrooms:not([style*="display: none"])) {
+  background: var(--studio-ground);
+}
+.main-content:has(#web-screen-dashboard:not([style*="display: none"])) .app-background-decor,
+.main-content:has(#web-screen-classrooms:not([style*="display: none"])) .app-background-decor { display: none; }
+.main-content:has(#web-screen-dashboard:not([style*="display: none"])) .app-header,
+.main-content:has(#web-screen-classrooms:not([style*="display: none"])) .app-header {
+  position: relative;
+  background: var(--studio-paper);
+  border: 0;
+  padding: 24px clamp(16px, 3vw, 44px) 10px;
+}
+.main-content:has(#web-screen-dashboard:not([style*="display: none"])) .app-header-eyebrow,
+.main-content:has(#web-screen-classrooms:not([style*="display: none"])) .app-header-eyebrow { display: none; }
+.main-content:has(#web-screen-dashboard:not([style*="display: none"])) .app-title-container h2,
+.main-content:has(#web-screen-classrooms:not([style*="display: none"])) .app-title-container h2 {
+  color: var(--studio-ink);
+  font-size: clamp(1.7rem, 3vw, 2.5rem);
+  font-weight: 800;
+  text-decoration: underline;
+  text-decoration-color: #ff633d;
+  text-underline-offset: 8px;
+  text-decoration-thickness: 3px;
+}
+.main-content:has(#web-screen-dashboard:not([style*="display: none"])) .app-content,
+.main-content:has(#web-screen-classrooms:not([style*="display: none"])) .app-content {
+  background: var(--studio-paper);
+  padding: 20px clamp(16px, 3vw, 44px) 32px;
+}
+#web-screen-dashboard .home-hero-card,
+#web-screen-dashboard .home-next-card,
+#web-screen-dashboard .home-date-card,
+#web-screen-dashboard .home-schedule-card,
+#web-screen-dashboard .home-insight-card,
+#web-screen-classrooms .ck-class-card {
+  background: var(--studio-paper) !important;
+  border: 1px solid var(--studio-line);
+  border-radius: 22px;
+  box-shadow: none !important;
+  color: var(--studio-ink);
+}
+#web-screen-dashboard .home-hero-card { padding: 12px; gap: 14px; }
+#web-screen-dashboard .home-date-card { min-width: 110px; min-height: 100px; }
+#web-screen-dashboard .home-next-card {
+  position: relative;
+  padding: 20px;
+  min-height: 140px;
+}
+#web-screen-dashboard .home-next-card[style*="--tile"] {
+  padding-right: 34%;
+  background-image: url("/assets/studio-phase1/subjects-core.jpg") !important;
+  background-image: none !important;
+}
+#web-screen-dashboard .home-next-card[style*="--tile"]::after {
+  content: "";
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  bottom: 10px;
+  width: 30%;
+  border-radius: 14px;
+  background: url("/assets/studio-phase1/subjects-core.jpg") var(--tile-x) var(--tile-y) / 300% 300%;
+}
+#web-screen-dashboard .next-action-btn,
+#web-screen-classrooms #btn-add-class-header {
+  border-radius: 999px;
+  background: var(--studio-pill);
+  color: var(--studio-paper);
+  border: 0;
+}
+#web-screen-dashboard .home-dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(230px, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+#web-screen-dashboard .home-schedule-row {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--studio-line);
+}
+#web-screen-dashboard .home-insight-card { padding: 16px; }
+.studio-quick-rooms { display: grid; gap: 8px; }
+.studio-quick-rooms h3 { color: var(--studio-ink); margin: 0; font-size: 1.15rem; }
+.studio-all-rooms { justify-self: start; border: 0; background: transparent; color: var(--studio-muted); cursor: pointer; }
+.studio-room-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  border: 0;
+  border-bottom: 1px solid var(--studio-line);
+  background: transparent;
+  color: var(--studio-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.studio-subject-art, .studio-class-art {
+  background: url("/assets/studio-phase1/subjects-core.jpg") var(--tile-x, 50%) var(--tile-y, 0%) / 300% 300%;
+}
+.studio-subject-art { width: 48px; height: 42px; flex: none; border-radius: 10px; }
+#web-screen-dashboard .home-schedule-subject::before {
+  content: "";
+  width: 40px;
+  height: 36px;
+  flex: none;
+  border-radius: 8px;
+  background: url("/assets/studio-phase1/subjects-core.jpg") var(--tile-x, 50%) var(--tile-y, 0%) / 300% 300%;
+}
+#web-screen-classrooms .class-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+#web-screen-classrooms .ck-class-card { overflow: hidden; }
+.studio-class-art { height: 115px; margin: 8px 8px 0; border-radius: 14px; }
+#web-screen-classrooms .ck-class-actions {
+  border-top: 1px solid var(--studio-line);
+  background: transparent;
+}
+#web-screen-classrooms .ck-class-actions button { min-height: 44px; }
+#web-screen-dashboard button:focus-visible, #web-screen-classrooms button:focus-visible,
+.sidebar button:focus-visible, .mobile-bottom-nav button:focus-visible {
+  outline: 3px solid var(--studio-muted);
+  outline-offset: 2px;
+}
+@media (max-width: 1100px) {
+  #web-screen-classrooms .class-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 768px) {
+  #web-screen-dashboard .home-dashboard-grid,
+  #web-screen-classrooms .class-cards-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #web-screen-dashboard .home-hero-card { grid-template-columns: minmax(0, 1fr); }
+  #web-screen-dashboard .home-date-card { min-height: 60px; }
+  #web-screen-dashboard .home-next-card { padding: 14px; }
+  #web-screen-dashboard .home-next-card[style*="--tile"] { padding-right: 30%; }
+  .studio-class-art { height: 105px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #web-screen-dashboard *, #web-screen-classrooms * { scroll-behavior: auto; transition-duration: .01ms; animation-duration: .01ms; }
+}

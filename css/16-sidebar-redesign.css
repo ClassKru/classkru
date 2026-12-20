@@ -230,3 +230,56 @@ html.dark-mode .sidebar-menu .nav-item.active i {
 /* Keep the workspace clear of the repeated title/date bar on every app screen. */
 #app-header { display: none; }
 .app-background-decor { inset: 0; }
+
+/* Studio navigation */
+html:not(.dark-mode):not(.eye-care-mode) {
+  --studio-paper: #fafafa;
+  --studio-ground: #eeeeef;
+  --studio-ink: #222833;
+  --studio-pill: #181d25;
+  --studio-line: #dedfe2;
+  --studio-muted: #626b77;
+}
+html.dark-mode {
+  --studio-paper: var(--bg-card);
+  --studio-ground: var(--bg-app);
+  --studio-ink: var(--text-main);
+  --studio-pill: var(--primary);
+  --studio-line: var(--border-color);
+  --studio-muted: var(--text-muted);
+}
+html.eye-care-mode {
+  --studio-paper: var(--bg-card);
+  --studio-ground: var(--bg-app);
+  --studio-ink: var(--text-main);
+  --studio-pill: #373329;
+  --studio-line: var(--border-color);
+  --studio-muted: var(--text-muted);
+}
+@media (min-width: 769px) {
+  .sidebar, .sidebar:hover, .sidebar:has(:focus-visible), .sidebar.is-click-collapsed {
+    background: var(--studio-ground);
+    box-shadow: none;
+  }
+  .sidebar .sidebar-menu .nav-item {
+    min-height: 48px;
+    border-radius: 14px;
+    color: var(--studio-muted);
+  }
+  .sidebar .sidebar-menu .nav-item > span {
+    opacity: 1;
+    transform: none;
+    clip-path: none;
+  }
+  .sidebar .sidebar-menu .nav-item.active {
+    background: var(--studio-paper);
+    color: var(--studio-ink);
+    border-color: transparent;
+  }
+  .sidebar .sidebar-menu .nav-item.active::before { display: none; }
+  .sidebar .sidebar-menu .nav-item.active i { color: inherit; }
+}
+@media (max-width: 768px) {
+  .mobile-bottom-nav { background: var(--studio-paper); border-color: var(--studio-line); }
+  .mobile-bottom-nav .mob-nav-btn.active { color: var(--studio-ink); }
+}
