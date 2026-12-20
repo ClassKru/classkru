@@ -21,3 +21,8 @@ test('studio surfaces retain existing classroom actions and responsive navigatio
   assert.match(read('css/16-sidebar-redesign.css'), /eye-care-mode/);
   assert.ok(fs.statSync(path.join(__dirname, '../assets/studio-phase1/subjects-core.jpg')).size > 0);
 });
+test('date labels use theme ink on the studio paper surface at every width', () => {
+  const css = read('css/05-home.css');
+  assert.match(css, /#web-screen-dashboard \.home-date-card :is\(\.home-day-name, \.home-date-big, \.home-year\)\s*\{\s*color: var\(--studio-ink\)/);
+  assert.match(css, /#web-screen-dashboard \.home-date-card \.home-year\s*\{\s*color: var\(--studio-muted\)/);
+});

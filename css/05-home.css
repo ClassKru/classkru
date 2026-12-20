@@ -798,3 +798,9 @@
 @media (prefers-reduced-motion: reduce) {
   #web-screen-dashboard *, #web-screen-classrooms * { scroll-behavior: auto; transition-duration: .01ms; animation-duration: .01ms; }
 }
+
+/* The mobile calendar card uses the same paper surface as desktop. */
+#web-screen-dashboard .home-date-card :is(.home-day-name, .home-date-big, .home-year) {
+  color: var(--studio-ink);
+}
+#web-screen-dashboard .home-date-card .home-year { color: var(--studio-muted); }
