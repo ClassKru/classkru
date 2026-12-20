@@ -161,3 +161,13 @@
   height: 40px;
   padding: 4px;
 }
+
+/* Studio attendance matrix remains horizontally scrollable on small screens. */
+#web-screen-attendance .matrix-table th {
+  background: var(--studio-ground);
+  color: var(--studio-ink);
+}
+#web-screen-attendance .matrix-table td {
+  border-color: var(--studio-line);
+  color: var(--studio-ink);
+}

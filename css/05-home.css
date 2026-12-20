@@ -804,3 +804,45 @@
   color: var(--studio-ink);
 }
 #web-screen-dashboard .home-date-card .home-year { color: var(--studio-muted); }
+
+/* Today's actionable summaries */
+#web-screen-dashboard .home-insight-head {
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: var(--studio-ink);
+  line-height: 1.5;
+}
+#web-screen-dashboard .home-insight-item {
+  background: var(--studio-paper);
+  border: 1px solid var(--studio-line);
+  border-radius: 16px;
+  color: var(--studio-ink);
+  min-height: 64px;
+  text-align: left;
+}
+#web-screen-dashboard .home-insight-copy small { color: var(--studio-muted); }
+#web-screen-dashboard .home-insight-item:hover { border-color: var(--studio-muted); }
+
+#web-screen-dashboard .home-insight-item {
+  display: block;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 12px 14px;
+}
+#web-screen-dashboard .home-insight-item > summary {
+  display: block;
+  cursor: pointer;
+  list-style-position: inside;
+}
+#web-screen-dashboard .home-insight-item .home-insight-copy { display: inline-block; max-width: 100%; }
+#web-screen-dashboard .home-insight-item > button {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--studio-line);
+  border-radius: 12px;
+  background: var(--studio-paper);
+  color: var(--studio-ink);
+  text-align: left;
+  cursor: pointer;
+}

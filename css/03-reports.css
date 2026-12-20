@@ -274,3 +274,36 @@
   .settings-name-save { min-height: 40px; padding-inline: 10px; }
   .settings-row-note { margin-inline: 8px; }
 }
+
+/* Studio attendance reports */
+#web-screen-reports .report-tabs {
+  border-radius: 999px;
+  background: var(--studio-ground);
+  border: 1px solid var(--studio-line);
+  padding: 4px;
+}
+#web-screen-reports .report-tab-item { border-radius: 999px; min-height: 40px; }
+#web-screen-reports .report-tab-item.active {
+  background: var(--studio-pill);
+  color: var(--studio-paper);
+}
+#web-screen-reports .card {
+  background: var(--studio-paper);
+  border-color: var(--studio-line);
+  border-radius: 20px;
+  box-shadow: none;
+}
+#web-screen-reports .summary-pill { border-radius: 999px; }
+#web-screen-reports button:focus-visible { outline: 3px solid var(--studio-muted); outline-offset: 2px; }
+#web-screen-reports .rep-detail-header-card {
+  border-radius: 18px;
+  background: var(--studio-paper);
+  border-color: var(--studio-line);
+}
+#web-screen-reports .btn-back,
+#web-screen-reports .ck-hdr-action { border-radius: 999px; min-height: 40px; }
+#web-screen-reports .report-stat-item {
+  background: var(--studio-paper);
+  border-color: var(--studio-line);
+}
+#web-screen-reports .term-grid-header { background: var(--studio-ground); }
