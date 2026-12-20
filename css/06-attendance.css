@@ -1586,3 +1586,40 @@
 @media (min-width: 769px) {
   .swipe-schedule-warning { margin: 16px 24px 0; }
 }
+
+/* Studio attendance controls */
+#swipe-overlay .swipe-class-card,
+#swipe-desktop-view > .card,
+#web-screen-attendance > .card,
+#web-screen-students .rep-detail-header-card {
+  border: 1px solid var(--studio-line);
+  border-radius: 20px;
+  background: var(--studio-paper);
+  color: var(--studio-ink);
+  box-shadow: none;
+}
+#swipe-overlay :is(.swipe-mini-btn, .d-status-btn),
+#web-screen-students .student-card-icon-btn {
+  border-radius: 999px;
+}
+#web-screen-students .student-card {
+  background: var(--studio-paper);
+  border: 1px solid var(--studio-line);
+  border-radius: 18px;
+  color: var(--studio-ink);
+}
+#swipe-overlay button:focus-visible, #web-screen-students button:focus-visible {
+  outline: 3px solid var(--studio-muted);
+  outline-offset: 2px;
+}
+@media (max-width: 768px) {
+  #swipe-overlay .swipe-class-card { border-radius: 16px; }
+  #swipe-overlay .swipe-mini-btn { min-height: 40px; }
+}
+#swipe-desktop-view .d-student-row { border-bottom: 1px solid var(--studio-line); }
+#swipe-desktop-view .d-status-btn,
+#swipe-overlay .swipe-edit-status-btn {
+  border-radius: 999px;
+  min-height: 40px;
+}
+#web-screen-students .student-card-avatar { border-radius: 50%; }

@@ -63,86 +63,78 @@ function escapeHomeHtml(value) {
   })[ch]);
 }
 
-function renderHomeInsights(options) {
+// Read-only summaries for today's work, independent of the selected calendar day.
+function studioTodaySummary(slots, classes, dateKey) {
+  const seen = new Set();
+  const periods = slots.filter(slot => {
+    const key = JSON.stringify([slot.classId, slot.period]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const complete = periods.filter(slot => {
+    const c = classes.find(item => item.id === slot.classId);
+    const students = c?.students;
+    const marks = c?.attendance?.[dateKey];
+    return Array.isArray(students) && students.length > 0 &&
+      students.every(student => ['present','late','absent','leave'].includes(marks?.[student.id]));
+  });
+  let absent = 0, missingItems = 0, firstAbsent = null, firstScore = null;
+  classes.forEach(c => {
+    const students = Array.isArray(c.students) ? c.students : [];
+    const count = students.filter(s => c.attendance?.[dateKey]?.[s.id] === 'absent').length;
+    absent += count;
+    if (count && firstAbsent === null) firstAbsent = c.id;
+    const items = Array.isArray(c.scores?.items) ? c.scores.items : [];
+    items.forEach(item => {
+      if (!students.length) return;
+      const missing = students.some(s => {
+        const value = c.scores?.marks?.[item.id]?.[s.id];
+        return value == null || String(value).trim() === '' || !Number.isFinite(Number(value));
+      });
+      if (missing) {
+        missingItems++;
+        if (firstScore === null) firstScore = c.id;
+      }
+    });
+  });
+  const checked = new Set(complete);
+  return { total: periods.length, checked: complete.length,
+    unchecked: periods.length - complete.length,
+    firstPeriod: periods[0]?.classId ?? null,
+    firstUnchecked: periods.find(slot => !checked.has(slot))?.classId ?? null,
+    absent, firstAbsent, missingItems, firstScore };
+}
+
+function renderHomeInsights() {
   const holder = document.getElementById('home-insight-list');
   if (!holder) return;
-  const aside = holder.closest('.home-insight-card');
-  if (aside) {
-    let rooms = aside.querySelector('.studio-quick-rooms');
-    if (!rooms) {
-      rooms = document.createElement('section');
-      rooms.className = 'studio-quick-rooms';
-      aside.prepend(rooms);
-    }
-    rooms.innerHTML = '<h3>ห้องเรียนของฉัน</h3><button type="button" class="studio-all-rooms">ดูทั้งหมด →</button>';
-    rooms.querySelector('button').onclick = () => navigateToWebScreen('classrooms');
-    (appState.classes || []).slice(0, 6).forEach(c => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'studio-room-link';
-      const art = document.createElement('span');
-      art.className = 'studio-subject-art';
-      art.style.cssText = studioTileStyle(c.subject);
-      const label = document.createElement('span');
-      label.textContent = (c.subject || '') + ' · ' + (c.className || '');
-      button.append(art, label);
-      button.onclick = () => enterClassRoom(c.id);
-      rooms.append(button);
-    });
-  }
-  const dateKey = options.dateKey;
-  const viewSlots = options.viewSlots || [];
-  const unchecked = options.unchecked || [];
-  const nowMin = options.nowMin;
-  const scheduleIsToday = options.scheduleIsToday;
-
-  const absencesByClass = appState.classes.map(c => {
-    const att = (c.attendance || {})[dateKey] || {};
-    const absent = (c.students || []).filter(s => att[s.id] === 'absent').length;
-    return { classId: c.id, subject: c.subject, className: c.className, absent };
-  }).filter(item => item.absent > 0).sort((a, b) => b.absent - a.absent);
-
-  const ongoing = scheduleIsToday ? viewSlots.find(t => nowMin >= t.startMin && nowMin < t.endMin) : null;
-  const upcoming = scheduleIsToday ? viewSlots.find(t => nowMin < t.startMin) : null;
-  const items = [];
-
-  if (unchecked.length > 0) {
-    const target = unchecked[0];
-    items.push({
-      tone: 'warning',
-      icon: 'hgi-alert-02',
-      title: `ยังไม่ได้เช็กชื่อ ${unchecked.length} คาบ`,
-      detail: target ? `${target.subject} ${target.className} · แตะเพื่อเปิดเช็กชื่อ` : 'แตะเพื่อไปหน้าห้องเรียน',
-      action: target ? `openSwipeAttendance('${target.classId}', new Date('${dateKey}'))` : `navigateToWebScreen('classrooms')`
-    });
-  }
-
-  if (absencesByClass.length > 0) {
-    const totalAbsent = absencesByClass.reduce((sum, item) => sum + item.absent, 0);
-    absencesByClass.slice(0, 3).forEach((item) => {
-      items.push({
-        tone: 'danger',
-        icon: 'hgi-user-remove-01',
-        title: `${item.subject} ${item.className} ขาด ${item.absent} คน`,
-        detail: `รวมวันนี้ขาด ${totalAbsent} คน`,
-        action: `navigateToWebScreen('reports','${item.classId}')`
-      });
-    });
-  } else {
-    items.push({
-      tone: 'done',
-      icon: 'hgi-checkmark-circle-02',
-      title: 'ยังไม่มีนักเรียนขาดในข้อมูลวันนี้',
-      detail: 'หลังเช็กชื่อเสร็จ ระบบจะสรุปห้องที่ต้องติดตามให้ตรงนี้',
-      action: `navigateToWebScreen('reports')`
-    });
-  }
-
-  holder.innerHTML = items.slice(0, 4).map(item => `<button type="button" class="home-insight-item ${item.tone}" onclick="${item.action}">
-    <span class="home-insight-icon"><i class="hgi-stroke ${item.icon}"></i></span>
-    <span class="home-insight-copy"><strong>${escapeHomeHtml(item.title)}</strong><small>${escapeHomeHtml(item.detail)}</small></span>
-    <i class="hgi-stroke hgi-arrow-right-01 home-insight-arrow"></i>
-  </button>`).join('');
+  holder.closest('.home-insight-card')?.querySelector('.studio-quick-rooms')?.remove();
+  const head = holder.closest('.home-insight-card')?.querySelector('.home-insight-head');
+  if (head) head.textContent = 'สิ่งที่ครูต้องจัดการวันนี้';
+  const now = getNowDate();
+  const summary = studioTodaySummary(buildDashboardScheduleSlots(now), appState.classes || [], getTodayString(now));
+  const entries = [
+    ['เช็กชื่อแล้ว', summary.total ? summary.checked + ' / ' + summary.total + ' คาบ' : 'ไม่มีคาบสอนวันนี้', 'done', () => summary.firstPeriod != null ? openSwipeAttendance(summary.firstPeriod, now) : navigateToWebScreen('classrooms')],
+    ['ยังไม่ได้เช็กชื่อ', summary.total ? summary.unchecked + ' คาบ' : 'ไม่มีคาบสอนวันนี้', 'warning', () => summary.firstUnchecked != null ? openSwipeAttendance(summary.firstUnchecked, now) : navigateToWebScreen('classrooms')],
+    ['นักเรียนขาดวันนี้', summary.absent + ' คนที่มีบันทึก', 'danger', () => navigateToWebScreen(summary.firstAbsent != null ? 'reports' : 'classrooms', summary.firstAbsent ?? undefined)],
+    ['งานคะแนนที่ยังไม่ครบทุกคน', summary.missingItems + ' งาน', 'warning', () => navigateToWebScreen(summary.firstScore != null ? 'scores' : 'classrooms', summary.firstScore ?? undefined)]
+  ];
+  holder.replaceChildren();
+  entries.forEach(([title, detail, tone, action]) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'home-insight-item ' + tone;
+    const copy = document.createElement('span');
+    copy.className = 'home-insight-copy';
+    const strong = document.createElement('strong'), small = document.createElement('small');
+    strong.textContent = title;
+    small.textContent = detail;
+    copy.append(strong, small);
+    button.append(copy);
+    button.onclick = action;
+    holder.append(button);
+  });
 }
 
 function renderWebDashboard() {
