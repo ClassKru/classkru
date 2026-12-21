@@ -182,3 +182,14 @@
   .qr-score-result-actions { gap: 8px; }
   .qr-score-result-actions .btn { padding-inline: 10px; font-size: .92rem; }
 }
+
+.qr-score-head, .qr-score-picker-panel {
+  background: var(--studio-paper);
+  color: var(--studio-ink);
+  border-color: var(--studio-line);
+}
+.qr-score-sheet { border: 1px solid var(--studio-line); border-radius: 20px; }
+.qr-score-picker-trigger, .qr-score-close { border-radius: 14px; }
+.qr-score-setup-actions .btn { border-radius: 999px; }
+.qr-score-fields select:disabled { background: var(--studio-ground); color: var(--studio-muted); }
+.qr-score-overlay :is(button, input, select):focus-visible { outline: 3px solid var(--studio-muted); outline-offset: 2px; }

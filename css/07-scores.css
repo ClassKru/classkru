@@ -1970,3 +1970,145 @@ button.score-report-band-card:focus-visible { outline: 2px solid var(--primary);
 .ps-settings-error { color:var(--color-absent); font-size:.8rem; min-height:1em; }
 .ps-settings-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:14px; }
 @media (max-width:420px) { .ps-settings-fields { gap:6px; } .ps-settings-fields label { font-size:.75rem; } .ps-settings-fields input { padding-left:8px; padding-right:4px; } .ps-settings-actions .btn { flex:1; } }
+
+@media screen {
+/* Studio score workspace */
+#web-screen-scores .rep-detail-header-card,
+#web-screen-scores .score-focus-context,
+#web-screen-scores .score-matrix-scroll {
+  background: var(--studio-paper);
+  border: 1px solid var(--studio-line);
+  border-radius: 18px;
+  box-shadow: none;
+}
+.score-worktabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 24px;
+  background: var(--studio-ground);
+}
+.score-worktab {
+  border: 0;
+  border-radius: 999px;
+  min-height: 40px;
+  padding: 8px 16px;
+  color: var(--studio-muted);
+  background: transparent;
+  font-weight: 700;
+}
+.score-worktab.active, .score-worktab[aria-selected="true"] {
+  background: var(--studio-pill);
+  color: var(--studio-paper);
+}
+.score-matrix-scroll { overflow: auto; max-width: 100%; }
+.score-matrix-table {
+  background: var(--studio-paper);
+  color: var(--studio-ink);
+  font-variant-numeric: tabular-nums;
+}
+.score-matrix-table thead th { background: var(--studio-ground); color: var(--studio-ink); }
+.score-matrix-table tbody td { border-bottom: 1px solid var(--studio-line); }
+.score-matrix-table .score-cell-input {
+  min-height: 42px;
+  border: 1px solid var(--studio-line);
+  border-radius: 12px;
+  background: var(--studio-ground);
+  color: var(--studio-ink);
+  font-size: 1rem;
+  font-weight: 700;
+}
+.score-report-bar-section, .score-report-row,
+.score-report-distribution-summary {
+  background: var(--studio-paper);
+  border-color: var(--studio-line);
+  border-radius: 18px;
+  box-shadow: none;
+}
+#web-screen-scores :is(.btn, .btn-back, .ck-hdr-action) { border-radius: 999px; }
+#web-screen-scores :is(button, input, select):focus-visible,
+.score-report-student-dialog :is(button, input, select):focus-visible {
+  outline: 3px solid var(--studio-muted);
+  outline-offset: 2px;
+}
+@media (max-width: 768px) {
+  .score-worktabs { border-radius: 16px; }
+  .score-worktab { flex: 1 1 auto; padding: 8px 10px; }
+  .score-matrix-table .score-cell-input { min-height: 40px; }
+  .score-report-track { grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "label average" "meter meter"; gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .score-report *, .score-matrix-table * { animation-duration: .01ms; transition-duration: .01ms; }
+}
+@media screen {
+  .score-matrix-table .sc-c-no, .score-matrix-table .sc-c-code,
+  .score-matrix-table .sc-c-name { background: var(--studio-paper); }
+  .score-matrix-table thead :is(.sc-c-no,.sc-c-code,.sc-c-name) { background: var(--studio-ground); }
+  .score-matrix-table .score-cell-input { width: 76px; max-width: 100%; }
+  .score-quick-shell, .score-quick-head, .score-items-dashboard,
+  .score-report-student-dialog { border-radius: 18px; border-color: var(--studio-line); }
+  .score-quick-row { background: var(--studio-paper); border-color: var(--studio-line); }
+  .score-quick-input { background: var(--studio-ground); border-radius: 12px; }
+  .score-quick-input input { color: var(--studio-ink); }
+  .score-worktab.is-locked { opacity: .65; }
+  .score-focus-context { background: var(--studio-paper); color: var(--studio-ink); }
+  .score-matrix-table .sc-item-name-input:focus { background: var(--studio-paper); color: var(--studio-ink); }
+  .score-matrix-table .score-cell-input:focus { border-color: var(--studio-muted); }
+}
+
+}
+@media screen {
+  :is(#modal-score-item,#modal-score-settings,#modal-score-export) .bottom-sheet,
+  .score-report-student-dialog {
+    background: var(--studio-paper);
+    color: var(--studio-ink);
+    border: 1px solid var(--studio-line);
+    border-radius: 20px;
+  }
+  :is(#modal-score-item,#modal-score-settings,#modal-score-export) .modal-header {
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--studio-line);
+  }
+  :is(#modal-score-item,#modal-score-settings,#modal-score-export) .btn,
+  .score-report-student-dialog button { border-radius: 999px; }
+  :is(#modal-score-item,#modal-score-settings,#modal-score-export) .btn-primary {
+    background: var(--studio-pill);
+    color: var(--studio-paper);
+  }
+  :is(#modal-score-item,#modal-score-settings,#modal-score-export) :focus-visible {
+    outline: 3px solid var(--studio-muted);
+    outline-offset: 2px;
+  }
+}
+@media screen and (max-width: 768px) {
+  .score-matrix-scroll .score-matrix-table :is(.sc-c-no,.sc-c-code,.sc-c-name) {
+    position: static;
+    left: auto;
+  }
+  .score-matrix-scroll .score-matrix-table thead :is(.sc-c-no,.sc-c-code,.sc-c-name) {
+    position: static;
+    z-index: auto;
+  }
+  .score-matrix-scroll .score-matrix-table thead { top: 0; }
+  .score-matrix-scroll { scroll-padding-inline: 8px; }
+  .score-worktabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    border-radius: 999px;
+    scrollbar-width: thin;
+  }
+  .score-worktab { flex: 0 0 auto; white-space: nowrap; }
+  #main-app:has(#web-screen-scores:not([style*="display: none"])) {
+    position: relative;
+  }
+  #main-app:has(#web-screen-scores:not([style*="display: none"])) #classkru-ai-dock {
+    position: absolute;
+    top: 8px;
+    bottom: auto;
+    right: 8px;
+  }
+  #main-app:has(#web-screen-scores:not([style*="display: none"])) .app-header {
+    padding-top: 58px;
+  }
+}
