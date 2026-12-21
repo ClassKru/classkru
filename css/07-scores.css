@@ -2099,9 +2099,16 @@ button.score-report-band-card:focus-visible { outline: 2px solid var(--primary);
     scrollbar-width: thin;
   }
   .score-worktab { flex: 0 0 auto; white-space: nowrap; }
-  body:has(#web-screen-scores:not([style*="display: none"])) #help-fab {
-    bottom: 80px !important;
-    right: 8px !important;
+  #main-app:has(#web-screen-scores:not([style*="display: none"])) {
+    position: relative;
   }
-  body:has(.score-cell-input:focus) #help-fab { visibility: hidden !important; }
+  #main-app:has(#web-screen-scores:not([style*="display: none"])) #classkru-ai-dock {
+    position: absolute;
+    top: 8px;
+    bottom: auto;
+    right: 8px;
+  }
+  #main-app:has(#web-screen-scores:not([style*="display: none"])) .app-header {
+    padding-top: 58px;
+  }
 }
