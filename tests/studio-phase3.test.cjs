@@ -17,3 +17,9 @@ test('QR and PP5 styles retain disabled controls and print layout', () => {
   assert.match(read('css/pp5.css'), /@media print/);
   assert.match(read('css/pp5.css'), /@media screen/);
 });
+test('mobile matrix releases frozen identity columns and keeps tabs scrollable', () => {
+  const css = read('css/07-scores.css');
+  assert.match(css, /\.score-matrix-scroll \.score-matrix-table :is\(\.sc-c-no,\.sc-c-code,\.sc-c-name\)\s*\{\s*position: static/);
+  assert.match(css, /flex-wrap: nowrap;\s*overflow-x: auto/);
+  assert.match(css, /body:has\(\.score-cell-input:focus\) #help-fab/);
+});

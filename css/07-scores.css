@@ -2058,3 +2058,50 @@ button.score-report-band-card:focus-visible { outline: 2px solid var(--primary);
 }
 
 }
+@media screen {
+  :is(#modal-score-item,#modal-score-settings,#modal-score-export) .bottom-sheet,
+  .score-report-student-dialog {
+    background: var(--studio-paper);
+    color: var(--studio-ink);
+    border: 1px solid var(--studio-line);
+    border-radius: 20px;
+  }
+  :is(#modal-score-item,#modal-score-settings,#modal-score-export) .modal-header {
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--studio-line);
+  }
+  :is(#modal-score-item,#modal-score-settings,#modal-score-export) .btn,
+  .score-report-student-dialog button { border-radius: 999px; }
+  :is(#modal-score-item,#modal-score-settings,#modal-score-export) .btn-primary {
+    background: var(--studio-pill);
+    color: var(--studio-paper);
+  }
+  :is(#modal-score-item,#modal-score-settings,#modal-score-export) :focus-visible {
+    outline: 3px solid var(--studio-muted);
+    outline-offset: 2px;
+  }
+}
+@media screen and (max-width: 768px) {
+  .score-matrix-scroll .score-matrix-table :is(.sc-c-no,.sc-c-code,.sc-c-name) {
+    position: static;
+    left: auto;
+  }
+  .score-matrix-scroll .score-matrix-table thead :is(.sc-c-no,.sc-c-code,.sc-c-name) {
+    position: static;
+    z-index: auto;
+  }
+  .score-matrix-scroll .score-matrix-table thead { top: 0; }
+  .score-matrix-scroll { scroll-padding-inline: 8px; }
+  .score-worktabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    border-radius: 999px;
+    scrollbar-width: thin;
+  }
+  .score-worktab { flex: 0 0 auto; white-space: nowrap; }
+  body:has(#web-screen-scores:not([style*="display: none"])) #help-fab {
+    bottom: 80px !important;
+    right: 8px !important;
+  }
+  body:has(.score-cell-input:focus) #help-fab { visibility: hidden !important; }
+}
