@@ -488,6 +488,7 @@ function openStudioCoverEditor(id, trigger) {
   let selected = studioReadCover(room), reset = false, busy = false, sequence = 0;
   const dialog = document.createElement('dialog');
   dialog.className = 'studio-cover-dialog';
+  dialog.setAttribute('aria-label', 'เปลี่ยนปกห้องเรียน');
   const groups = [...new Set(STUDIO_COVERS.map(c => c[1]))];
   const labels = {thai:'ภาษาไทย',math:'คณิตศาสตร์',science:'วิทยาศาสตร์',language:'ภาษาต่างประเทศ',social:'สังคมศึกษา',health:'สุขศึกษาและพลศึกษา',art:'ศิลปะและดนตรี',career:'การงานอาชีพ',tech:'เทคโนโลยี'};
   dialog.innerHTML = `<header><h2>เปลี่ยนปกห้องเรียน</h2><button type="button" data-close>ปิด</button></header>

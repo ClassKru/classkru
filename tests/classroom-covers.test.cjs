@@ -18,3 +18,7 @@ test('reject invalid stored covers',()=>{
     assert.equal(ctx.studioValidCover(choice),false);
   assert.equal(ctx.studioValidCover({kind:'art',value:26}),true);
 });
+
+test('cover dialog has an accessible name',()=>{
+  assert.match(source,/dialog\.setAttribute\('aria-label', 'เปลี่ยนปกห้องเรียน'\)/);
+});
