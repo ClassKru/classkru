@@ -1624,11 +1624,8 @@
 }
 #web-screen-students .student-card-avatar { border-radius: 50%; }
 #swipe-overlay { background: var(--studio-ground); }
-#swipe-overlay .swipe-class-card {
-  margin: 12px clamp(12px, 3vw, 44px) 0;
-  padding: 14px 18px;
-  box-shadow: none;
-}
+/* Keep the shared header spacing from .swipe-class-card and its responsive rules. */
+#swipe-overlay .swipe-class-card { box-shadow: none; }
 #swipe-overlay :is(.btn-back, .ck-hdr-action, .d-status-btn, .swipe-mini-btn) {
   border-radius: 999px;
 }
@@ -1646,6 +1643,5 @@
   border-radius: 999px;
 }
 @media (max-width: 768px) {
-  #swipe-overlay .swipe-class-card { padding: 10px; }
   #swipe-overlay .s-pill { padding: 6px; }
 }
