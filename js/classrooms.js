@@ -187,13 +187,14 @@ function renderWebClassrooms() {
     const col = getClassColor(c.id);
     const card = document.createElement('div');
     card.className = 'card ck-class-card';
+    card.dataset.studioRoom = String(c.id);
     // แตะตัวการ์ด = เปิดแฟ้มนักเรียนของห้องนั้น · เช็คชื่อยังเป็นปุ่ม action ชัดเจนด้านล่าง
     // เคยตัดปุ่มพวกนี้ออกไปให้การ์ดสะอาด แล้วพบว่าทำให้ต้องมีสถานะซ่อนคอยเดาปลายทางแทน
     // ซึ่งสับสนกว่ามาก รอบนี้เอากลับมาเป็นไอคอนล้วน เตี้ยกว่าปุ่มชุดเดิม
     card.style.cssText = `padding:0;gap:0;cursor:pointer;--cc:${col.text};${studioTileStyle(c.subject)};`;
     card.onclick = () => enterClassRoom(c.id);
     card.innerHTML = `
-      <div class="studio-class-art" aria-hidden="true"></div>
+      <div class="studio-class-art" aria-hidden="true">${studioRoomCoverMarkup(c)}</div>
       <div style="padding:16px 18px;display:flex;align-items:flex-start;gap:8px;">
         <div style="flex:1;min-width:0;">
           <strong style="font-size:1.05rem;font-weight:700;display:flex;align-items:center;gap:9px;line-height:1.2;"><span class="ck-class-dot" style="width:11px;height:11px;border-radius:50%;background:${col.text};flex-shrink:0;"></span>${c.subject}</strong>
@@ -222,16 +223,19 @@ function toggleClassMenu(ev, classId) {
   const wasFor = existing ? existing.dataset.for : null;
   closeClassMenu();
   if (wasFor === classId) return; // กดปุ่มเดิมซ้ำ = ปิด
-  const r = ev.currentTarget.getBoundingClientRect();
+  const trigger = ev.currentTarget;
+  const r = trigger.getBoundingClientRect();
   const menu = document.createElement('div');
   menu.id = 'ck-class-menu';
   menu.className = 'ck-class-menu';
   menu.dataset.for = classId;
   menu.innerHTML = `
+    <button class="studio-cover-menu"><i class="hgi-stroke hgi-image-01"></i><span>เปลี่ยนภาพปก</span></button>
     <button onclick="closeClassMenu();openClassModal('${classId}')"><i class="hgi-stroke hgi-pencil-edit-02"></i><span>แก้ไข</span></button>
     <button onclick="closeClassMenu();triggerDirectClassExcelImport('${classId}')"><i class="hgi-stroke hgi-file-import"></i><span>นำเข้า นร.</span></button>
     <button onclick="closeClassMenu();viewWebClassReport('${classId}')"><i class="hgi-stroke hgi-pie-chart"></i><span>สถิติ</span></button>
     <button class="danger" onclick="closeClassMenu();deleteClassById('${classId}')"><i class="hgi-stroke hgi-delete-02"></i><span>ลบ</span></button>`;
+  menu.querySelector(".studio-cover-menu").onclick = () => { closeClassMenu(); openStudioCoverEditor(classId, trigger); };
   document.body.appendChild(menu);
   menu.style.top = (r.bottom + window.scrollY + 6) + 'px';
   menu.style.left = (r.right + window.scrollX - menu.offsetWidth) + 'px';
@@ -407,3 +411,142 @@ function showWebClassReport(classId) {
 }
 
 // ==================== WEB STUDENTS ====================
+
+// Covers are local presentation preferences. Never attach them to classroom data.
+const STUDIO_COVERS = [
+  ['ภาษาไทย','thai'],['คณิตศาสตร์','math'],['วิทยาศาสตร์','science'],
+  ['ภาษาอังกฤษ','language'],['สังคมศึกษา','social'],['พลศึกษา','health'],
+  ['ดนตรี','art'],['เกษตร','career'],['วิทยาการคำนวณ','tech'],
+  ['วรรณคดี','thai'],['เรขาคณิต','math'],['เคมี','science'],
+  ['ภาษาต่างประเทศ','language'],['ภูมิศาสตร์','social'],['สุขศึกษา','health'],
+  ['ศิลปะ','art'],['การงานอาชีพ','career'],['เทคโนโลยี','tech'],
+  ['ภาษาไทยและวรรณกรรม','thai'],['คณิตศาสตร์','math'],['ชีววิทยา','science'],
+  ['ภาษาอังกฤษ','language'],['ประวัติศาสตร์','social'],['พลศึกษา','health'],
+  ['ดนตรีไทย','art'],['การงานและเกษตร','career'],['คอมพิวเตอร์','tech']
+];
+const STUDIO_COLORS = ['#a7d5fa','#9cdecb','#ffdf91','#ffb597','#f8bdd4','#cbbcf6','#3b6aca','#147665','#d56741','#7152b1','#e2e5e9','#25324a'];
+function studioCoverKey(account, room) {
+  return account && room != null ? 'classkru.room-cover.v1:' + JSON.stringify([String(account),String(room)]) : null;
+}
+function studioCoverAccount() {
+  return typeof relationalTeacherIdValue !== 'undefined' ? relationalTeacherIdValue : '';
+}
+function studioReadCover(room) {
+  const key = studioCoverKey(studioCoverAccount(),room.id);
+  if (!key) return null;
+  try {
+    const choice = JSON.parse(localStorage.getItem(key));
+    return studioValidCover(choice) ? choice : null;
+  } catch { return null; }
+}
+function studioValidCover(choice) {
+  return !!choice && (choice.kind === 'art' && Number.isInteger(choice.value) && choice.value >= 0 && choice.value < STUDIO_COVERS.length ||
+    choice.kind === 'color' && /^#[0-9a-f]{6}$/i.test(choice.value) ||
+    choice.kind === 'photo' && typeof choice.value === 'string' && choice.value.length <= 300000 && /^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(choice.value));
+}
+function studioCoverArt(index) {
+  const sheet = ['core','world','life'][Math.floor(index / 9)];
+  const col = index % 3, row = Math.floor(index % 9 / 3);
+  const y = sheet === 'world' ? [0.9,47.6,96.8][row] : row * 50;
+  return '<span class="studio-cover-art sheet-' + sheet + '" style="--cover-x:' + col*50 + '%;--cover-y:' + y + '%"></span>';
+}
+function studioRoomCoverMarkup(room) {
+  const choice = studioReadCover(room);
+  if (choice?.kind === 'color') return '<span class="studio-cover-color" style="background:' + choice.value + '"></span>';
+  if (choice?.kind === 'photo') return '<img class="studio-cover-photo" alt="" src="' + choice.value + '">';
+  const fallback = studioSubjectTile(room.subject);
+  const index = choice?.kind === 'art' ? choice.value : Math.round(fallback.y/50)*3 + Math.round(fallback.x/50);
+  return studioCoverArt(index);
+}
+async function studioReadPhoto(file) {
+  if (!file || !['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 10*1024*1024)
+    throw Error('เลือก JPG, PNG หรือ WebP ไม่เกิน 10 MB');
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    if (!image.naturalWidth || !image.naturalHeight) throw Error('อ่านภาพไม่ได้');
+    const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+    if (!ctx) throw Error('ลดขนาดภาพไม่ได้');
+    for (const limit of [1280,960,720,480]) {
+      const scale = Math.min(1,limit/Math.max(image.naturalWidth,image.naturalHeight));
+      canvas.width = Math.max(1,Math.round(image.naturalWidth*scale));
+      canvas.height = Math.max(1,Math.round(image.naturalHeight*scale));
+      ctx.fillStyle = '#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(image,0,0,canvas.width,canvas.height);
+      const value = canvas.toDataURL('image/jpeg',.72);
+      if (studioValidCover({kind:'photo',value})) return value;
+    }
+    throw Error('ลดขนาดภาพไม่ได้');
+  } finally { URL.revokeObjectURL(url); }
+}
+function openStudioCoverEditor(id, trigger) {
+  const room = appState.classes.find(c => c.id === id), account = studioCoverAccount();
+  const key = studioCoverKey(account,id);
+  if (!room || !key) { showToast('กรุณาเข้าสู่ระบบเพื่อเปลี่ยนปก','warning'); return; }
+  let selected = studioReadCover(room), reset = false, busy = false, sequence = 0;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'studio-cover-dialog';
+  const groups = [...new Set(STUDIO_COVERS.map(c => c[1]))];
+  const labels = {thai:'ภาษาไทย',math:'คณิตศาสตร์',science:'วิทยาศาสตร์',language:'ภาษาต่างประเทศ',social:'สังคมศึกษา',health:'สุขศึกษาและพลศึกษา',art:'ศิลปะและดนตรี',career:'การงานอาชีพ',tech:'เทคโนโลยี'};
+  dialog.innerHTML = `<header><h2>เปลี่ยนปกห้องเรียน</h2><button type="button" data-close>ปิด</button></header>
+    <div class="studio-cover-preview"></div>
+    <nav aria-label="ประเภทปก"><button data-tab="art">ภาพปก</button><button data-tab="color">สีพื้น</button><button data-tab="photo">รูปจากเครื่อง</button></nav>
+    <section data-panel="art"><label>กรองตามวิชา <select class="studio-cover-filter"><option value="">ทุกวิชา</option>${groups.map(g=>'<option value="'+g+'">'+labels[g]+'</option>').join('')}</select></label>
+    <div class="studio-cover-gallery">${STUDIO_COVERS.map(([name,g],i)=>'<button type="button" data-art="'+i+'" data-group="'+g+'" aria-label="'+name+'">'+studioCoverArt(i)+'<span>'+name+'</span></button>').join('')}</div></section>
+    <section data-panel="color"><div class="studio-cover-colors">${STUDIO_COLORS.map(c=>'<button type="button" data-color="'+c+'" style="background:'+c+'" aria-label="สี '+c+'"></button>').join('')}</div><label>เลือกสีเอง <input type="color" value="#a7d5fa"></label></section>
+    <section data-panel="photo"><label>JPG, PNG หรือ WebP ไม่เกิน 10 MB <input type="file" accept="image/jpeg,image/png,image/webp"></label><p>เก็บในเบราว์เซอร์นี้เท่านั้น</p></section>
+    <p class="studio-cover-status" role="status"></p><footer><button type="button" data-reset>ใช้ปกเริ่มต้น</button><button type="button" data-close>ยกเลิก</button><button type="button" data-save>บันทึกปก</button></footer>`;
+  document.body.append(dialog);
+  const preview = dialog.querySelector('.studio-cover-preview'), status = dialog.querySelector('.studio-cover-status');
+  const save = dialog.querySelector('[data-save]');
+  function paint() {
+    preview.innerHTML = selected?.kind === 'art' ? studioCoverArt(selected.value) :
+      selected?.kind === 'color' ? '<span class="studio-cover-color" style="background:'+selected.value+'"></span>' :
+      selected?.kind === 'photo' ? '<img alt="ตัวอย่างปก" src="'+selected.value+'">' : studioRoomCoverMarkup({...room,id:''});
+    save.disabled = busy;
+    dialog.querySelectorAll('[data-art],[data-color]').forEach(b => b.setAttribute('aria-pressed',
+      String(selected?.kind === 'art' && b.dataset.art != null && selected.value === Number(b.dataset.art) ||
+      selected?.kind === 'color' && selected.value === b.dataset.color)));
+  }
+  function tab(kind) {
+    sequence++; busy = false;
+    dialog.querySelectorAll('[data-panel]').forEach(el => el.hidden = el.dataset.panel !== kind);
+    dialog.querySelectorAll('[data-tab]').forEach(el => el.setAttribute('aria-pressed',String(el.dataset.tab === kind)));
+    status.textContent = ''; paint();
+  }
+  dialog.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.hasAttribute('data-close')) dialog.close();
+    else if (b.dataset.tab) tab(b.dataset.tab);
+    else if (b.dataset.art != null) { selected={kind:'art',value:Number(b.dataset.art)}; reset=false; paint(); }
+    else if (b.dataset.color) { selected={kind:'color',value:b.dataset.color}; reset=false; paint(); }
+    else if (b.hasAttribute('data-reset')) { selected=null; reset=true; status.textContent='เลือกปกเริ่มต้นแล้ว'; paint(); }
+    else if (b === save && !busy) {
+      if (studioCoverAccount() !== account) { status.textContent='บัญชีเปลี่ยนแล้ว กรุณาเปิดใหม่'; return; }
+      try {
+        if (reset || !selected) localStorage.removeItem(key);
+        else if (studioValidCover(selected)) localStorage.setItem(key,JSON.stringify(selected));
+        else return;
+      } catch { status.textContent='บันทึกไม่ได้ โปรดตรวจพื้นที่จัดเก็บ'; return; }
+      document.querySelectorAll('.ck-class-card').forEach(card => {
+        if (card.dataset.studioRoom === String(id)) card.querySelector('.studio-class-art').innerHTML=studioRoomCoverMarkup(room);
+      });
+      dialog.close();
+    }
+  });
+  dialog.querySelector('.studio-cover-filter').onchange = e => {
+    dialog.querySelectorAll('[data-group]').forEach(b => b.hidden=!!e.target.value && b.dataset.group!==e.target.value);
+  };
+  dialog.querySelector('[type=color]').oninput = e => { selected={kind:'color',value:e.target.value}; reset=false; paint(); };
+  dialog.querySelector('[type=file]').onchange = async e => {
+    const file=e.target.files[0]; if (!file) return;
+    const token=++sequence; busy=true; status.textContent='กำลังเตรียมรูป…'; paint();
+    try { const value=await studioReadPhoto(file); if (token!==sequence) return; selected={kind:'photo',value}; reset=false; status.textContent='พร้อมบันทึก'; }
+    catch (error) { if (token===sequence) status.textContent=error.message; }
+    finally { if (token===sequence) { busy=false; paint(); } }
+  };
+  dialog.addEventListener('close',()=>{ sequence++; dialog.remove(); trigger?.focus(); },{once:true});
+  tab(selected?.kind || 'art'); dialog.showModal();
+}
