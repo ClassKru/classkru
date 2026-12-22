@@ -232,7 +232,7 @@ function toggleClassMenu(ev, classId) {
   menu.innerHTML = `
     <button class="studio-cover-menu"><i class="hgi-stroke hgi-image-01"></i><span>เปลี่ยนภาพปก</span></button>
     <button onclick="closeClassMenu();openClassModal('${classId}')"><i class="hgi-stroke hgi-pencil-edit-02"></i><span>แก้ไข</span></button>
-    <button onclick="closeClassMenu();triggerDirectClassExcelImport('${classId}')"><i class="hgi-stroke hgi-file-import"></i><span>นำเข้า นร.</span></button>
+    <button onclick="closeClassMenu();triggerDirectClassExcelImport('${classId}')"><i class="hgi-stroke hgi-file-import"></i><span>นำเข้ารายชื่อ</span></button>
     <button onclick="closeClassMenu();viewWebClassReport('${classId}')"><i class="hgi-stroke hgi-pie-chart"></i><span>สถิติ</span></button>
     <button class="danger" onclick="closeClassMenu();deleteClassById('${classId}')"><i class="hgi-stroke hgi-delete-02"></i><span>ลบ</span></button>`;
   menu.querySelector(".studio-cover-menu").onclick = () => { closeClassMenu(); openStudioCoverEditor(classId, trigger); };

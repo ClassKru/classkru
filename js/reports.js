@@ -682,16 +682,11 @@ let directExcelTourSuspended = false;
 let directStudentImportDraft = null;
 
 function triggerDirectClassExcelImport(classId) {
-  directImportTargetClassId = classId;
-  directExcelTourSuspended = typeof Tour !== 'undefined' && Tour && typeof Tour.suspend === 'function'
-    ? Tour.suspend()
-    : false;
-  const instruction = document.querySelector('#modal-direct-excel .bottom-sheet > p');
-  if (instruction) instruction.textContent = 'อัปโหลดไฟล์ Excel หรือ CSV ได้เลย ระบบจะช่วยหาแถวหัวตารางและจับคู่คอลัมน์ให้ จากนั้นตรวจตัวอย่างก่อนยืนยันนำเข้า';
-  document.getElementById('modal-direct-excel').classList.add('show');
+  return openSmartRosterImport(classId);
 }
 
 function closeDirectExcelModal() {
+  invalidateSmartRosterImport();
   document.getElementById('modal-direct-excel').classList.remove('show');
   clearDirectStudentImportDraft();
   if (directExcelTourSuspended && typeof Tour !== 'undefined' && Tour && typeof Tour.resume === 'function') {
@@ -1074,3 +1069,180 @@ function confirmTimetableExcelImport() {
 // ==========================================
 
 // ========== SWIPE CALENDAR PICKER ==========
+
+// Smart roster import stays in the existing direct import modal.
+let smartRosterSession = 0;
+let smartRoster = null;
+const smartFields = { no:'เลขที่', code:'รหัสนักเรียน', title:'คำนำหน้า', fullName:'ชื่อ-นามสกุลรวม', firstName:'ชื่อ', lastName:'นามสกุล' };
+const smartDigits = s => String(s ?? '').replace(/[๐-๙]/g, c => String(c.charCodeAt(0)-3664));
+const smartEl = id => document.getElementById(id);
+function invalidateSmartRosterImport() { smartRosterSession++; smartRoster = null; }
+function openSmartRosterImport(id) {
+  invalidateSmartRosterImport();
+  const room = appState.classes.find(c => c.id === id);
+  if (!room) return showToast('ไม่พบห้องเรียน', 'warning');
+  directImportTargetClassId = id;
+  directExcelTourSuspended = typeof Tour !== 'undefined' && Tour && typeof Tour.suspend === 'function' ? Tour.suspend() : false;
+  const modal = smartEl('modal-direct-excel');
+  const sheet = modal.querySelector('.bottom-sheet');
+  sheet.classList.add('smart-roster');
+  smartRoster = { id, stage:0, tab:'file', rows:[], sheets:[], token:smartRosterSession };
+  smartRender();
+  modal.classList.add('show');
+}
+function smartRender() {
+  const state = smartRoster;
+  if (!state) return;
+  const room = appState.classes.find(c => c.id === state.id);
+  const sheet = smartEl('modal-direct-excel').querySelector('.bottom-sheet');
+  const esc = escapeReportHtml;
+  sheet.classList.toggle('smart-review', state.stage === 1);
+  sheet.innerHTML = `<div class="smart-head"><div><small>ClassKru · Smart Import</small><h3>${state.stage ? 'ตรวจสอบรายชื่อ' : 'นำเข้ารายชื่อ'}</h3></div><button class="btn btn-text" aria-label="ปิด" onclick="closeDirectExcelModal()">✕</button></div>
+    <div class="smart-destination">ห้องเรียนปลายทาง <strong>${esc(room ? room.subject+' · '+room.className+' · '+(room.academicYear||'') : 'ไม่พบห้อง')}</strong></div><div id="smart-body"></div>`;
+  const body = smartEl('smart-body');
+  if (!state.stage) {
+    body.innerHTML = `<p>เลือกไฟล์หรือวางรายชื่อเพื่อตรวจสอบก่อนบันทึก</p>
+      <div class="smart-tabs"><button class="btn" id="smart-file-tab">ไฟล์ Excel / CSV</button><button class="btn" id="smart-paste-tab">คัดลอกแล้ววาง</button></div>
+      <div id="smart-file-panel"><div class="smart-drop" id="smart-drop"><strong>ลากไฟล์รายชื่อมาวางที่นี่</strong><small> .xlsx / .csv · ไม่เกิน 5 MB</small><button class="btn btn-primary" id="smart-pick">เลือกไฟล์รายชื่อ</button><input hidden id="smart-file" type="file" accept=".xlsx,.csv"></div>
+      <button class="btn" onclick="downloadStudentsTemplate()">ดาวน์โหลดเทมเพลต</button></div>
+      <div id="smart-paste-panel"><textarea id="smart-text" class="form-control" placeholder="วางรายชื่อหรือตารางจาก Excel"></textarea><button class="btn btn-primary" id="smart-parse">ตรวจรายชื่อ</button></div><p id="smart-error" role="status"></p>`;
+    const tab = t => { state.tab=t; smartEl('smart-file-panel').hidden=t!=='file'; smartEl('smart-paste-panel').hidden=t!=='paste'; smartEl('smart-file-tab').setAttribute('aria-pressed',t==='file'); smartEl('smart-paste-tab').setAttribute('aria-pressed',t==='paste'); };
+    smartEl('smart-file-tab').onclick=()=>tab('file'); smartEl('smart-paste-tab').onclick=()=>tab('paste');
+    smartEl('smart-pick').onclick=()=>smartEl('smart-file').click();
+    smartEl('smart-file').onchange=e=>{if(e.target.files[0]) smartLoad(e.target.files[0]); e.target.value='';};
+    const drop=smartEl('smart-drop');
+    drop.ondragover=e=>{e.preventDefault();drop.classList.add('dragover');};
+    drop.ondragleave=()=>drop.classList.remove('dragover');
+    drop.ondrop=e=>{e.preventDefault();drop.classList.remove('dragover');if(e.dataTransfer.files.length===1) smartLoad(e.dataTransfer.files[0]);};
+    smartEl('smart-parse').onclick=()=>{smartRosterSession++;try { smartBegin([{name:'ข้อความ',grid:smartParse(smartEl('smart-text').value)}]); } catch(e){smartError(e.message);} };
+    tab(state.tab);
+  } else smartReviewRender(body, state);
+}
+function smartError(message) { const el=smartEl('smart-error'); if(el) el.textContent=message; else showToast(message,'warning'); }
+function smartParse(raw) {
+  const s=String(raw).replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').trimEnd();
+  if(!s.trim() || s.length>1000000) throw Error('กรุณาวางข้อมูลไม่เกิน 1 MB');
+  const sep=s.includes('\t')?'\t':s.includes(',')?',':s.includes(';')?';':null;
+  if(!sep) return s.split('\n').map(l=>{const m=l.trim().match(/^([\d๐-๙]+)[.)]\s*(.+)$/);return m?m.slice(1):[l.trim()];});
+  const grid=[[]];let quote=false,cell='';
+  for(let i=0;i<=s.length;i++){const c=s[i];if(c==='"'){if(quote&&s[i+1]==='"'){cell+='"';i++;}else quote=!quote;}
+    else if(i===s.length||(!quote&&(c===sep||c==='\n'))){grid.at(-1).push(cell);cell='';if(c==='\n')grid.push([]);}
+    else cell+=c;}
+  if(quote) throw Error('เครื่องหมายคำพูดไม่ครบ');
+  return grid;
+}
+async function smartLoad(file) {
+  const state=smartRoster, token=++smartRosterSession;
+  if(!state) return;
+  try {
+    if(!/\.(xlsx|csv)$/i.test(file.name)||file.size>5242880) throw Error('เลือก .xlsx หรือ .csv ไม่เกิน 5 MB');
+    smartError('กำลังอ่านไฟล์…');
+    const buf=await file.arrayBuffer();
+    if(token!==smartRosterSession||smartRoster!==state) return;
+    let sheets;
+    if(/\.csv$/i.test(file.name)) {
+      let raw;try{raw=new TextDecoder('utf-8',{fatal:true}).decode(buf);}catch{raw=new TextDecoder('windows-874').decode(buf);}
+      sheets=[{name:file.name,grid:smartParse(raw)}];
+    } else {
+      if(typeof XLSX==='undefined') throw Error('เครื่องมือ Excel ยังไม่พร้อม');
+      const wb=XLSX.read(buf,{type:'array',cellFormula:false});
+      sheets=wb.SheetNames.map(name=>({name,grid:XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,raw:false,defval:''})}));
+    }
+    smartBegin(sheets);
+  } catch(e){if(token===smartRosterSession) smartError(e.message);}
+}
+function smartBegin(sheets) {
+  if(!smartRoster) return;
+  sheets=sheets.filter(s=>s.grid.some(r=>r.some(v=>String(v).trim())));
+  if(!sheets.length || sheets.some(s=>s.grid.length>3000||s.grid.some(r=>r.length>256))) throw Error('ไม่พบข้อมูลหรือตารางใหญ่เกินไป');
+  smartRoster.sheets=sheets;smartRoster.stage=1;
+  const best=ClassKruStudentImport.selectBestSheet(sheets.map(s=>({...s,...ClassKruStudentImport.detectTable(s.grid)})));
+  smartRoster.index=Math.max(0,sheets.findIndex(s=>s.name===best?.name));
+  smartChoose();
+}
+function smartChoose() {
+  const s=smartRoster, grid=s.sheets[s.index].grid;
+  s.pendingName=false;
+  const t=ClassKruStudentImport.detectTable(grid);
+  s.headers=t.headerRow>=0?t.headers:null;
+  s.map={...t.mapping};
+  if(t.headerRow>=0) {
+    const header=grid[t.headerRow]||[];
+    const nickname=v=>/ชื่อเล่น|nickname|nick name/i.test(String(v));
+    if(nickname(header[s.map.firstName])) delete s.map.firstName;
+    if(nickname(header[s.map.fullName])) delete s.map.fullName;
+    if(s.map.fullName==null && s.map.firstName==null) s.pendingName=true;
+  }
+  s.start=t.headerEndRow>=0?t.headerEndRow+2:1;
+  s.pending=!!s.pendingName || t.headerRow<0 || grid[ t.headerRow ]?.filter(v=>/ชื่อ|name/i.test(String(v))).length>1 && s.map.fullName!=null && s.map.firstName!=null;
+  s.rows=[];smartRender();
+}
+function smartReviewRender(body,s) {
+  const esc=escapeReportHtml, grid=s.sheets[s.index].grid, width=Math.max(...grid.map(r=>r.length));
+  body.innerHTML=`<div class="smart-review-tools"><label>ชีต <select id="smart-sheet" class="form-control">${s.sheets.map((v,i)=>`<option value="${i}" ${i===s.index?'selected':''}>${esc(v.name)}</option>`).join('')}</select></label>
+    ${s.pending?'<p role="status" class="smart-map-warning">กรุณายืนยันคอลัมน์ชื่อและแถวเริ่มต้นก่อนตรวจรายชื่อ</p>':''}
+    <details ${s.pending?'open':''}><summary>จับคู่คอลัมน์และแถวเริ่มต้น</summary><div class="smart-map">
+    <label>เริ่มแถว <input id="smart-start" type="number" min="1" value="${s.start}"></label>
+    ${Object.entries(smartFields).map(([k,v])=>`<label>${v}<select data-smart-field="${k}" class="form-control"><option value="">ไม่ใช้</option>${Array.from({length:width},(_,i)=>`<option value="${i}" ${s.map[k]===i?'selected':''}>${i+1} · ${esc(String(s.headers?.[i] || 'คอลัมน์ '+(i+1)))}</option>`).join('')}</select></label>`).join('')}</div><button class="btn" id="smart-apply">ใช้การจับคู่</button></details></div>
+    <div class="smart-summary"><strong id="smart-count"></strong><button class="btn" id="smart-filter">ดูรายการมีปัญหา</button></div><div id="smart-rows"></div>
+    <div class="smart-actions"><button class="btn" id="smart-back">เปลี่ยนข้อมูล</button><button class="btn btn-primary" id="smart-confirm">ยืนยันนำเข้า</button></div>`;
+  smartEl('smart-sheet').onchange=e=>{s.index=+e.target.value;smartChoose();};
+  smartEl('smart-back').onclick=()=>{smartRosterSession++;s.stage=0;smartRender();};
+  smartEl('smart-apply').onclick=()=>{const map={};body.querySelectorAll('[data-smart-field]').forEach(el=>{if(el.value!=='')map[el.dataset.smartField]=+el.value;});
+    const start=+smartEl('smart-start').value;
+    if(!Number.isInteger(start)||start<1||start>grid.length||map.fullName==null&&map.firstName==null||new Set(Object.values(map)).size!==Object.values(map).length) return showToast('ตรวจการจับคู่คอลัมน์และแถวเริ่มต้น','warning');
+    s.map=map;s.start=start;s.pending=false;smartPopulate();smartRender();};
+  body.querySelector('details').oninput=()=>{s.pending=true;smartEl('smart-confirm').disabled=true;};
+  smartEl('smart-filter').onclick=()=>{s.filter=!s.filter;smartPaintRows();};
+  smartEl('smart-confirm').onclick=smartConfirm;
+  if(!s.rows.length&&!s.pending) smartPopulate();
+  smartPaintRows();
+}
+function smartPopulate() {
+  const s=smartRoster,m=s.map;
+  s.rows=s.sheets[s.index].grid.slice(s.start-1).filter(r=>r.some(v=>String(v).trim())).map(r=>{
+    const get=k=>m[k]==null?'':String(r[m[k]]??'').trim();
+    return {name:[get('title'),get('fullName')||get('firstName'),get('fullName')?'':get('lastName')].filter(Boolean).join(' '),code:get('code'),no:smartDigits(get('no')),skip:false};
+  });
+  const used=new Set(s.rows.map(r=>smartDigits(r.no)));let n=1;
+  for(const r of s.rows) if(!r.no){while(used.has(String(n)))n++;r.no=String(n++);used.add(r.no);}
+}
+function smartValidate() {
+  const s=smartRoster, room=appState.classes.find(c=>c.id===s.id);
+  const nos=new Set((room?.students||[]).map(r=>Number(r.no))), codes=new Set((room?.students||[]).map(r=>String(r.studentCode||'').trim().toLowerCase()).filter(Boolean));
+  const names=new Set((room?.students||[]).map(r=>String(r.name||'').trim().replace(/\s+/g,' ')));
+  for(const r of s.rows){r.error='';if(r.skip)continue;
+    const no=+smartDigits(r.no),code=r.code.trim().toLowerCase(),name=r.name.trim().replace(/\s+/g,' ');
+    if(!/\p{L}/u.test(name)||/^(รวม|หมายเหตุ|ชื่อ.?นามสกุล|total)/i.test(name)||/^(ด\.ช\.|ด\.ญ\.|เด็กชาย|เด็กหญิง|นาย|นาง|นางสาว)$/.test(name)||/^[=+@-]/.test(name)) r.error='ตรวจชื่อ';
+    else if(!/^\d+$/.test(smartDigits(r.no))||!Number.isSafeInteger(no)||no<1||no>9999) r.error='ตรวจเลขที่';
+    else if(/^[=+@-]|^\d{13}$/.test(code)) r.error='ตรวจรหัส';
+    else if(nos.has(no)||code&&codes.has(code)||!code&&names.has(name))r.error='ข้อมูลซ้ำ';
+    else {nos.add(no);if(code)codes.add(code);names.add(name);}
+  }
+  return room;
+}
+function smartPaintRows() {
+  const s=smartRoster, host=smartEl('smart-rows'),esc=escapeReportHtml;
+  if(!host)return;
+  smartValidate();
+  host.innerHTML=s.rows.map((r,i)=>s.filter&&!r.error?'':`<div class="smart-row ${r.error?'issue':''}"><input aria-label="เลขที่" data-i="${i}" data-k="no" value="${esc(r.no)}" ${r.skip?'disabled':''}><input aria-label="รหัส" data-i="${i}" data-k="code" value="${esc(r.code)}" ${r.skip?'disabled':''}><input aria-label="ชื่อ" data-i="${i}" data-k="name" value="${esc(r.name)}" ${r.skip?'disabled':''}><button data-skip="${i}">${r.skip?'นำกลับ':'ข้าม'}</button><small>${esc(r.error)}</small></div>`).join('');
+  host.oninput=e=>{const el=e.target;if(el.dataset.k){s.rows[+el.dataset.i][el.dataset.k]=el.value;smartUpdateStatus();}};
+  host.onclick=e=>{if(e.target.dataset.skip!=null){const r=s.rows[+e.target.dataset.skip];r.skip=!r.skip;smartPaintRows();}};
+  smartUpdateStatus();
+}
+function smartUpdateStatus() {
+  const s=smartRoster,room=smartValidate(), bad=s.rows.filter(r=>r.error).length, ready=s.rows.filter(r=>!r.skip&&!r.error).length;
+  smartEl('smart-count').textContent='พร้อม '+ready+' คน · ต้องตรวจ '+bad+' คน';
+  smartEl('smart-confirm').disabled=s.pending||!room||!!bad||!ready;
+  smartEl('smart-confirm').textContent='ยืนยันนำเข้า '+ready+' คน';
+  smartEl('smart-rows').querySelectorAll('.smart-row').forEach(el=>{const i=+el.querySelector('[data-i]').dataset.i;el.classList.toggle('issue',!!s.rows[i].error);el.querySelector('small').textContent=s.rows[i].error;});
+}
+function smartConfirm() {
+  const s=smartRoster;if(!s||s.pending)return;
+  const room=smartValidate();if(!room||s.rows.some(r=>r.error))return smartPaintRows();
+  const rows=s.rows.filter(r=>!r.skip);if(!rows.length)return;
+  for(const r of rows) room.students.push({id:'s_'+Date.now()+Math.random().toString(36).slice(2,7),name:r.name.trim().replace(/\s+/g,' '),no:+smartDigits(r.no),studentCode:r.code.trim(),score:0,comment:''});
+  saveState();renderWebClassrooms();
+  if(typeof renderWebStudents==='function') renderWebStudents();
+  refreshSwipeIfOpen();closeDirectExcelModal();showToast('นำเข้าสำเร็จ '+rows.length+' คน','success');
+}
