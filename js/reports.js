@@ -1164,6 +1164,7 @@ function smartChoose() {
   const s=smartRoster, grid=s.sheets[s.index].grid;
   s.pendingName=false;
   const t=ClassKruStudentImport.detectTable(grid);
+  s.headers=t.headerRow>=0?t.headers:null;
   s.map={...t.mapping};
   if(t.headerRow>=0) {
     const header=grid[t.headerRow]||[];
@@ -1179,9 +1180,10 @@ function smartChoose() {
 function smartReviewRender(body,s) {
   const esc=escapeReportHtml, grid=s.sheets[s.index].grid, width=Math.max(...grid.map(r=>r.length));
   body.innerHTML=`<div class="smart-review-tools"><label>ชีต <select id="smart-sheet" class="form-control">${s.sheets.map((v,i)=>`<option value="${i}" ${i===s.index?'selected':''}>${esc(v.name)}</option>`).join('')}</select></label>
+    ${s.pending?'<p role="status" class="smart-map-warning">กรุณายืนยันคอลัมน์ชื่อและแถวเริ่มต้นก่อนตรวจรายชื่อ</p>':''}
     <details ${s.pending?'open':''}><summary>จับคู่คอลัมน์และแถวเริ่มต้น</summary><div class="smart-map">
     <label>เริ่มแถว <input id="smart-start" type="number" min="1" value="${s.start}"></label>
-    ${Object.entries(smartFields).map(([k,v])=>`<label>${v}<select data-smart-field="${k}" class="form-control"><option value="">ไม่ใช้</option>${Array.from({length:width},(_,i)=>`<option value="${i}" ${s.map[k]===i?'selected':''}>${i+1} · ${esc(String(grid.find(r=>r[i])?.[i]||''))}</option>`).join('')}</select></label>`).join('')}</div><button class="btn" id="smart-apply">ใช้การจับคู่</button></details></div>
+    ${Object.entries(smartFields).map(([k,v])=>`<label>${v}<select data-smart-field="${k}" class="form-control"><option value="">ไม่ใช้</option>${Array.from({length:width},(_,i)=>`<option value="${i}" ${s.map[k]===i?'selected':''}>${i+1} · ${esc(String(s.headers?.[i] || 'คอลัมน์ '+(i+1)))}</option>`).join('')}</select></label>`).join('')}</div><button class="btn" id="smart-apply">ใช้การจับคู่</button></details></div>
     <div class="smart-summary"><strong id="smart-count"></strong><button class="btn" id="smart-filter">ดูรายการมีปัญหา</button></div><div id="smart-rows"></div>
     <div class="smart-actions"><button class="btn" id="smart-back">เปลี่ยนข้อมูล</button><button class="btn btn-primary" id="smart-confirm">ยืนยันนำเข้า</button></div>`;
   smartEl('smart-sheet').onchange=e=>{s.index=+e.target.value;smartChoose();};
@@ -1240,5 +1242,7 @@ function smartConfirm() {
   const room=smartValidate();if(!room||s.rows.some(r=>r.error))return smartPaintRows();
   const rows=s.rows.filter(r=>!r.skip);if(!rows.length)return;
   for(const r of rows) room.students.push({id:'s_'+Date.now()+Math.random().toString(36).slice(2,7),name:r.name.trim().replace(/\s+/g,' '),no:+smartDigits(r.no),studentCode:r.code.trim(),score:0,comment:''});
-  saveState();renderWebClassrooms();refreshSwipeIfOpen();closeDirectExcelModal();showToast('นำเข้าสำเร็จ '+rows.length+' คน','success');
+  saveState();renderWebClassrooms();
+  if(typeof renderWebStudents==='function') renderWebStudents();
+  refreshSwipeIfOpen();closeDirectExcelModal();showToast('นำเข้าสำเร็จ '+rows.length+' คน','success');
 }

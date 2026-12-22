@@ -573,3 +573,13 @@ const DAY_TINT = {
   4: { bg:'#ffedd5', text:'#c2410c' }, // พฤหัสบดี ส้ม
   5: { bg:'#dbeafe', text:'#1d4ed8' }, // ศุกร์ ฟ้า
 };
+// Keep the existing desktop import button and its action.
+function labelStudentRosterImportButton() {
+  const button = document.getElementById('btn-students-import-excel');
+  if (!button) return;
+  for (const node of button.childNodes) {
+    if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) node.textContent = ' นำเข้ารายชื่อ';
+  }
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', labelStudentRosterImportButton);
+else labelStudentRosterImportButton();

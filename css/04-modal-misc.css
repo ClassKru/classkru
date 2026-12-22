@@ -225,10 +225,20 @@ body.modal-open {
 .smart-row.issue { border-color:var(--primary); }
 .smart-row small { grid-column:1/-1; color:var(--text-muted); }
 .smart-actions { position:sticky; bottom:0; background:var(--bg-card); padding:10px 0; }
+#modal-direct-excel .smart-roster,
+#modal-direct-excel .smart-roster * { box-sizing:border-box; }
+#modal-direct-excel .smart-roster { min-width:0; overflow-x:hidden; }
+#smart-body,.smart-review-tools,.smart-review-tools details,.smart-map,
+.smart-map label,.smart-review-tools label,.smart-row { min-width:0; max-width:100%; }
+#modal-direct-excel .smart-roster select,
+#modal-direct-excel .smart-roster input,
+#modal-direct-excel .smart-roster textarea { min-width:0; max-width:100%; }
+.smart-map select,.smart-review-tools select { width:100%; }
+.smart-map-warning { color:var(--text-main); background:var(--primary-light); padding:10px; border-radius:10px; }
 @media(max-width:600px) {
  #modal-direct-excel .smart-roster,#modal-direct-excel .smart-roster.smart-review { width:100%; height:100dvh; max-height:100dvh; max-width:100%; border-radius:0; padding:16px; }
  .smart-map { grid-template-columns:repeat(2,minmax(0,1fr)); }
- .smart-row { grid-template-columns:1fr 1fr auto; }
+ .smart-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; }
  .smart-row input:nth-child(3) { grid-column:1/3; grid-row:2; }
  #smart-rows { max-height:50dvh; }
 }

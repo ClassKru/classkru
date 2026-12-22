@@ -25,3 +25,19 @@ test('mapping preserves leading zeros and excludes nickname when selected separa
   assert.equal(run('smartRoster.rows[0].code'),'00123');
   assert.equal(run('smartRoster.rows[0].name'),'มาลี');
 });
+test('sample school preamble and nickname do not replace the real name header',()=>{
+  const parser=require('../js/student-import.js');
+  const grid=[['โรงเรียนตัวอย่าง • ข้อมูลสมมติ'],['วิทยาศาสตร์ ป.5/1'],[],
+    ['เลขที่','รหัสนักเรียน','คำนำหน้า','ชื่อเล่น','ชื่อจริง','นามสกุล','คะแนน'],
+    ['1','00101','ด.ช.','กัน','กานต์','ใจดี','8']];
+  const table=parser.detectTable(grid);
+  assert.equal(table.headerRow,3);
+  assert.equal(table.mapping.firstName,4);
+  assert.equal(table.headers[4],'ชื่อจริง');
+  assert.equal(parser.recordsFromTable(table)[0].name,'ด.ช. กานต์ ใจดี');
+});
+test('mobile mapping constrains intrinsic control widths',()=>{
+  const css=fs.readFileSync('css/04-modal-misc.css','utf8');
+  assert.match(css,/\.smart-map label[^\n]*min-width:0/);
+  assert.match(css,/\.smart-map select[^\n]*width:100%/);
+});
