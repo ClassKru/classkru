@@ -13,3 +13,11 @@ test('local assets and approved destinations',()=>{
   assert.match(css,/prefers-reduced-motion/);
   assert.doesNotMatch(css,/data:font/);
 });
+test('social footer uses decorative local icons and retains link protections',()=>{
+  for(const name of ['line','facebook','tiktok']) {
+    assert.ok(fs.existsSync('assets/landing-v2/'+name+'.svg'));
+    assert.match(html,new RegExp(name+'\\.svg" alt=""'));
+  }
+  assert.equal((html.match(/class="network"/g)||[]).length,3);
+  assert.match(css,/max-width:780px/);
+});

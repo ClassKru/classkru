@@ -155,3 +155,16 @@ html{background:white}.copy{pointer-events:auto}.intro nav,.intro footer{display
 @media(max-width:360px){.actions .btn{padding-inline:10px}.benefits{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 @media(prefers-reduced-motion:reduce){a{transition:none}.btn:hover{transform:none}}
+
+/* Approved social footer */
+.intro footer{font-size:15px;align-items:center;gap:10px 30px;color:#515966}
+.intro footer a{display:inline-flex;align-items:center;justify-content:center;min-height:46px}
+.intro footer a.network{font-weight:600;color:var(--ink);gap:9px}
+.network img{display:block;flex:none}
+@media(max-width:780px){
+ .intro footer{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 0;font-size:14px;padding:18px 0 0}
+ .intro footer a.network{grid-row:1;flex-direction:column;gap:6px}
+ .network img{width:26px;height:26px}
+ .intro footer a:first-child{grid-column:1;grid-row:2}
+ .intro footer a:last-child{grid-column:2/4;grid-row:2}
+}
