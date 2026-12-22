@@ -2709,6 +2709,7 @@
     let teacherFormDirty = false;
 
     document.addEventListener('DOMContentLoaded', async () => {
+      if (new URLSearchParams(location.search).has('roster') || new URLSearchParams(location.search).get('mode') === 'roster') return;
       await initJoinBackend();
       const params = new URLSearchParams(location.search);
       const joinCode = params.get('join');
@@ -3895,5 +3896,8 @@
       await renderStudentView(activeCode);
     }
   </script>
+<link rel="stylesheet" href="css/qr-roster.css">
+  <script src="js/vendor/qrcode.min.js"></script>
+  <script src="js/qr-roster.js"></script>
 </body>
 </html>

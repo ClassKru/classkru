@@ -1,6 +1,17 @@
 // หน้าเพิ่มนักเรียนแบบแท็บใหม่จะเขียนรายชื่อเข้าที่เก็บข้อมูลเดียวกัน
 // อีเวนต์นี้ทำให้หน้าจัดการเดิมเห็นรายชื่อใหม่ทันทีโดยไม่ต้องรีเฟรชเอง
 window.addEventListener('storage', (event) => {
+  if (event.key === 'classkru_qr_roster_changed' && event.newValue) {
+    let signal;
+    try { signal = JSON.parse(event.newValue); } catch (_) { return; }
+    if (typeof relationalTeacherIdValue === 'undefined' || signal.teacherId !== relationalTeacherIdValue) return;
+    if (typeof forcePullRelationalState === 'function') {
+      forcePullRelationalState().then(ok => {
+        if (ok && typeof renderWebStudents === 'function') renderWebStudents();
+      }).catch(() => {});
+    }
+    return;
+  }
   if (event.key !== 'classkru_mobile_v4' || !event.newValue) return;
   try {
     appState = JSON.parse(event.newValue);
@@ -181,7 +192,7 @@ function toggleStudentsActionMenu(ev) {
   menu.innerHTML = `
     <button onclick="closeClassMenu();openStudentModal()"><i class="hgi-stroke hgi-user-add-01"></i><span>เพิ่มนักเรียน</span></button>
     <button onclick="closeClassMenu();openStudentQrCardsFromRoster()"><i class="hgi-stroke hgi-qr-code"></i><span>พิมพ์ QR นักเรียน</span></button>
-    <button disabled title="ฟีเจอร์นี้อยู่ระหว่างปรับปรุง"><i class="hgi-stroke hgi-user-add-01"></i><span>เพิ่มนักเรียนผ่านกิจกรรม (พักไว้ชั่วคราว)</span></button>
+    <button onclick="closeClassMenu();openClassJoinActivity()"><i class="hgi-stroke hgi-user-add-01"></i><span>เพิ่มนักเรียนด้วย QR</span></button>
     <button class="student-menu-import-excel" onclick="closeClassMenu();triggerDirectClassExcelImport(currentClassId)"><i class="hgi-stroke hgi-google-sheet"></i><span>นำเข้ารายชื่อ</span></button>
     <button class="danger" onclick="closeClassMenu();deleteAllStudentsInClass(currentClassId)"><i class="hgi-stroke hgi-delete-02"></i><span>ลบทั้งหมด</span></button>`;
   document.body.appendChild(menu);
@@ -214,7 +225,7 @@ function openClassJoinActivity() {
     alert('กรุณาเลือกห้องเรียนก่อนเปิดกิจกรรมเพิ่มนักเรียน');
     return;
   }
-  const activityUrl = `join-activity.html?classId=${encodeURIComponent(currentClassId)}`;
+  const activityUrl = `join-activity.html?classId=${encodeURIComponent(currentClassId)}&mode=roster`;
   const activityTab = window.open(activityUrl, '_blank');
   if (!activityTab) window.location.href = activityUrl;
 }
@@ -583,3 +594,13 @@ function labelStudentRosterImportButton() {
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', labelStudentRosterImportButton);
 else labelStudentRosterImportButton();
+
+// The roster QR entry uses the existing button and handler.
+document.addEventListener('DOMContentLoaded', () => {
+  const button=document.getElementById('btn-students-join-activity');
+  if (!button) return;
+  for (const node of button.childNodes) {
+    if (node.nodeType===Node.TEXT_NODE && node.textContent.trim()) node.textContent=' เพิ่มนักเรียนด้วย QR';
+  }
+  button.title='เปิด QR รับรายชื่อนักเรียนในห้องนี้';
+});

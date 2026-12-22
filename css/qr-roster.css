@@ -1,0 +1,41 @@
+body.qr-roster-mode{--qr-primary:var(--primary,#1d9e75);--qr-pk:var(--pk,#0f6e56);--qr-bg:var(--bg,#f5f7fa);--qrr-card:var(--card,#fff);--qr-border:var(--border,#e8edf2);--qrr-muted:var(--muted,#64748b);--qr-text:var(--text,#0f172a)}
+body.qr-roster-mode > :not(#qr-roster-app):not(script):not(link){display:none!important}
+#qr-roster-app{font-family:Sarabun,sans-serif;color:var(--qr-text);min-height:100dvh;background:var(--qr-bg);padding:24px;box-sizing:border-box}
+#qr-roster-app *{box-sizing:border-box}
+#qr-roster-app h1,#qr-roster-app h2,#qr-roster-app p{margin:0}
+#qr-roster-app h1{font-size:clamp(23px,3vw,32px)}#qr-roster-app h2{font-size:21px}
+#qr-roster-app button,#qr-roster-app input,#qr-roster-app select{font:inherit;border:1px solid var(--qr-border);border-radius:12px;padding:10px 14px;background:var(--qrr-card);color:var(--qr-text);min-height:44px}
+#qr-roster-app button{cursor:pointer;font-weight:600}#qr-roster-app button:disabled{opacity:.55;cursor:default}
+#qr-roster-app button.primary{background:var(--qr-pk);border-color:var(--qr-pk);color:white}
+#qr-roster-app button:focus-visible,#qr-roster-app input:focus-visible{outline:2px solid var(--qr-primary);outline-offset:2px}
+#qr-roster-app .qrr-wrap{max-width:1120px;margin:auto}#qr-roster-app .qrr-head,#qr-roster-app .qrr-actions{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#qr-roster-app .qrr-grid{display:grid;grid-template-columns:minmax(260px, .8fr) minmax(0,1.2fr);gap:18px;margin-top:20px;align-items:start}
+#qr-roster-app .qrr-card{min-width:0;background:var(--qrr-card);border:1px solid var(--qr-border);border-radius:20px;padding:20px;box-shadow:var(--sh,0 1px 4px #0001)}
+#qr-roster-app .qrr-poster{text-align:center;background:var(--pbg,#f0fdf4)}
+#qr-roster-app .qrr-code{background:white;border-radius:18px;padding:14px;width:min(260px,100%);margin:16px auto;display:grid;place-items:center;aspect-ratio:1}
+#qr-roster-app .qrr-code img,#qr-roster-app .qrr-code canvas{max-width:100%;height:auto!important}
+#qr-roster-app .qrr-muted{color:var(--qrr-muted);font-size:14px}#qr-roster-app .qrr-room{color:var(--qr-pk);font-weight:700;overflow-wrap:anywhere}
+#qr-roster-app .qrr-row{padding:14px 0;border-bottom:1px solid var(--qr-border);display:grid;gap:8px;min-width:0}
+#qr-roster-app .qrr-fields{display:grid;grid-template-columns:minmax(0,1fr) 80px minmax(0,.65fr);gap:8px}
+#qr-roster-app label{display:grid;gap:5px;min-width:0;font-weight:600}#qr-roster-app input{width:100%;min-width:0}
+#qr-roster-app .qrr-note{font-size:14px;color:var(--qr-pk)}#qr-roster-app .qrr-error{color:var(--danger,#b42318);overflow-wrap:anywhere}
+#qr-roster-app .qrr-phone{max-width:460px;margin:4vh auto;display:grid;gap:14px}
+#qr-roster-app .qrr-chips{display:flex;flex-wrap:wrap;gap:6px}#qr-roster-app .qrr-chips button{min-height:36px;padding:6px 12px}
+#qr-roster-app .qrr-chips [aria-pressed=true]{background:var(--pbg,#f0fdf4);border-color:var(--qr-primary);color:var(--qr-pk)}
+#qr-roster-app .qrr-project{min-height:90dvh;display:grid;align-content:center;text-align:center;gap:14px}
+#qr-roster-app .qrr-project .qrr-code{width:min(58vh,85vw)}
+#qr-roster-app .qrr-footer{position:sticky;bottom:0;background:var(--qrr-card);padding:12px 0;z-index:2}
+@media(max-width:760px){#qr-roster-app{padding:12px}#qr-roster-app .qrr-grid{grid-template-columns:minmax(0,1fr)}#qr-roster-app .qrr-card{padding:14px}#qr-roster-app .qrr-fields{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#qr-roster-app .qrr-fields label:first-child{grid-column:1/-1}#qr-roster-app .qrr-footer{padding-bottom:calc(10px + env(safe-area-inset-bottom))}#qr-roster-app .qrr-actions button{flex:1}}
+#qr-roster-app .qrr-poster{background:linear-gradient(155deg,#def8ee,#e4f4ff);position:relative}
+#qr-roster-app .qrr-project .qrr-code{width:min(62vh,85vw);padding:clamp(16px,3vh,40px)}
+#qr-roster-app .qrr-code img,#qr-roster-app .qrr-code canvas{width:100%!important;max-width:100%;height:auto!important}
+#qr-roster-app .qrr-phone form{display:grid;gap:14px}
+#qr-roster-app .qrr-phone form button[type=submit]{width:100%;min-height:48px}
+#qr-roster-app label:has(input[type=checkbox]){display:block;font-size:14px}
+#qr-roster-app input[type=checkbox]{width:auto;min-height:0}
+#qr-roster-app .qrr-row>button{justify-self:start}
+#qr-roster-app .qrr-head{margin-bottom:12px}
+#qr-roster-app .qrr-footer .primary{background:var(--qr-text);border-color:var(--qr-text);width:100%}
+#qr-roster-app .qrr-phone{margin:4vh auto}
+#qr-roster-app .qrr-code{padding:clamp(22px,2vw,32px)}
+#qr-roster-app .qrr-project .qrr-code{padding:clamp(30px,5vh,70px)}
