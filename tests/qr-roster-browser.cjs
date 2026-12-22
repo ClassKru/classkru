@@ -23,7 +23,7 @@ async function main() {
     await db.exec(read('supabase/migrations/202612220001_qr_roster.sql'));
     await db.exec(read('supabase/tests/qr_roster.sql'));
     browser=await firefox.launch({headless:true});
-    let queue=Promise.resolve(), offline=false, late=false, joinCode='';
+    let queue=Promise.resolve(), offline=false, loseResponse=false, late=false, joinCode='';
     async function pageFor(teacher,width) {
       const page=await browser.newPage({viewport:{width,height:864}});
       await page.exposeFunction('mockRpc',(name,args)=>{
@@ -39,6 +39,10 @@ async function main() {
             }
             const sql='select public.'+name+'('+keys.map((k,i)=>k+'=> $'+(i+1)).join(',')+') as data';
             const result=await db.query(sql,Object.values(args).map(v=>v&&typeof v==='object'?JSON.stringify(v):v));
+            if (loseResponse && name==='qr_roster_submit') {
+              loseResponse=false;
+              return {data:null,error:{message:'response lost after commit'}};
+            }
             return {data:result.rows[0].data,error:null};
           } catch (_) { return {data:null,error:{message:'RPC failed'}}; }
         };
@@ -76,9 +80,15 @@ async function main() {
     offline=true;
     await student.locator('[type=submit]').click();
     await student.locator('[data-notice]').getByText('ยังดำเนินการไม่ได้',{exact:false}).waitFor();
-    offline=false;
+    offline=false; loseResponse=true;
+    await student.locator('[type=submit]').click();
+    await student.locator('[data-notice]').getByText('ยังดำเนินการไม่ได้',{exact:false}).waitFor();
+    await student.reload();
+    await student.getByText('ลองส่งชื่อเดิมอีกครั้ง').waitFor();
+    assert.equal(await student.locator('[name=code]').inputValue(),'00103');
     await student.locator('[type=submit]').click();
     await student.getByText('ส่งชื่อให้ครูแล้ว').waitFor();
+    assert.equal(await student.evaluate(()=>Object.keys(sessionStorage).filter(k=>k.startsWith('classkru_qr_pending:')).length),0);
     await teacher.locator('[data-field=name]').waitFor({timeout:10000});
     await teacher.reload();
     await teacher.locator('[data-field=name]').waitFor();

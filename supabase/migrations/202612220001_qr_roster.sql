@@ -27,7 +27,7 @@ revoke all on public.qr_roster_sessions, public.qr_roster_entries from public, a
 
 create function public.qr_roster_name_key(v text) returns text
 language sql immutable set search_path = pg_catalog, public as $$
-  select lower(regexp_replace(regexp_replace(btrim(coalesce(v,'')),
+  select lower(regexp_replace(regexp_replace(btrim(normalize(coalesce(v,''), NFKC)),
     '^((เด็กชาย|เด็กหญิง|นางสาว|นาย|นาง|ด[.]ช[.]|ด[.]ญ[.]|น[.]ส[.])[[:space:]]*)+', '', 'i'),
     '[[:space:]]+', '', 'g'))
 $$;

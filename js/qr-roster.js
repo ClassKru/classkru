@@ -11,7 +11,7 @@
   const aliases = {'ด.ช.':'เด็กชาย','ด.ญ.':'เด็กหญิง','น.ส.':'นางสาว','เด็กชาย':'เด็กชาย','เด็กหญิง':'เด็กหญิง','นางสาว':'นางสาว','นาย':'นาย','นาง':'นาง'};
   const prefixPattern = /^(เด็กชาย|เด็กหญิง|นางสาว|นาย|นาง|ด\.ช\.|ด\.ญ\.|น\.ส\.)\s*/u;
   function splitName(value) {
-    let name = String(value || '').normalize('NFKC').trim().replace(/\s+/gu,' ');
+    let name = String(value || '').trim().replace(/\s+/gu,' ');
     let prefix = '', match;
     while ((match = name.match(prefixPattern))) {
       if (!prefix) prefix = aliases[match[1]];
@@ -24,7 +24,7 @@
     const prefix = selected || parsed.prefix;
     return (prefix ? prefix + ' ' : '') + parsed.name;
   }
-  function nameKey(value) { return splitName(value).name.replace(/\s/gu,'').toLocaleLowerCase(); }
+  function nameKey(value) { return splitName(value).name.normalize('NFKC').replace(/\s/gu,'').toLocaleLowerCase(); }
   function cleanRow(row) {
     const name = fullName(row.name, '');
     const no = Number(row.student_no);
@@ -45,6 +45,41 @@
     url.search = ''; url.hash = ''; url.searchParams.set('roster',code);
     return url.href;
   }
+  // A pending request must reuse its original token even after a tab reload.
+  // Keep at most five short-lived records in this tab, never in shared local storage.
+  const pendingPrefix='classkru_qr_pending:';
+  const pendingTtl=60*60*1000;
+  function pendingSubmission(storage, code, value, now=Date.now()) {
+    if (!/^[a-f0-9]{32}$/.test(code)) throw Error('invalid QR');
+    const key=pendingPrefix+code;
+    const valid=r=>r && Number.isFinite(r.at) && r.at<=now && now-r.at<pendingTtl &&
+      r.payload && r.payload.p_code===code && /^[0-9a-f-]{36}$/i.test(r.payload.p_token) &&
+      typeof r.payload.p_name==='string' && Number.isInteger(r.payload.p_no) && typeof r.payload.p_student_code==='string';
+    if (value===null) { storage.removeItem(key); return null; }
+    const raw=storage.getItem(key);
+    if (raw) {
+      let saved;
+      try { saved=JSON.parse(raw); } catch (_) { throw Error('invalid pending submission'); }
+      if (valid(saved)) return saved.payload;
+      storage.removeItem(key);
+    }
+    if (!value) return null;
+    const keys=[];
+    for (let i=0;i<storage.length;i++) if (storage.key(i)?.startsWith(pendingPrefix)) keys.push(storage.key(i));
+    for (const other of keys) {
+      try {
+        const r=JSON.parse(storage.getItem(other));
+        if (!r || !Number.isFinite(r.at) || r.at>now || now-r.at>=pendingTtl) storage.removeItem(other);
+      } catch (_) { storage.removeItem(other); }
+    }
+    let count=0;
+    for (let i=0;i<storage.length;i++) if (storage.key(i)?.startsWith(pendingPrefix)) count++;
+    if (count>=5) throw Error('pending submission limit');
+    const record={at:now,payload:value};
+    if (!valid(record)) throw Error('invalid pending submission');
+    storage.setItem(key,JSON.stringify(record));
+    return value;
+  }
   function mount(win) {
     const doc = win.document, params = new URLSearchParams(win.location.search);
     const code = params.get('roster'), classId = params.get('classId');
@@ -58,7 +93,7 @@
       const el = app.querySelector('[data-notice]');
       if (el) { el.textContent = message; el.className = error ? 'qrr-error' : 'qrr-note'; }
     };
-    let displayed=new Map(), rounds=[], teacherId='', client, session=null, snapshot=null, busy=false, project=false, filter=false, drafts=new Map(), poll=null, stopped=false, studentToken='', studentPayload=null;
+    let displayed=new Map(), rounds=[], teacherId='', client, session=null, snapshot=null, busy=false, project=false, filter=false, drafts=new Map(), poll=null, stopped=false, studentPayload=null;
     function shell(content) {
       app.innerHTML = '<div class="qrr-wrap">'+content+'</div>';
     }
@@ -204,7 +239,7 @@
     function studentForm(info) {
       const choices=['ด.ช.','ด.ญ.','นาย','นางสาว'];
       shell('<section class="qrr-card qrr-phone"><h1>ส่งชื่อให้ครู</h1><p class="qrr-room">'+escape(room(info))+'</p>'+
-        (info.open?'<form id="qr-student-form"><p class="qrr-muted">คำนำหน้า (เลือกหรือพิมพ์เองได้)</p><div class="qrr-chips">'+choices.map(p=>'<button type="button" data-prefix="'+escape(p)+'" aria-pressed="false">'+escape(p)+'</button>').join('')+'</div>'+
+        (info.open?'<form id="qr-student-form"><p class="qrr-muted">คำนำหน้า (ไม่บังคับ เลือกหรือพิมพ์เองได้)</p><div class="qrr-chips">'+choices.map(p=>'<button type="button" data-prefix="'+escape(p)+'" aria-pressed="false">'+escape(p)+'</button>').join('')+'</div>'+
         '<label>ชื่อและนามสกุล<input name="name" required maxlength="100" autocomplete="name"></label>'+
         '<label>เลขที่<input name="no" required inputmode="numeric" pattern="[0-9]{1,4}"></label>'+
         '<label>รหัสนักเรียน (ถ้ามี)<input name="code" maxlength="40"></label><p role="status" data-notice></p><button class="primary" type="submit">ส่งชื่อให้ครู</button></form>':'<p>รอบนี้หยุดรับรายชื่อแล้ว กรุณาแจ้งคุณครู</p>')+'</section>');
@@ -212,7 +247,21 @@
     async function studentInit() {
       const info=await rpc('qr_roster_public',{p_code:code});
       if (!info) throw Error('ไม่พบรอบรับรายชื่อ กรุณาขอ QR ใหม่');
-      studentForm(info);
+      try { studentPayload=pendingSubmission(win.sessionStorage,code); }
+      catch (_) { throw Error('ไม่สามารถอ่านรายการส่งที่ค้างอยู่ กรุณาติดต่อครู'); }
+      studentForm({...info,open:info.open || !!studentPayload});
+      if (studentPayload) lockStudentForm();
+    }
+    function lockStudentForm() {
+      const form=app.querySelector('#qr-student-form');
+      if (!form) return;
+      form.elements.name.value=studentPayload.p_name;
+      form.elements.no.value=String(studentPayload.p_no);
+      form.elements.code.value=studentPayload.p_student_code;
+      form.querySelectorAll('input').forEach(x=>{x.readOnly=true;});
+      form.querySelectorAll('[data-prefix]').forEach(x=>{x.disabled=true;});
+      form.querySelector('[type=submit]').textContent='ลองส่งชื่อเดิมอีกครั้ง';
+      notice('ยังไม่ยืนยันการส่งครั้งก่อน กรุณาลองส่งรายการเดิมอีกครั้ง');
     }
     async function submitStudent(form) {
       const data=new FormData(form), raw=String(data.get('name')||'');
@@ -220,15 +269,16 @@
       const name=fullName(raw,selected?aliases[selected]:'');
       const no=Number(data.get('no')), sc=String(data.get('code')||'').trim();
       if (splitName(name).name.length<2 || !Number.isInteger(no)||no<1||no>9999) { notice('กรุณากรอกชื่อและเลขที่ให้ถูกต้อง',true); return; }
-      // Keep the same token and payload after an uncertain network response.
-      if (!studentToken) {
-        studentToken=win.crypto.randomUUID();
-        studentPayload={p_code:code,p_token:studentToken,p_name:name,p_no:no,p_student_code:sc};
-        form.querySelectorAll('input').forEach(x=>{x.readOnly=true;});
-        form.querySelectorAll('[data-prefix]').forEach(x=>{x.disabled=true;});
+      // Persist before sending. If storage is unavailable, do not risk a duplicate.
+      if (!studentPayload) {
+        const payload={p_code:code,p_token:win.crypto.randomUUID(),p_name:name,p_no:no,p_student_code:sc};
+        try { studentPayload=pendingSubmission(win.sessionStorage,code,payload); }
+        catch (_) { throw Error('ไม่สามารถเก็บรายการส่งชั่วคราวได้ กรุณาเปิดการจัดเก็บของเบราว์เซอร์'); }
+        lockStudentForm();
       }
       const result=await rpc('qr_roster_submit',studentPayload);
       if (!result?.submitted) throw Error('ยังยืนยันการส่งไม่ได้ กรุณาลองอีกครั้ง');
+      try { pendingSubmission(win.sessionStorage,code,null); } catch (_) {}
       shell('<section class="qrr-card qrr-phone"><h1>ส่งชื่อให้ครูแล้ว</h1><p>รอครูตรวจและเพิ่มเข้าห้อง ไม่ต้องส่งซ้ำ</p></section>');
     }
     app.addEventListener('input',ev=>{
@@ -306,5 +356,5 @@
     win.addEventListener('beforeunload',ev=>{ if (drafts.size) { ev.preventDefault(); ev.returnValue=''; } });
     init().catch(e=>message(e.message));
   }
-  return {prefixes,splitName,fullName,nameKey,cleanRow,issue,joinUrl,mount};
+  return {prefixes,splitName,fullName,nameKey,cleanRow,issue,joinUrl,pendingSubmission,mount};
 });
