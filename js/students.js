@@ -166,7 +166,7 @@ function renderWebStudents() {
   });
 }
 
-// เมนู ⋮ ปุ่มจัดการรายชื่อ (มือถือ) — ยุบ นำเข้า Excel / ลบทั้งหมด ไว้ที่เดียว
+// เมนู ⋮ ปุ่มจัดการรายชื่อ (มือถือ) — ยุบ นำเข้ารายชื่อ / ลบทั้งหมด ไว้ที่เดียว
 function toggleStudentsActionMenu(ev) {
   ev.stopPropagation();
   const existing = document.getElementById('ck-class-menu');
@@ -182,7 +182,7 @@ function toggleStudentsActionMenu(ev) {
     <button onclick="closeClassMenu();openStudentModal()"><i class="hgi-stroke hgi-user-add-01"></i><span>เพิ่มนักเรียน</span></button>
     <button onclick="closeClassMenu();openStudentQrCardsFromRoster()"><i class="hgi-stroke hgi-qr-code"></i><span>พิมพ์ QR นักเรียน</span></button>
     <button disabled title="ฟีเจอร์นี้อยู่ระหว่างปรับปรุง"><i class="hgi-stroke hgi-user-add-01"></i><span>เพิ่มนักเรียนผ่านกิจกรรม (พักไว้ชั่วคราว)</span></button>
-    <button class="student-menu-import-excel" onclick="closeClassMenu();triggerDirectClassExcelImport(currentClassId)"><i class="hgi-stroke hgi-google-sheet"></i><span>นำเข้า Excel</span></button>
+    <button class="student-menu-import-excel" onclick="closeClassMenu();triggerDirectClassExcelImport(currentClassId)"><i class="hgi-stroke hgi-google-sheet"></i><span>นำเข้ารายชื่อ</span></button>
     <button class="danger" onclick="closeClassMenu();deleteAllStudentsInClass(currentClassId)"><i class="hgi-stroke hgi-delete-02"></i><span>ลบทั้งหมด</span></button>`;
   document.body.appendChild(menu);
   menu.style.top = (r.bottom + window.scrollY + 6) + 'px';
@@ -206,7 +206,7 @@ const JOIN_ACTIVITY_SAMPLE = [
 function openClassJoinActivity() {
   if (!JOIN_ACTIVITY_ENABLED) {
     if (typeof showToast === 'function') {
-      showToast('ฟีเจอร์เพิ่มนักเรียนผ่านกิจกรรมอยู่ระหว่างปรับปรุง กรุณาใช้การเพิ่มนักเรียนหรือนำเข้า Excel', 'info');
+      showToast('ฟีเจอร์เพิ่มนักเรียนผ่านกิจกรรมอยู่ระหว่างปรับปรุง กรุณาใช้การเพิ่มนักเรียนหรือนำเข้ารายชื่อ', 'info');
     }
     return;
   }
