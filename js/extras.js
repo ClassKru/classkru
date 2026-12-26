@@ -212,6 +212,10 @@ const Tour = {
     if (document.getElementById('tour-root')) return;
     const root = document.createElement('div');
     root.id = 'tour-root';
+    if (this.opts.guideKey === 'add-student') {
+      root.classList.add('tour-student');
+      root.addEventListener('click', event => event.stopPropagation());
+    }
     root.innerHTML =
       '<div class="tour-mask" data-m="top"></div>' +
       '<div class="tour-mask" data-m="bottom"></div>' +
@@ -261,7 +265,7 @@ const Tour = {
       this.i++;
     } while (this.i < this.steps.length && typeof this.steps[this.i].skipIf === 'function' && this.steps[this.i].skipIf());
     if (this.i >= this.steps.length) return this.end(true);
-    this._show();
+    this._hide();
     const step = this.steps[this.i];
     step.__tourWaits = 0;
     const run = () => this._placeAndAttach(step);
@@ -283,6 +287,9 @@ const Tour = {
 
   _placeAndAttach(step) {
     if (!this.active || this.steps[this.i] !== step) return;
+    if (this.opts.guideKey === 'add-student' && this.i === 0 && isMobileView() && !this._target(step)) {
+      studentGuideView('menu');
+    }
     if (step.target && !this._target(step)) {
       this._hide();
       step.__tourWaits = (step.__tourWaits || 0) + 1;
@@ -379,7 +386,10 @@ const Tour = {
     const viewport = this._viewport();
     const bw = bubble.offsetWidth, bh = bubble.offsetHeight, W = viewport.width, H = viewport.height, m = 12;
     let bx, by;
-    if (r) {
+    if (this.opts.guideKey === 'add-student' && isMobileView()) {
+      bx = Math.max(m, (W - bw) / 2);
+      by = r && r.top + r.height / 2 > H / 2 ? m : Math.max(m, H - bh - m);
+    } else if (r) {
       if (r.bottom + bh + m < H) by = r.bottom + m;
       else if (r.top - bh - m > 0) by = r.top - bh - m;
       else by = Math.max(m, (H - bh) / 2);
@@ -449,6 +459,7 @@ const Tour = {
         window.visualViewport.removeEventListener('scroll', this._reposition);
       }
     }
+    if (this.opts.guideKey === 'add-student') studentGuideView('leave');
     if (this.opts.onEnd) this.opts.onEnd(completed);
   }
 };
@@ -506,6 +517,51 @@ function notifyTourAction(name) {
   }
 }
 
+let studentGuideOpenedImport = false;
+let studentGuideReview = null;
+function studentGuideView(view) {
+  const modal = document.getElementById('modal-direct-excel');
+  const hideImport = () => { if (studentGuideOpenedImport) modal?.classList.remove('show'); };
+  const closeMenu = () => { if (document.getElementById('ck-class-menu')) closeClassMenu(); };
+  if (view === 'leave') {
+    hideImport(); closeMenu();
+    if (studentGuideReview && smartRoster === studentGuideReview && smartRoster.stage === 0 && smartRoster.rows.length) {
+      smartRoster.stage = 1; smartRender();
+    }
+    studentGuideOpenedImport = false; studentGuideReview = null;
+    return;
+  }
+  if (view === 'menu') {
+    hideImport();
+    if (isMobileView() && !document.querySelector('#ck-class-menu[data-for="students-actions"]')) {
+      const button = [...document.querySelectorAll('#btn-students-actions-mobile, .ck-class-menu-btn')]
+        .find(el => el.getBoundingClientRect().width && el.getBoundingClientRect().height);
+      button?.click();
+    }
+    return;
+  }
+  closeMenu();
+  if (!modal || !currentClassId) return;
+  if (!modal.classList.contains('show')) {
+    openSmartRosterImport(currentClassId);
+    studentGuideOpenedImport = true;
+    directExcelTourSuspended = false;
+    Tour.suspended = false;
+  }
+  if (smartRoster?.stage === 1) {
+    studentGuideReview = smartRoster;
+    smartRoster.stage = 0; smartRender();
+  }
+  document.getElementById(view === 'paste' ? 'smart-paste-tab' : 'smart-file-tab')?.click();
+}
+
+// Selecting paste hides the file target. Advance before the tour can lose its anchor.
+document.addEventListener('click', event => {
+  if (!event.target.closest('#smart-paste-tab') || !Tour.active || Tour.opts.guideKey !== 'add-student' || Tour.i !== 1) return;
+  const step = Tour.steps[Tour.i];
+  setTimeout(() => { if (Tour.active && Tour.steps[Tour.i] === step) Tour.next(); }, 0);
+}, true);
+
 const GUIDE_STEPS = {
   classrooms: [
   { nav: 'classrooms', target: '#btn-add-class-header', title: 'เริ่มจากสร้างห้องเรียน',
@@ -526,35 +582,22 @@ const GUIDE_STEPS = {
       blockTarget: true }
   ],
   'add-student': [
-    { nav: 'students', target: '#btn-add-student-roster', title: 'เริ่มเพิ่มนักเรียน',
-      body: 'เปิดฟอร์มเพิ่มนักเรียนเพื่อดูภาพรวมได้ แต่ถ้ามีรายชื่อทั้งห้องอยู่ในไฟล์แล้ว คุณครูนำเข้าจาก Excel ได้รวดเร็วกว่าการเพิ่มทีละคน',
-      desktopOnly: true,
-      advance: 'action:student-modal-opened' },
-    { target: '#btn-students-actions-mobile', title: 'เปิดเมนูจัดการรายชื่อ',
-      body: 'บนมือถือปุ่มเพิ่มนักเรียนและตัวเลือก “นำเข้า Excel” จะอยู่ในเมนูนี้ เพื่อเพิ่มรายชื่อจำนวนมากได้เร็วขึ้น',
-      mobileOnly: true,
-      advance: 'action:student-menu-opened' },
-    { target: '#ck-class-menu button:first-child', title: 'เลือกเพิ่มนักเรียน',
-      body: 'แตะ “เพิ่มนักเรียน” เพื่อเปิดฟอร์มเพิ่มรายชื่อทีละคน หรือเลือก “นำเข้า Excel” ถ้ามีรายชื่อพร้อมอยู่แล้ว',
-      mobileOnly: true,
-      advance: 'action:student-modal-opened' },
-    { target: '#modal-student .bottom-sheet', title: 'ฟอร์มเพิ่มนักเรียน',
-      body: 'นี่คือฟอร์มสำหรับเพิ่มนักเรียนทีละคน เลขที่ถัดไปจะเติมให้อัตโนมัติ หากมีรายชื่อทั้งห้องในไฟล์อยู่แล้ว สามารถนำเข้า Excel ได้รวดเร็วกว่า',
-      before: ensureStudentModalOpen, allowInteraction: true, noMask: true },
-    { target: '#btn-students-import-excel', title: 'มีรายชื่อหลายคน? นำเข้าได้เลย',
-      body: 'ถ้ามีรายชื่อนักเรียนอยู่ใน Excel หรือ CSV แล้ว กดปุ่มนี้เพื่อนำเข้าหลายคนพร้อมกัน รองรับไฟล์ .xlsx และ .csv',
-      before: () => { if (document.getElementById('modal-student')?.classList.contains('show')) closeStudentModal(); },
-      desktopOnly: true },
-    { target: '#btn-students-join-activity', title: 'เพิ่มนักเรียนผ่านกิจกรรม',
-      body: 'ถ้าต้องการให้นักเรียนกรอกข้อมูลผ่านมือถือ ให้กดปุ่มนี้ ระบบจะเปิดแท็บกิจกรรมใหม่พร้อม QR Code และลิงก์เข้าร่วมให้ครูนำไปแชร์ได้ทันที',
-      desktopOnly: true, advance: 'click' },
-    { target: '#btn-students-actions-mobile', title: 'ทางเลือกเพิ่มรายชื่อแบบเร็ว',
-      body: 'บนมือถือ ปิดฟอร์มตัวอย่างแล้วเปิดเมนูจัดการรายชื่อ เพื่อเลือกนำเข้าจาก Excel',
-      before: () => { if (document.getElementById('modal-student')?.classList.contains('show')) closeStudentModal(); },
-      mobileOnly: true, advance: 'action:student-menu-opened' },
-    { target: '#ck-class-menu .student-menu-import-excel', title: 'นำเข้ารายชื่อจาก Excel',
-      body: 'เลือก “นำเข้า Excel” เพื่อเพิ่มรายชื่อหลายคนพร้อมกัน รองรับไฟล์ .xlsx และ .csv',
-      mobileOnly: true }
+    { nav:'students', target:'#btn-students-import-excel, #ck-class-menu .student-menu-import-excel',
+      title:'นำเข้ารายชื่อทั้งห้อง', body:'ปุ่มนำเข้ารายชื่อใช้เพิ่มนักเรียนหลายคนจากไฟล์หรือข้อความที่คัดลอกมา',
+      before:()=>studentGuideView('menu'), blockTarget:true },
+    { target:'#smart-drop', title:'เลือกไฟล์รายชื่อ',
+      body:'ลากไฟล์ Excel หรือ CSV มาวางในกรอบ หรือกดเลือกไฟล์รายชื่อ แล้วตรวจสอบก่อนบันทึก',
+      mobileBody:'แตะเลือกไฟล์รายชื่อเพื่อเปิด Excel หรือ CSV แล้วตรวจสอบรายชื่อก่อนบันทึก',
+      before:()=>studentGuideView('file'), allowInteraction:true },
+    { target:'#smart-paste-tab', title:'คัดลอกแล้ววาง',
+      body:'คัดลอกแถวจาก Excel หรือ Google Sheets แล้วเลือกแท็บนี้เพื่อวางและตรวจรายชื่อ',
+      before:()=>studentGuideView('paste'), allowInteraction:true },
+    { target:'#btn-students-join-activity, #ck-class-menu .student-menu-qr', title:'เพิ่มนักเรียนด้วย QR',
+      body:'เปิด QR ให้นักเรียนสแกนกรอกชื่อ แล้วครูตรวจรายชื่อก่อนเพิ่มเข้าห้อง',
+      before:()=>studentGuideView('menu'), blockTarget:true },
+    { target:'#btn-add-student-roster, #ck-class-menu .student-menu-single', title:'เพิ่มนักเรียนทีละคน',
+      body:'หากต้องการเพิ่มเพียงคนเดียว กดเพิ่มนักเรียนเพื่อกรอกข้อมูลได้เลย',
+      before:()=>studentGuideView('menu'), blockTarget:true }
   ],
   checkin: [
     { before: ensureCheckinOpen, target: '#swipe-card', title: 'การ์ดเช็คชื่อ',
