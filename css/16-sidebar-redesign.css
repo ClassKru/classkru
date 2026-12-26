@@ -374,3 +374,34 @@ html.eye-care-mode {
 @media (prefers-reduced-motion: reduce) {
   #app-sidebar, .main-content, .swipe-overlay { transition: none !important; }
 }
+
+/* Horizontal wordmark, cropped from the existing ClassKru logo. */
+@media (min-width: 769px) {
+  #app-sidebar .sidebar-brand-mark {
+    position: relative; width: 145px; height: 35px; flex: 0 0 145px;
+    background: transparent; box-shadow: none; overflow: hidden;
+  }
+  #app-sidebar .sidebar-brand-mark img { display: none; }
+  html.sidebar-compact #app-sidebar .sidebar-brand-mark { display: none; }
+}
+#app-sidebar .sidebar-brand-mark::before,
+#app-sidebar .sidebar-brand-mark::after,
+.settings-mobile-brand > i, .settings-mobile-brand > b {
+  content: ""; display: block; background-image: url("../logo.png?v=2"); background-repeat: no-repeat;
+}
+#app-sidebar .sidebar-brand-mark::before, .settings-mobile-brand > i {
+  width: 53px; height: 31px; background-size: 73px 73px; background-position: -10px -11px;
+}
+#app-sidebar .sidebar-brand-mark::after, .settings-mobile-brand > b {
+  width: 87px; height: 21px; background-size: 106px 106px; background-position: -9px -60px;
+}
+#app-sidebar .sidebar-brand-mark::before { position: absolute; left: 0; top: 2px; }
+#app-sidebar .sidebar-brand-mark::after { position: absolute; left: 58px; top: 10px; }
+html.dark-mode #app-sidebar .sidebar-brand-mark,
+html.eye-care-mode #app-sidebar .sidebar-brand-mark { background: white; border-radius: 8px; }
+html:not(.dark-mode):not(.eye-care-mode) #app-sidebar .sidebar-brand-mark,
+html:not(.dark-mode):not(.eye-care-mode) .settings-mobile-brand { mix-blend-mode: multiply; }
+html:is(.dark-mode, .eye-care-mode) .settings-mobile-brand > :is(i, b) { border-radius: 4px; }
+html:is(.dark-mode, .eye-care-mode) .settings-mobile-brand {
+  width: fit-content; margin-inline: auto; background: white; border-radius: 8px;
+}
