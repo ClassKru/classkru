@@ -193,3 +193,117 @@
 .qr-score-setup-actions .btn { border-radius: 999px; }
 .qr-score-fields select:disabled { background: var(--studio-ground); color: var(--studio-muted); }
 .qr-score-overlay :is(button, input, select):focus-visible { outline: 3px solid var(--studio-muted); outline-offset: 2px; }
+
+/* Compact setup dialog. The scanner workspace keeps its own layout. */
+#modal-qr-score:has(.qr-score-setup:not([style*="display: none"])) .qr-score-sheet {
+  width: min(558px, 100%);
+  max-height: calc(100dvh - 36px);
+  min-height: 0;
+  padding: 0;
+  border-radius: 27px;
+  color: var(--studio-ink, var(--text-main));
+  background: var(--studio-paper, var(--bg-card));
+  box-shadow: 0 24px 70px rgba(15, 35, 45, .22);
+}
+#modal-qr-score .qr-score-head {
+  justify-content: flex-start;
+  gap: 16px;
+  padding: 26px 54px 24px 28px;
+  background: color-mix(in srgb, var(--primary) 10%, var(--studio-paper, var(--bg-card)));
+  border-color: var(--studio-line, var(--border-color));
+}
+#modal-qr-score .qr-score-head > div { display: flex; flex-direction: column-reverse; min-width: 0; }
+#modal-qr-score .qr-score-head h3 { font-size: 1.6rem; line-height: 1.4; margin: 0; letter-spacing: -.025em; }
+#modal-qr-score .qr-score-head h3 i { display: none; }
+#modal-qr-score .qr-score-eyebrow { color: var(--text-muted); font-size: .88rem; font-weight: 500; letter-spacing: normal; }
+#modal-qr-score .qr-score-close { position: absolute; top: 16px; right: 16px; border-radius: 50%; background: var(--studio-paper, var(--bg-card)); }
+#modal-qr-score .qr-score-art { width: 66px; height: 66px; flex: none; position: relative; display: grid; place-items: center; }
+#modal-qr-score .qr-score-art > span {
+  display: grid; place-items: center; position: relative; width: 51px; height: 57px;
+  transform: rotate(-9deg); border-radius: 12px; background: var(--studio-paper, var(--bg-card));
+  color: var(--primary); border: 1px solid var(--primary-light-border);
+  box-shadow: 5px 4px 0 var(--primary), var(--sh);
+}
+#modal-qr-score .qr-score-art svg { width: 36px; height: 36px; }
+#modal-qr-score .qr-score-art::after {
+  content: ""; position: absolute; width: 48px; height: 2px; background: var(--primary);
+  transform: rotate(-9deg); pointer-events: none;
+}
+#modal-qr-score .qr-score-art::before { content: "✦"; position: absolute; top: -9px; right: -5px; color: var(--color-warning, #d98a14); font-size: 22px; }
+#modal-qr-score .qr-score-setup { padding: 24px 28px 26px; }
+#modal-qr-score .qr-score-setup > p, #modal-qr-score #qr-score-task-summary { display: none !important; }
+#modal-qr-score .qr-score-setup .qr-score-picker-wrap + .qr-score-picker-wrap { margin-top: 18px; }
+#modal-qr-score .qr-score-setup :is(.qr-score-class-picker, .qr-score-task-picker) { margin: 0; gap: 7px; }
+#modal-qr-score .qr-score-setup :is(.qr-score-class-picker, .qr-score-task-picker) > span { color: var(--text-main); font-size: .92rem; }
+#modal-qr-score .qr-score-picker-trigger,
+#modal-qr-score #qr-score-class-trigger.has-class-dot {
+  display: grid !important; grid-template-columns: 40px minmax(0, 1fr) 20px;
+  grid-template-rows: auto auto; align-items: center; column-gap: 13px; row-gap: 0;
+  min-height: 64px; padding: 10px 15px 10px 12px; border-radius: 16px;
+  background: var(--studio-paper, var(--bg-card));
+}
+#modal-qr-score .qr-score-trigger-tile {
+  grid-column: 1; grid-row: 1 / 3; display: grid; place-items: center;
+  width: 40px; height: 40px; border-radius: 12px; color: var(--primary);
+  background: var(--primary-light);
+}
+#modal-qr-score .qr-score-task-picker .qr-score-trigger-tile {
+  color: var(--color-info, #4965bc); background: color-mix(in srgb, var(--color-info, #4965bc) 12%, var(--studio-paper, white));
+}
+#modal-qr-score .qr-score-trigger-tile svg { width: 22px; height: 22px; }
+#modal-qr-score .qr-score-picker-trigger strong { grid-column: 2; grid-row: 1; padding: 0 !important; min-width: 0; font-size: 1rem; }
+#modal-qr-score .qr-score-picker-trigger > span:not(.qr-score-trigger-tile):not(.qr-score-class-trigger-dot) {
+  grid-column: 2; grid-row: 2; padding: 0 !important; margin: 0; font-size: .82rem; font-weight: 500;
+}
+#modal-qr-score .qr-score-picker-trigger > i { right: 15px; }
+#modal-qr-score .qr-score-picker-trigger:disabled { opacity: .7; cursor: not-allowed; }
+#modal-qr-score .qr-score-fields { grid-template-columns: minmax(0, 1fr); margin-top: 20px; }
+#modal-qr-score .qr-score-fields label { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+#modal-qr-score .qr-score-fields label > span { color: var(--text-main); font-size: .92rem; }
+#modal-qr-score .qr-score-fields small { margin-left: 4px; padding: 3px 7px; border-radius: 7px; color: var(--text-muted); background: var(--studio-ground); }
+#modal-qr-score .qr-score-score-hint { display: block; color: var(--text-muted); font-size: .8rem; font-weight: 500; margin-top: 3px; }
+#modal-qr-score .qr-score-setup-scorebox { width: 122px; min-height: 52px; flex: none; border: 1px solid var(--border-color); background: var(--studio-paper, var(--bg-card)); }
+#modal-qr-score .qr-score-setup-scorebox input { width: 65px; flex: 1; color: var(--primary); font-size: 1.4rem; background: transparent; }
+#modal-qr-score .qr-score-setup-scorebox b { color: var(--text-muted); padding: 0 9px 0 0; }
+#modal-qr-score #qr-score-setup-error:empty { display: none; }
+#modal-qr-score .qr-score-setup-actions { margin-top: 23px; padding-top: 20px; border-top: 1px solid var(--studio-line, var(--border-color)); gap: 12px; }
+#modal-qr-score .qr-score-setup-actions .btn { min-width: 0; min-height: 51px; border-radius: 15px; padding-inline: 17px; }
+#modal-qr-score #qr-score-start-btn { flex: 1; width: auto; background: var(--primary); color: white; }
+#modal-qr-score #qr-score-start-btn:disabled { background: var(--studio-ground); color: var(--text-muted); }
+#modal-qr-score .qr-score-picker-panel { background: var(--studio-paper, var(--bg-card)); }
+@media (max-width: 580px) {
+  #modal-qr-score:has(.qr-score-setup:not([style*="display: none"])) { padding: 0; align-items: flex-end; }
+  #modal-qr-score:has(.qr-score-setup:not([style*="display: none"])) .qr-score-sheet {
+    width: 100%; max-height: 100dvh; border-radius: 25px 25px 0 0;
+  }
+  #modal-qr-score .qr-score-head { gap: 10px; padding: 20px 44px 20px 17px; }
+  #modal-qr-score .qr-score-art { width: 56px; height: 56px; }
+  #modal-qr-score .qr-score-art > span { width: 43px; height: 48px; }
+  #modal-qr-score .qr-score-art svg { width: 29px; height: 29px; }
+  #modal-qr-score .qr-score-art::after { width: 39px; }
+  #modal-qr-score .qr-score-head h3 { font-size: 1.3rem; }
+  #modal-qr-score .qr-score-eyebrow { font-size: .75rem; }
+  #modal-qr-score .qr-score-close { width: 34px; height: 34px; top: 10px; right: 10px; }
+  #modal-qr-score .qr-score-setup { padding: 19px 18px max(22px, env(safe-area-inset-bottom)); }
+  #modal-qr-score .qr-score-setup-actions { flex-direction: column-reverse; gap: 5px; margin-top: 18px; padding-top: 16px; }
+  #modal-qr-score .qr-score-setup-actions .btn { width: 100%; min-height: 46px; }
+  #modal-qr-score #qr-score-print-cards { display: flex; min-height: 42px; background: var(--studio-ground); }
+  #modal-qr-score .qr-score-setup-scorebox { width: 108px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #modal-qr-score .qr-score-sheet, #modal-qr-score .qr-score-picker-trigger { animation: none; transition: none; }
+}
+#modal-qr-score .qr-score-close svg,
+#modal-qr-score .qr-score-setup-actions svg { width: 20px; height: 20px; flex: none; }
+#modal-qr-score .qr-score-picker-trigger > svg {
+  position: absolute; right: 15px; top: 50%; width: 19px; height: 19px;
+  transform: translateY(-50%); color: var(--text-muted); pointer-events: none;
+}
+#modal-qr-score .qr-score-picker-trigger.is-open > svg { transform: translateY(-50%) rotate(180deg); }
+#modal-qr-score .qr-score-trigger-tile ~ .qr-score-class-trigger-dot,
+#modal-qr-score #qr-score-class-trigger:has(.qr-score-trigger-tile) .qr-score-class-trigger-dot { display: none !important; }
+#modal-qr-score .qr-score-setup-scorebox:focus-within {
+  border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light-border);
+}
+#modal-qr-score .qr-score-setup-scorebox input:focus-visible { outline: none; box-shadow: none; }
+#modal-qr-score #qr-score-start-btn:not(:disabled) { background: var(--primary-deep); color: white; }
