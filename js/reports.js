@@ -691,7 +691,12 @@ function closeDirectExcelModal() {
   clearDirectStudentImportDraft();
   if (directExcelTourSuspended && typeof Tour !== 'undefined' && Tour && typeof Tour.resume === 'function') {
     directExcelTourSuspended = false;
-    setTimeout(() => Tour.resume(), 60);
+    setTimeout(() => {
+      Tour.resume();
+      if (Tour.active && Tour.opts.guideKey === 'add-student') {
+        while (Tour.active && Tour.i < 3) Tour.next();
+      }
+    }, 60);
   }
 }
 
@@ -1078,7 +1083,6 @@ const smartDigits = s => String(s ?? '').replace(/[๐-๙]/g, c => String(c.cha
 const smartEl = id => document.getElementById(id);
 function invalidateSmartRosterImport() { smartRosterSession++; smartRoster = null; }
 function openSmartRosterImport(id) {
-  invalidateSmartRosterImport();
   const room = appState.classes.find(c => c.id === id);
   if (!room) return showToast('ไม่พบห้องเรียน', 'warning');
   directImportTargetClassId = id;
@@ -1086,6 +1090,11 @@ function openSmartRosterImport(id) {
   const modal = smartEl('modal-direct-excel');
   const sheet = modal.querySelector('.bottom-sheet');
   sheet.classList.add('smart-roster');
+  if (smartRoster && smartRoster.id === id) {
+    modal.classList.add('show');
+    return;
+  }
+  invalidateSmartRosterImport();
   smartRoster = { id, stage:0, tab:'file', rows:[], sheets:[], token:smartRosterSession };
   smartRender();
   modal.classList.add('show');
@@ -1155,6 +1164,9 @@ function smartBegin(sheets) {
   if(!smartRoster) return;
   sheets=sheets.filter(s=>s.grid.some(r=>r.some(v=>String(v).trim())));
   if(!sheets.length || sheets.some(s=>s.grid.length>3000||s.grid.some(r=>r.length>256))) throw Error('ไม่พบข้อมูลหรือตารางใหญ่เกินไป');
+  if (typeof Tour !== 'undefined' && Tour.active && Tour.opts.guideKey === 'add-student' && !Tour.suspended) {
+    directExcelTourSuspended = Tour.suspend();
+  }
   smartRoster.sheets=sheets;smartRoster.stage=1;
   const best=ClassKruStudentImport.selectBestSheet(sheets.map(s=>({...s,...ClassKruStudentImport.detectTable(s.grid)})));
   smartRoster.index=Math.max(0,sheets.findIndex(s=>s.name===best?.name));
@@ -1187,7 +1199,13 @@ function smartReviewRender(body,s) {
     <div class="smart-summary"><strong id="smart-count"></strong><button class="btn" id="smart-filter">ดูรายการมีปัญหา</button></div><div id="smart-rows"></div>
     <div class="smart-actions"><button class="btn" id="smart-back">เปลี่ยนข้อมูล</button><button class="btn btn-primary" id="smart-confirm">ยืนยันนำเข้า</button></div>`;
   smartEl('smart-sheet').onchange=e=>{s.index=+e.target.value;smartChoose();};
-  smartEl('smart-back').onclick=()=>{smartRosterSession++;s.stage=0;smartRender();};
+  smartEl('smart-back').onclick=()=>{
+    smartRosterSession++;s.stage=0;smartRender();
+    if (directExcelTourSuspended && typeof Tour !== 'undefined' && Tour.opts.guideKey === 'add-student') {
+      directExcelTourSuspended=false;
+      studentGuideView(Tour.i === 2 ? 'paste' : 'file'); Tour.resume();
+    }
+  };
   smartEl('smart-apply').onclick=()=>{const map={};body.querySelectorAll('[data-smart-field]').forEach(el=>{if(el.value!=='')map[el.dataset.smartField]=+el.value;});
     const start=+smartEl('smart-start').value;
     if(!Number.isInteger(start)||start<1||start>grid.length||map.fullName==null&&map.firstName==null||new Set(Object.values(map)).size!==Object.values(map).length) return showToast('ตรวจการจับคู่คอลัมน์และแถวเริ่มต้น','warning');

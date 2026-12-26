@@ -17,6 +17,7 @@ html:not(.icons-ready) i.hgi-stroke { visibility: hidden !important; }
 .tour-bubble { position: fixed; z-index: 12002; width: 300px; max-width: calc(100vw - 24px); background: var(--bg-card); border-radius: 16px; box-shadow: 0 16px 48px rgba(0,0,0,0.28); padding: 16px 18px; }
 @media (max-width: 768px) {
   .tour-ring { display: none !important; }
+  #tour-root.tour-student .tour-ring { display: block !important; }
   .tour-bubble {
     width: min(300px, calc(100vw - 24px));
     max-height: calc(100dvh - 24px);
