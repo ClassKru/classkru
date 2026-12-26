@@ -86,13 +86,62 @@ function resetQrScorePickerPanels() {
     if (panel) panel.style.display = 'none';
   });
   ['qr-score-class-trigger', 'qr-score-task-trigger'].forEach(id => {
-    document.getElementById(id)?.classList.remove('is-open');
+    const trigger = document.getElementById(id);
+    trigger?.classList.remove('is-open');
+    trigger?.setAttribute?.('aria-expanded', 'false');
   });
+}
+
+// Decorative artwork and helper text for the existing setup controls.
+function decorateQrScoreSetup(modal) {
+  const head = modal.querySelector?.('.qr-score-head');
+  if (!head || head.querySelector('.qr-score-art')) return;
+  const icons = {
+    qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h4v4h-7v-4M21 14v2"/>',
+    school: '<path d="m3 10 9-7 9 7v11H3zM9 21v-7h6v7"/><circle cx="12" cy="9" r="2"/>',
+    task: '<rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h6"/>',
+    close: '<path d="m6 6 12 12M18 6 6 18"/>',
+    down: '<path d="m6 9 6 6 6-6"/>',
+    print: '<path d="M6 8V3h12v5M6 17H3V9h18v8h-3M6 14h12v7H6zM16 11h2"/>',
+    camera: '<path d="M3 7h5l2-3h4l2 3h5v13H3z"/><circle cx="12" cy="13" r="4"/>'
+  };
+  const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
+  const art = document.createElement('span');
+  art.className = 'qr-score-art';
+  art.setAttribute('aria-hidden', 'true');
+  art.innerHTML = `<span>${icon('qr')}</span>`;
+  head.prepend(art);
+  const replaceIcon = (element, name) => {
+    const original = element?.querySelector('i');
+    if (original) original.outerHTML = icon(name);
+  };
+  replaceIcon(head.querySelector('.qr-score-close'), 'close');
+  replaceIcon(document.getElementById('qr-score-print-cards'), 'print');
+  replaceIcon(document.getElementById('qr-score-start-btn'), 'camera');
+  head.querySelector('.qr-score-eyebrow').textContent = 'สแกนบัตรนักเรียนเพื่อให้คะแนนต่อเนื่อง';
+  [['qr-score-class-trigger', 'school'], ['qr-score-task-trigger', 'task']].forEach(([id, name]) => {
+    const trigger = document.getElementById(id);
+    const tile = document.createElement('span');
+    tile.className = 'qr-score-trigger-tile';
+    tile.setAttribute('aria-hidden', 'true');
+    tile.innerHTML = icon(name);
+    trigger.prepend(tile);
+    replaceIcon(trigger, 'down');
+    trigger.setAttribute('aria-controls', id.replace('-trigger', '-panel'));
+    trigger.setAttribute('aria-expanded', 'false');
+  });
+  const label = modal.querySelector('.qr-score-fields label > span');
+  const hint = document.createElement('span');
+  hint.className = 'qr-score-score-hint';
+  hint.textContent = 'เว้นว่างเพื่อกรอกทีละคน';
+  label.append(hint);
+  document.getElementById('qr-score-default-score').placeholder = '–';
 }
 
 function openQrScoreScanner(classId, itemId) {
   const modal = document.getElementById('modal-qr-score');
   if (!modal) return;
+  decorateQrScoreSetup(modal);
   qrScoreState = createQrScoreState();
   resetQrScorePickerPanels();
   qrScoreState.originScores = Boolean(classId && classId === scoreCurrentClassId);
@@ -228,6 +277,7 @@ function toggleQrScoreClassPanel(force) {
   const shouldShow = force === undefined ? panel.style.display === 'none' : Boolean(force);
   panel.style.display = shouldShow ? 'block' : 'none';
   document.getElementById('qr-score-class-trigger')?.classList.toggle('is-open', shouldShow);
+  document.getElementById('qr-score-class-trigger')?.setAttribute?.('aria-expanded', String(shouldShow));
   if (shouldShow) toggleQrScoreTaskPanel(false);
 }
 
@@ -238,6 +288,7 @@ function toggleQrScoreTaskPanel(force) {
   const shouldShow = force === undefined ? panel.style.display === 'none' : Boolean(force);
   panel.style.display = shouldShow ? 'block' : 'none';
   document.getElementById('qr-score-task-trigger')?.classList.toggle('is-open', shouldShow);
+  document.getElementById('qr-score-task-trigger')?.setAttribute?.('aria-expanded', String(shouldShow));
   if (shouldShow) toggleQrScoreClassPanel(false);
 }
 
