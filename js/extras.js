@@ -1021,3 +1021,77 @@ function skipOnboarding() {
   appState.onboarding = { ...(appState.onboarding || {}), done: true };
   saveState();
 }
+
+// Desktop sidebar preference and keyboard-accessible compact-menu tooltips.
+(() => {
+  function initSidebarPreference() {
+    const sidebar = document.getElementById('app-sidebar');
+    const brand = sidebar?.querySelector('.sidebar-brand-main');
+    const nav = document.getElementById('desktop-navigation');
+    if (!sidebar || !brand || !nav || sidebar.querySelector('.sidebar-toggle')) return;
+    const root = document.documentElement;
+    const toolsHeading = nav.querySelector('.sidebar-section-label:has(+ [data-nav-id="library"]) span');
+    if (toolsHeading) toolsHeading.textContent = 'เครื่องมือครู';
+    const key = 'classkru-sidebar-compact';
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'sidebar-toggle';
+    toggle.setAttribute('aria-controls', 'desktop-navigation');
+    toggle.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16"/></svg>';
+    brand.append(toggle);
+    const tip = document.createElement('div');
+    tip.id = 'sidebar-menu-tooltip';
+    tip.className = 'sidebar-menu-tooltip';
+    tip.setAttribute('role', 'tooltip');
+    tip.hidden = true;
+    document.body.append(tip);
+    const desktop = window.matchMedia('(min-width: 769px)');
+    let described = null;
+    function hideTip() {
+      if (described) described.removeAttribute('aria-describedby');
+      described = null;
+      tip.hidden = true;
+    }
+    function setCompact(compact) {
+      root.classList.toggle('sidebar-compact', compact);
+      toggle.setAttribute('aria-expanded', String(!compact));
+      toggle.setAttribute('aria-label', compact ? 'ขยายเมนูด้านข้าง' : 'ย่อเมนูด้านข้าง');
+      toggle.title = compact ? 'ขยายเมนูด้านข้าง' : 'ย่อเมนูด้านข้าง';
+      hideTip();
+    }
+    let compact = false;
+    try { compact = localStorage.getItem(key) === '1'; } catch (_) {}
+    setCompact(compact);
+    toggle.addEventListener('click', () => {
+      compact = !root.classList.contains('sidebar-compact');
+      setCompact(compact);
+      try { localStorage.setItem(key, compact ? '1' : '0'); } catch (_) {}
+    });
+    function showTip(button) {
+      if (!button || !desktop.matches || !root.classList.contains('sidebar-compact')) return;
+      hideTip();
+      tip.textContent = button.getAttribute('aria-label') || '';
+      if (!tip.textContent) return;
+      const rect = button.getBoundingClientRect();
+      tip.style.left = (sidebar.getBoundingClientRect().right + 8) + 'px';
+      tip.style.top = Math.max(20, Math.min(window.innerHeight - 20, rect.top + rect.height / 2)) + 'px';
+      tip.hidden = false;
+      described = button;
+      button.setAttribute('aria-describedby', tip.id);
+    }
+    const findButton = event => event.target.closest('.nav-item');
+    nav.addEventListener('pointerover', event => showTip(findButton(event)));
+    nav.addEventListener('pointerout', event => {
+      if (!described?.contains(event.relatedTarget)) hideTip();
+    });
+    nav.addEventListener('focusin', event => showTip(findButton(event)));
+    nav.addEventListener('focusout', hideTip);
+    nav.addEventListener('click', hideTip);
+    sidebar.addEventListener('keydown', event => { if (event.key === 'Escape') hideTip(); });
+    sidebar.addEventListener('scroll', hideTip, true);
+    window.addEventListener('resize', hideTip);
+    window.addEventListener('scroll', hideTip, true);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initSidebarPreference);
+  else initSidebarPreference();
+})();
