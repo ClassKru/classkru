@@ -1095,3 +1095,130 @@ function skipOnboarding() {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initSidebarPreference);
   else initSidebarPreference();
 })();
+
+// Present the existing settings controls as a profile card without replacing handlers.
+(() => {
+  function initProfilePresentation() {
+    const screen = document.getElementById('web-screen-settings');
+    const card = screen?.querySelector('.settings-profile-card');
+    const avatar = document.getElementById('settings-profile-img');
+    const name = document.getElementById('web-settings-profile-name');
+    const email = screen?.querySelector('.settings-email-row');
+    const wrap = screen?.querySelector('.settings-avatar-wrap');
+    const stack = screen?.querySelector('.settings-stack');
+    if (!card || !avatar || !name || !email || !wrap || !stack || card.querySelector('.settings-profile-hero')) return;
+
+    const darkLabel = screen.querySelector('.settings-dark-mode-row .settings-eye-care-label > span:last-child');
+    if (darkLabel?.firstChild?.nodeType === Node.TEXT_NODE) darkLabel.firstChild.textContent = 'โหมดมืด';
+    screen.querySelectorAll('div.settings-row[onclick]').forEach(row => {
+      row.setAttribute('role', 'button');
+      row.tabIndex = 0;
+      row.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          row.click();
+        }
+      });
+    });
+    // These live regions are already populated by the account callbacks.
+    [['btn-link-google', 'settings-google-link-status'], ['btn-link-line', 'settings-line-link-status'],
+      ['btn-add-recovery-email', 'settings-recovery-email-status']].forEach(([rowId, statusId]) => {
+      const row = document.getElementById(rowId);
+      if (!row || document.getElementById(statusId)) return;
+      const status = document.createElement('p');
+      status.id = statusId;
+      status.className = 'settings-link-status';
+      status.setAttribute('role', 'status');
+      if (rowId === 'btn-add-recovery-email') {
+        status.textContent = 'ใช้อีเมลสำหรับกู้คืนบัญชีเมื่อจำรหัสผ่านไม่ได้';
+        status.style.display = 'none';
+      }
+      row.after(status);
+    });
+    const icons = {
+      'hgi-camera-01': '<path d="M3 7h5l2-3h4l2 3h5v13H3z"/><circle cx="12" cy="13" r="4"/>',
+      'hgi-mail-01': '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
+      'hgi-sun-03': '<circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>',
+      'hgi-moon-02': '<path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11z"/>',
+      'hgi-square-lock-02': '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+      'hgi-message-01': '<path d="M21 11a9 9 0 0 1-9 9H4l2-4a9 9 0 1 1 15-5z"/>',
+      'hgi-arrow-right-01': '<path d="m9 6 6 6-6 6"/>',
+      'hgi-delete-02': '<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',
+      'hgi-logout-03': '<path d="M10 4H4v16h6m4-13 5 5-5 5m-6-5h11"/>'
+    };
+    screen.querySelectorAll('i.hgi-stroke').forEach(old => {
+      const key = Object.keys(icons).find(key => old.classList.contains(key));
+      if (!key) return;
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '1.8');
+      svg.setAttribute('stroke-linecap', 'round');
+      svg.setAttribute('stroke-linejoin', 'round');
+      svg.setAttribute('aria-hidden', 'true');
+      if (old.classList.contains('settings-row-arrow')) svg.classList.add('settings-row-arrow');
+      svg.innerHTML = icons[key];
+      old.replaceWith(svg);
+    });
+    const hero = document.createElement('div');
+    hero.className = 'settings-profile-hero';
+    const flight = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    flight.setAttribute('class', 'settings-profile-flight');
+    flight.setAttribute('viewBox', '0 0 390 148');
+    flight.setAttribute('aria-hidden', 'true');
+    flight.innerHTML = '<path d="M0 151C65 42 148 99 120 118S95 66 255 69" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="6 7"/><g transform="translate(238 36) rotate(-12)"><path fill="white" d="M0 24L106 0 43 71 34 42Z"/><path fill="#6cc6af" d="M34 42L106 0 30 63Z"/><path fill="#269e84" d="M30 63L43 51 35 40Z"/></g><path fill="#ffaf35" d="M195 17l4 11 11 4-11 4-4 11-4-11-11-4 11-4zM330 91l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/><circle cx="155" cy="55" r="5" fill="white"/>';
+    const identity = document.createElement('div');
+    identity.className = 'settings-profile-identity';
+    name.removeAttribute('style');
+    identity.append(name, email);
+    const initial = document.createElement('span');
+    initial.className = 'settings-avatar-initial';
+    initial.setAttribute('aria-hidden', 'true');
+    wrap.append(initial);
+    wrap.setAttribute('role', 'button');
+    wrap.setAttribute('tabindex', '0');
+    wrap.setAttribute('aria-label', 'เปลี่ยนรูปประจำตัว');
+    wrap.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        wrap.click();
+      }
+    });
+    hero.append(flight, wrap, identity);
+    card.prepend(hero);
+    function updateAvatarPresentation() {
+      const src = avatar.getAttribute('src') || '';
+      const hasPhoto = Boolean(src && !/(^|\/)logo\.png(?:[?#]|$)/i.test(src));
+      wrap.classList.toggle('has-profile-photo', hasPhoto);
+      const display = name.textContent.trim().replace(/^ครู\s*/, '') || name.textContent.trim() || 'ค';
+      const grapheme = typeof Intl.Segmenter === 'function'
+        ? new Intl.Segmenter('th', { granularity: 'grapheme' }).segment(display)[Symbol.iterator]().next().value.segment
+        : Array.from(display)[0];
+      initial.textContent = grapheme.replace(/\p{M}/gu, '') || grapheme;
+    }
+    updateAvatarPresentation();
+    const observer = new MutationObserver(updateAvatarPresentation);
+    observer.observe(avatar, { attributes: true, attributeFilter: ['src'] });
+    observer.observe(name, { childList: true, characterData: true, subtree: true });
+
+    const brand = document.createElement('div');
+    brand.className = 'settings-mobile-brand';
+    brand.setAttribute('role', 'img');
+    brand.setAttribute('aria-label', 'ClassKru');
+    brand.innerHTML = '<i></i><b></b>';
+    stack.prepend(brand);
+    const sections = Array.from(stack.querySelectorAll(':scope > .settings-section'));
+    if (sections.length === 5) {
+      ['profile', 'display', 'security', 'data', 'logout'].forEach((section, index) => {
+        sections[index].classList.add('settings-' + section + '-section');
+      });
+      const footer = document.createElement('div');
+      footer.className = 'settings-profile-footer';
+      sections[3].before(footer);
+      footer.append(sections[3], sections[4]);
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initProfilePresentation);
+  else initProfilePresentation();
+})();

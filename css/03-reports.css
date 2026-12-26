@@ -307,3 +307,126 @@
   border-color: var(--studio-line);
 }
 #web-screen-reports .term-grid-header { background: var(--studio-ground); }
+
+/* Personal profile settings */
+#web-screen-settings { container-type: inline-size; }
+#web-screen-settings .settings-stack {
+  max-width: 900px; margin: 0 auto; display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 18px;
+}
+#web-screen-settings .settings-mobile-brand { display: none; }
+#web-screen-settings .settings-section { min-width: 0; gap: 10px; }
+#web-screen-settings .settings-profile-section,
+#web-screen-settings .settings-profile-footer { grid-column: 1 / -1; }
+#web-screen-settings .settings-profile-section > .settings-section-title {
+  font-size: 1.75rem; font-weight: 800; color: var(--studio-ink); padding: 0;
+}
+#web-screen-settings .card {
+  border: 1px solid var(--studio-line); border-radius: 22px;
+  background: var(--studio-paper); box-shadow: var(--shadow-sm);
+}
+#web-screen-settings .settings-profile-card { display: block; padding: 0; overflow: hidden; }
+#web-screen-settings .settings-profile-hero {
+  position: relative; isolation: isolate; display: flex; align-items: center; gap: 20px;
+  padding: 24px 30px; min-height: 148px; overflow: hidden;
+  background: linear-gradient(115deg, var(--primary-light), color-mix(in srgb, var(--primary) 28%, var(--studio-paper)));
+  color: var(--studio-ink);
+}
+#web-screen-settings .settings-profile-flight {
+  position: absolute; right: 0; top: 0; width: 44%; height: 100%;
+  color: var(--primary); opacity: .8; z-index: -1; pointer-events: none;
+}
+#web-screen-settings .settings-avatar-wrap {
+  width: 96px; height: 96px; flex: 0 0 96px; border: 5px solid var(--studio-paper);
+  border-radius: 50%; background: linear-gradient(145deg, var(--primary), var(--primary-deep));
+  display: grid; place-items: center; box-shadow: var(--shadow-sm);
+}
+#web-screen-settings .settings-avatar-wrap img {
+  display: none; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 50%; object-fit: cover;
+}
+#web-screen-settings .settings-avatar-wrap.has-profile-photo img { display: block; }
+#web-screen-settings .settings-avatar-initial { color: white; font-size: 2.3rem; font-weight: 800; line-height: 1; }
+#web-screen-settings .has-profile-photo .settings-avatar-initial { display: none; }
+#web-screen-settings .settings-avatar-cam {
+  right: -5px; bottom: -5px; width: 34px; height: 34px; border: 3px solid var(--studio-paper);
+}
+#web-screen-settings .settings-avatar-wrap:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+#web-screen-settings .settings-profile-identity { min-width: 0; overflow-wrap: anywhere; }
+#web-screen-settings #web-settings-profile-name { display: block; font-size: 1.5rem; font-weight: 800; line-height: 1.35; }
+#web-screen-settings .settings-email-row { color: inherit; font-weight: 500; flex-wrap: wrap; overflow-wrap: anywhere; }
+#web-screen-settings .settings-profile-info { padding: 18px 30px 26px; gap: 5px; }
+#web-screen-settings .settings-field-label { color: var(--studio-ink); font-size: .95rem; }
+#web-screen-settings .settings-name-edit-row .form-control { flex: 1; height: 46px; border-radius: 12px; }
+#web-screen-settings .settings-name-save { min-height: 46px; border-radius: 12px; padding: 0 22px; }
+#web-screen-settings .settings-name-save-status:empty { display: none; }
+#web-screen-settings .settings-stack > .settings-display-section,
+#web-screen-settings .settings-stack > .settings-security-section {
+  border: 1px solid var(--studio-line); background: var(--studio-paper);
+  border-radius: 22px; padding: 20px 22px 8px; box-shadow: var(--shadow-sm);
+}
+#web-screen-settings .settings-section:not(.settings-profile-section) > .settings-section-title {
+  font-size: 1.2rem; font-weight: 800; color: var(--studio-ink); padding: 0;
+}
+#web-screen-settings .settings-list { padding: 0; box-shadow: none; border: 0; background: transparent; }
+#web-screen-settings .settings-row { min-height: 62px; padding: 10px 0; gap: 10px; }
+#web-screen-settings .settings-eye-care-row, #web-screen-settings .settings-dark-mode-row { min-height: 90px; }
+#web-screen-settings .settings-row-label { min-width: 0; color: var(--studio-ink); overflow-wrap: anywhere; }
+#web-screen-settings .settings-eye-care-label small { font-size: .8rem; }
+#web-screen-settings .settings-row-label > i:first-child,
+#web-screen-settings .settings-row-label > svg:first-child {
+  width: 36px; height: 36px; flex: 0 0 36px; display: grid; place-items: center;
+  padding: 8px; border-radius: 12px; background: var(--primary-light); color: var(--primary-deep);
+}
+#web-screen-settings .settings-profile-footer {
+  display: flex; align-items: center; justify-content: space-between; gap: 18px;
+  padding: 0 22px; border: 1px solid var(--studio-line); border-radius: 22px;
+  background: var(--studio-paper); box-shadow: var(--shadow-sm);
+}
+#web-screen-settings .settings-profile-footer .settings-section-title { display: none; }
+#web-screen-settings .settings-profile-footer .settings-row { border: 0; }
+#web-screen-settings .settings-profile-footer .settings-row-danger .settings-row-label { color: var(--color-absent); }
+#web-screen-settings .settings-profile-footer .settings-row-logout .settings-row-label { color: var(--color-leave); }
+@container (max-width: 700px) {
+  #web-screen-settings .settings-stack { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+}
+@media (max-width: 768px) {
+  #web-screen-settings .settings-mobile-brand {
+    display: flex; justify-content: center; align-items: center; gap: 5px; padding: 2px 0 10px;
+  }
+  #web-screen-settings .settings-profile-section > .settings-section-title { font-size: 1.45rem; }
+  #web-screen-settings .card, #web-screen-settings .settings-profile-footer,
+  #web-screen-settings .settings-stack > .settings-display-section,
+  #web-screen-settings .settings-stack > .settings-security-section { border-radius: 18px; }
+  #web-screen-settings .settings-profile-hero { min-height: 118px; padding: 18px 16px; gap: 12px; }
+  #web-screen-settings .settings-avatar-wrap { width: 72px; height: 72px; flex-basis: 72px; }
+  #web-screen-settings .settings-avatar-initial { font-size: 1.8rem; }
+  #web-screen-settings .settings-avatar-cam { width: 29px; height: 29px; }
+  #web-screen-settings .settings-profile-flight { width: 35%; opacity: .5; }
+  #web-screen-settings #web-settings-profile-name { font-size: 1.2rem; }
+  #web-screen-settings .settings-email-row { font-size: .8rem; gap: 4px; }
+  #web-screen-settings .settings-profile-info { padding: 14px 15px 16px; }
+  #web-screen-settings .settings-name-save { padding: 0 12px; }
+  #web-screen-settings .settings-stack > .settings-display-section,
+  #web-screen-settings .settings-stack > .settings-security-section { padding: 15px 16px 8px; }
+  #web-screen-settings .settings-eye-care-row, #web-screen-settings .settings-dark-mode-row { min-height: 70px; }
+  #web-screen-settings .settings-profile-footer { display: block; padding: 0 16px; }
+  #web-screen-settings .settings-profile-footer .settings-section + .settings-section { border-top: 1px solid var(--studio-line); }
+}
+#web-screen-settings .settings-avatar-cam svg,
+#web-screen-settings .settings-email-row svg,
+#web-screen-settings .settings-eye-care-icon svg,
+#web-screen-settings .settings-display-icon svg { width: 18px; height: 18px; }
+#web-screen-settings .settings-row-arrow { width: 17px; height: 17px; flex: none; }
+#web-screen-settings .settings-row-label > svg:first-child { width: 36px; height: 36px; }
+#web-screen-settings .settings-profile-hero {
+  background: linear-gradient(115deg, color-mix(in srgb, var(--primary) 16%, var(--studio-paper)), color-mix(in srgb, var(--primary) 30%, var(--studio-paper)));
+}
+#web-screen-settings .settings-name-save:not(:disabled) { background: var(--primary-deep); border-color: var(--primary-deep); }
+#web-screen-settings .settings-link-status {
+  margin: 0 0 8px; color: var(--studio-muted); font-size: .8rem; line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+#web-screen-settings .settings-link-status:empty { display: none; }
+#web-screen-settings .settings-row[role="button"]:focus-visible {
+  outline: 3px solid var(--primary); outline-offset: 2px; border-radius: 8px;
+}
