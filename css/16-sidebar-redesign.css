@@ -283,3 +283,94 @@ html.eye-care-mode {
   .mobile-bottom-nav { background: var(--studio-paper); border-color: var(--studio-line); }
   .mobile-bottom-nav .mob-nav-btn.active { color: var(--studio-ink); }
 }
+
+/* Desktop rail preference. Mobile navigation remains unchanged. */
+.sidebar-menu-tooltip[hidden] { display: none !important; }
+.sidebar-menu-tooltip {
+  position: fixed; z-index: 8600; pointer-events: none; transform: translateY(-50%);
+  padding: 8px 13px; border-radius: 10px; background: var(--studio-pill);
+  color: var(--studio-paper); font-size: .875rem; font-weight: 600;
+  box-shadow: var(--shadow-md); white-space: nowrap;
+}
+@media (min-width: 769px) {
+  html { --studio-rail-width: 232px; }
+  html.sidebar-compact { --studio-rail-width: 68px; }
+  #app-sidebar, #app-sidebar:hover, #app-sidebar:has(:focus-visible), #app-sidebar.is-click-collapsed {
+    width: var(--studio-rail-width); min-width: var(--studio-rail-width);
+    padding: 12px; border: 0; overflow: hidden; z-index: 100;
+    background: var(--studio-ground); box-shadow: none;
+    transition: width .24s ease;
+  }
+  body:has(#swipe-overlay.show) #app-sidebar { z-index: 8500; }
+  .main-content { margin-left: var(--studio-rail-width); transition: margin-left .24s ease; }
+  .swipe-overlay { left: var(--studio-rail-width); transition: left .24s ease; }
+  #app-sidebar .sidebar-brand {
+    flex: 0 0 60px; min-height: 60px; margin: 0 0 8px; padding: 0; border: 0;
+  }
+  #app-sidebar .sidebar-brand-main {
+    display: flex; align-items: center; justify-content: space-between;
+    width: 100%; padding: 0 4px 0 10px; gap: 6px;
+  }
+  #app-sidebar .sidebar-brand-mark {
+    width: 68px; height: 54px; flex: 0 0 68px; border-radius: 0;
+  }
+  #app-sidebar .sidebar-brand-copy { display: none; }
+  .sidebar-toggle {
+    display: grid; place-items: center; flex: 0 0 40px; width: 40px; height: 40px;
+    padding: 0; border: 0; border-radius: 12px; cursor: pointer;
+    background: transparent; color: var(--studio-muted);
+  }
+  .sidebar-toggle svg { width: 21px; height: 21px; }
+  .sidebar-toggle:hover, .sidebar-toggle:focus-visible {
+    color: var(--primary-deep); background: var(--primary-light);
+  }
+  #app-sidebar .sidebar-menu { gap: 4px; padding: 0; overflow-y: auto; overflow-x: hidden; }
+  #app-sidebar .sidebar-menu .nav-item {
+    flex: 0 0 40px; min-height: 40px; padding: 0 12px; gap: 12px;
+    justify-content: flex-start; border-radius: 13px; color: var(--studio-ink);
+  }
+  #app-sidebar .sidebar-menu .nav-item i { flex: 0 0 22px; width: 22px; font-size: 22px; color: inherit; }
+  #app-sidebar .sidebar-menu .nav-item > span {
+    opacity: 1; transform: none; font-size: 14px; font-weight: 600;
+  }
+  #app-sidebar .sidebar-menu:has(.nav-item:hover) .nav-item:not(:hover) > span,
+  #app-sidebar .sidebar-menu:not(:has(.nav-item:hover)):has(:focus-visible) .nav-item:not(:focus-visible) > span {
+    opacity: .65;
+  }
+  #app-sidebar .sidebar-menu .nav-item.active {
+    background: var(--studio-paper); color: var(--studio-ink); border-color: transparent;
+    box-shadow: var(--shadow-sm);
+  }
+  #app-sidebar .sidebar-menu .nav-item.active i { color: var(--primary); }
+  #app-sidebar .sidebar-menu .nav-item:is(:hover, :focus-visible) {
+    background: color-mix(in srgb, var(--primary) 12%, var(--studio-ground));
+    border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+    color: var(--studio-ink);
+  }
+  #app-sidebar .sidebar-menu .nav-item:is(:hover, :focus-visible) i { color: var(--primary); }
+  #app-sidebar .sidebar-section-label {
+    display: block !important; padding: 12px 12px 4px; color: var(--studio-muted);
+    font-size: 12px; font-weight: 650;
+  }
+  #app-sidebar .sidebar-section-label span { display: inline; }
+  #app-sidebar .sidebar-section-label::after { display: none; }
+  #app-sidebar .sidebar-section-label:has(+ [data-nav-id="help"]) {
+    margin-top: auto; padding: 0; border-top: 1px solid var(--studio-line); margin-bottom: 5px;
+  }
+  #app-sidebar .sidebar-section-label:has(+ [data-nav-id="help"]) span { display: none; }
+  html.sidebar-compact #app-sidebar { padding-inline: 8px; }
+  html.sidebar-compact #app-sidebar .sidebar-brand-main { justify-content: center; padding: 0; }
+  html.sidebar-compact #app-sidebar .sidebar-brand-mark { display: none; }
+  html.sidebar-compact #app-sidebar .sidebar-menu .nav-item {
+    justify-content: center; padding: 0; width: 50px; align-self: center;
+  }
+  html.sidebar-compact #app-sidebar .sidebar-menu .nav-item > span,
+  html.sidebar-compact #app-sidebar .sidebar-section-label span { display: none; }
+  html.sidebar-compact #app-sidebar .sidebar-section-label {
+    padding: 0; height: 1px; flex: 0 0 1px; margin: 8px 4px;
+    background: var(--studio-line);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app-sidebar, .main-content, .swipe-overlay { transition: none !important; }
+}
