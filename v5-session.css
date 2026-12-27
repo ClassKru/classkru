@@ -195,19 +195,14 @@ html[data-theme=dark] #app-shell{--ink:#edf5ff;--paper:#101c37;--rule:#38547b}
 #app-shell button:hover{filter:brightness(1.12);text-decoration:underline}
 #app-shell .ckbar{display:flex;grid-column:1/-1;align-items:center;padding:0 2vw;gap:14px;border-bottom:1px solid var(--rule);background:var(--paper)}
 #app-shell #menu{font-size:22px}
-#home-brand,#app-shell #profile{display:flex;align-items:center;gap:9px;color:inherit;font:bold clamp(18px,2vw,28px) "Studio DM",sans-serif;text-decoration:none;white-space:nowrap}
-.plane,.avatar,#app-shell .message.assistant:before{display:block;background:url(/assets/v5-landing/sketch0.png) -26px -7px/1110px auto;width:82px;height:40px}
-.avatar{width:48px;height:49px;background-position:-1008px -2px;border-radius:50%}
-#local-lab-info{margin-left:auto;font-size:14px;text-align:right}
+#home-brand{display:flex;align-items:center;gap:9px;color:inherit;font:bold clamp(18px,2vw,28px) "Studio DM",sans-serif;text-decoration:none;white-space:nowrap}
+.plane,#app-shell .message.assistant:before{display:block;background:url(/assets/v5-landing/sketch0.png) -26px -7px/1110px auto;width:82px;height:40px}
 #side{display:flex;flex-direction:column;position:sticky;top:0;height:calc(100dvh - 66px);overflow:auto;gap:16px;padding:32px 1.4vw 18px;border-right:1px solid var(--rule);background:var(--paper);font-size:clamp(16px,1.35vw,21px)}
-#app-shell #side :is(nav,#tools,#recent-list){display:grid;gap:6px;margin:0;order:0}
+#app-shell #side :is(nav,#tools){display:grid;gap:6px;margin:0;order:0}
 #app-shell #side nav{border-bottom:1px solid var(--rule);padding-bottom:14px}
 #app-shell #side #new-conversation,#app-shell #send-button,#app-shell #review-brief,#app-shell #revision-submit{
  order:-1;background:#193972;color:white;text-align:center;border-radius:13px;font:bold 17px "Studio Thai";padding:10px 18px;box-shadow:none;position:static;width:auto;height:auto;transform:none;opacity:1}
 #app-shell #side button span{display:inline;margin-right:6px}
-#app-shell #recent-list{font-size:16px;padding:12px 0}
-#app-shell #recent-list button{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%}
-#recent-list button:before{content:"✎";color:#e79b0e;margin-right:10px}
 #app-shell #tools{margin-top:auto!important;border-top:1px solid var(--rule);padding-top:10px}
 #app-shell .theme-switch{order:1;margin:0}
 #app-shell .workspace,#app-shell .intro,#app-shell .intro>.chat-card,#app-shell #chat-form,#app-shell .composer-input-wrap,#app-shell #result-panel{
@@ -260,9 +255,6 @@ html[data-theme=dark] #app-shell{--ink:#edf5ff;--paper:#101c37;--rule:#38547b}
  #app-shell{--nav:0px;grid-template-rows:76px auto}
  #app-shell #side{position:fixed;top:76px;left:0;width:250px;padding:20px;z-index:10;box-shadow:8px 15px 30px #11224422;height:calc(100dvh - 76px)}
  #app-shell .ckbar{gap:4px;flex-wrap:wrap;padding:4px 10px}
- #local-lab-info{order:4;width:100%;text-align:center;font-size:11px}
- #app-shell #profile{margin-left:auto;padding:0}
- .avatar{height:37px;width:36px;background-size:830px;background-position:-754px -1px}
  .plane{display:none}
  #app-shell[data-view=landing] .workspace{padding:24px 14px}
  #welcome h1{font-size:clamp(23px,6vw,34px)}
@@ -281,7 +273,6 @@ html[data-theme=dark] #app-shell{--ink:#edf5ff;--paper:#101c37;--rule:#38547b}
 }
 
 #app-shell #welcome h1{max-width:none;width:auto;margin:0 auto}
-#app-shell .ckbar #profile{display:flex;align-items:center;margin-left:0;padding:0}
 #app-shell .message.assistant:before{background-clip:padding-box;width:0;line-height:40px}
 #app-shell.split .workspace #result-panel{grid-column:2!important;grid-row:1}
 #app-shell.split .workspace>.intro{grid-column:1;grid-row:1;position:static;max-height:none}

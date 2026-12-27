@@ -27,12 +27,12 @@
   <main id="app-shell" class="app-shell" data-view="landing" hidden>
     <header class="ckbar"><button id="menu" aria-label="เปิดหรือยุบเมนู" aria-controls="side">☰</button>
 <a id="home-brand" href="/mini-lab-v5"><i class="plane"></i>ClassKru Studio</a>
-<div id="local-lab-info"></div><button id="profile" aria-label="ผลงานของฉัน"><i class="avatar"></i>⌄</button></header>
+</header>
 <aside id="side" aria-label="เมนูหลัก"><nav class="studio-nav" aria-label="นำทาง">
         <button id="home-button" type="button"><span aria-hidden="true">⌂</span>หน้าแรก</button>
         <button id="library-open" type="button"><span aria-hidden="true">▱</span>ผลงานของฉัน</button>
         <button id="new-conversation" type="button"><span aria-hidden="true">＋</span>สร้างสื่อใหม่</button>
-      </nav><section id="recent"><strong>งานล่าสุด</strong><div id="recent-list"></div><button id="more">ดูทั้งหมด　→</button></section><div id="tools"></div>
+      </nav><div id="tools"></div>
       <div class="theme-switch">
         <button id="theme-toggle" class="theme-toggle" type="button" aria-label="เปลี่ยนเป็นโหมดมืด" aria-pressed="false">
           <span id="theme-toggle-icon" aria-hidden="true">☾</span><span id="theme-toggle-label">โหมดมืด</span>
@@ -45,7 +45,7 @@
 
     <section class="workspace" aria-label="ออกแบบสื่อการเรียนรู้">
       <div class="intro">
-        <div id="welcome"><h1>สร้างสื่อการสอน <em>ง่าย ๆ</em> แค่บอกมา</h1><p>พิมพ์เรื่องที่อยากสอน แล้วให้ AI ช่วยออกแบบสื่อ</p></div>
+        <div id="welcome" style="padding-bottom: 16px"><h1>สร้างสื่อการสอน <em>ง่าย ๆ</em> แค่บอกมา</h1></div>
 <h2 id="topic"></h2><section class="chat-card" aria-label="บทสนทนาออกแบบสื่อ">
           <div id="card-directions" class="card-directions" hidden><label>เป้าหมาย <select id="learning-goal-select" aria-label="เปลี่ยนเป้าหมายการสอน"></select></label><label>แนวทางกิจกรรม <select id="creative-approach-select" aria-label="เปลี่ยนแนวทางกิจกรรม"></select></label></div>
           <button id="retry-conversation" type="button" class="secondary-button" hidden>ลองเริ่มสนทนาอีกครั้ง</button>
