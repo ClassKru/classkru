@@ -1,0 +1,273 @@
+/* Studio typography and paper surfaces for the four approved overview screens. */
+@font-face {
+  font-family: PhaseDM;
+  src: url("../assets/landing-v2/9fea608a947e6702.woff2") format("woff2");
+  font-weight: 100 1000;
+  font-display: swap;
+}
+@font-face {
+  font-family: PhaseThai;
+  src: url("../assets/landing-v2/1f5a173641bbcb3c.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+#main-app :is(#web-screen-dashboard, #web-screen-help, #web-screen-subscription),
+#main-app :is(#web-screen-library .cl-hero, #web-screen-library .cl-section-head, #web-screen-library .cl-create-card) {
+  font-family: PhaseDM, PhaseThai, Sarabun, sans-serif;
+  font-synthesis: none;
+}
+#main-app :is(#web-screen-dashboard, #web-screen-help, #web-screen-subscription) :is(button, input, select, textarea),
+#main-app #web-screen-library .cl-create-card { font-family: inherit; }
+#main-app :is(#web-screen-dashboard, #web-screen-help, #web-screen-subscription) i.hgi-stroke,
+#main-app #web-screen-library i.hgi-stroke { font-family: "hgi-stroke-rounded" !important; }
+
+#main-app :is(#web-screen-dashboard, #web-screen-help, #web-screen-subscription) {
+  --p3-line: var(--studio-line);
+  --p3-paper: var(--studio-paper);
+  --p3-ink: var(--studio-ink);
+  --p3-muted: var(--studio-muted);
+  color: var(--p3-ink);
+}
+#main-app :is(#web-screen-help .ck-help-hero, #web-screen-library .cl-hero, #web-screen-subscription .subscription-hero),
+#main-app #web-screen-dashboard .home-hero-card:has(:where(.is-idle)) {
+  --p3-tint: #def3f6;
+  --tile-a: 0% 0%;
+  --tile-b: 100% 0%;
+  position: relative;
+  isolation: isolate;
+  border: 1px solid var(--studio-line);
+  border-radius: 20px;
+  background: linear-gradient(108deg, var(--studio-paper) 18%, var(--p3-tint)) !important;
+  color: var(--studio-ink);
+  box-shadow: var(--shadow-sm);
+}
+#main-app #web-screen-help .ck-help-hero { --p3-tint: #fff1dd; --tile-a: 100% 0%; --tile-b: 0% 50%; }
+#main-app #web-screen-library .cl-hero { --p3-tint: #eee9ff; --tile-a: 50% 0%; --tile-b: 0% 100%; }
+#main-app #web-screen-subscription .subscription-hero { --p3-tint: #e2f6ee; --tile-a: 50% 100%; --tile-b: 50% 50%; }
+html:is(.dark-mode, .eye-care-mode) #main-app :is(.ck-help-hero, .cl-hero, .subscription-hero, .home-hero-card:has(:where(.is-idle))) {
+  --p3-tint: color-mix(in srgb, var(--primary) 14%, var(--studio-paper));
+}
+/* Two framed crops from the approved portfolio sheet and a non-interactive trail. */
+#main-app :is(#web-screen-help .ck-help-hero, #web-screen-library .cl-hero, #web-screen-subscription .subscription-hero, #web-screen-dashboard .home-hero-card:has(:where(.is-idle)))::before,
+#main-app :is(#web-screen-help .ck-help-hero, #web-screen-library .cl-hero, #web-screen-subscription .subscription-hero, #web-screen-dashboard .home-hero-card:has(:where(.is-idle)))::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 125px;
+  width: 94px;
+  height: 94px;
+  border: 5px solid white;
+  border-radius: 12px;
+  background: url("../assets/landing-v2/3dab646aec0c885c.jpg") var(--tile-b) / 300% 300%;
+  box-shadow: 0 5px 12px #16304b24;
+  transform: translateY(-50%) rotate(-10deg);
+  pointer-events: none;
+  z-index: 1;
+}
+#main-app :is(#web-screen-help .ck-help-hero, #web-screen-library .cl-hero, #web-screen-subscription .subscription-hero, #web-screen-dashboard .home-hero-card:has(:where(.is-idle)))::after {
+  right: 38px;
+  width: 102px;
+  height: 102px;
+  border: 5px solid white;
+  border-radius: 12px;
+  background:
+    repeating-linear-gradient(45deg, #ffda85dc 0 5px, #ffe4a6ec 5px 9px) center top / 48px 10px no-repeat,
+    url("../assets/landing-v2/3dab646aec0c885c.jpg") var(--tile-a) / 300% 300%;
+  transform: translateY(-50%) rotate(8deg);
+}
+#main-app :is(#web-screen-help .ck-help-hero, #web-screen-library .cl-hero, #web-screen-subscription .subscription-hero, #web-screen-dashboard .home-hero-card:has(:where(.is-idle))) {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 90' fill='none'%3E%3Cpath d='M3 63Q26 85 49 62C72 35 28 34 38 55S85 65 99 34' stroke='%23587e94' opacity='.65' stroke-width='2' stroke-dasharray='4 5' stroke-linecap='round'/%3E%3Cpath d='m78 3 4 12 12 4-12 4-4 12-4-12-12-4 12-4z' fill='%23ffb933'/%3E%3Cpath d='m101 24 2 6 6 2-6 2-2 6-2-6-6-2 6-2z' fill='%23ff7757'/%3E%3C/svg%3E"),
+    linear-gradient(108deg, var(--studio-paper) 18%, var(--p3-tint)) !important;
+  background-position: right 195px center, center !important;
+  background-size: 95px 78px, cover !important;
+  background-repeat: no-repeat !important;
+}
+#main-app :is(#web-screen-help .ck-help-hero, #web-screen-library .cl-hero, #web-screen-subscription .subscription-hero) {
+  padding: 24px 250px 24px 30px;
+  min-height: 154px;
+  margin-bottom: 20px;
+}
+#main-app #web-screen-library .cl-hero-copy { text-align: left; }
+#main-app #web-screen-library .cl-hero-copy p { margin-inline: 0; }
+#main-app #web-screen-library .cl-hero-mark { display: none; }
+#main-app #web-screen-library .cl-hero { justify-content: flex-start; }
+#main-app #web-screen-subscription .subscription-hero { flex-wrap: wrap; }
+#main-app :is(#web-screen-help .ck-help-hero, #web-screen-library .cl-hero, #web-screen-subscription .subscription-hero) h2 {
+  font-size: 28px; line-height: 1.4; font-weight: 650; letter-spacing: -.015em; color: var(--studio-ink);
+}
+#main-app :is(#web-screen-help .ck-help-hero, #web-screen-library .cl-hero, #web-screen-subscription .subscription-hero) p {
+  font-size: 15px; line-height: 1.6; font-weight: 400; color: var(--studio-muted);
+}
+#main-app :is(#web-screen-help .ck-help-eyebrow, #web-screen-subscription .subscription-eyebrow) {
+  color: var(--primary-deep); font-size: 13px; font-weight: 600; letter-spacing: 0;
+}
+#main-app #web-screen-dashboard .home-hero-card:has(:where(.is-idle)) { padding: 20px 24px; }
+#main-app #web-screen-dashboard .home-hero-card:has(:where(.is-idle)) .home-next-card-area { padding-right: 230px; }
+#main-app #web-screen-dashboard .home-next-card.is-idle { min-height: 100px; }
+#main-app #web-screen-dashboard .next-subject { font-size: clamp(24px, 2.6vw, 36px); line-height: 1.35; font-weight: 625; }
+#main-app #web-screen-dashboard :is(.home-date-big, .home-stat-cell strong) { font-weight: 625; }
+#main-app #web-screen-dashboard :is(.next-tag, .next-meta, .home-year, .home-insight-copy small) { color: var(--studio-muted); }
+#main-app :is(#web-screen-dashboard .home-insight-head, #web-screen-library .cl-section-head h3, #web-screen-subscription .subscription-section h3) {
+  font-size: 19px; font-weight: 625; line-height: 1.5;
+}
+#main-app :is(#web-screen-help .ck-help-card, #web-screen-library .cl-create-card, #web-screen-subscription .subscription-stat, #web-screen-subscription .subscription-section) {
+  border-radius: 18px; border-color: var(--studio-line);
+  box-shadow: var(--shadow-sm);
+}
+#main-app #web-screen-help .ck-help-grid, #main-app #web-screen-library .cl-create-grid { gap: 14px; }
+#main-app #web-screen-help .ck-help-card { padding: 18px 20px; gap: 16px; background: var(--studio-paper); }
+#main-app #web-screen-help .ck-help-card strong,
+#main-app #web-screen-library .cl-create-card h4 { font-size: 16px; font-weight: 600; line-height: 1.5; }
+#main-app #web-screen-help .ck-help-card small,
+#main-app #web-screen-library .cl-create-card p,
+#main-app #web-screen-subscription .subscription-stat-note { font-size: 14px; line-height: 1.55; font-weight: 400; color: var(--studio-muted); }
+#main-app #web-screen-help .ck-help-grid .ck-help-card:nth-child(4n+2) .ck-help-icon { background: var(--color-late-bg); color: var(--color-late-text); }
+#main-app #web-screen-help .ck-help-grid .ck-help-card:nth-child(4n+3) .ck-help-icon { background: var(--color-leave-bg); color: var(--color-leave); }
+#main-app #web-screen-help .ck-help-grid .ck-help-card:nth-child(4n+4) .ck-help-icon { background: var(--library-plan-bg); color: var(--library-plan); }
+#main-app #web-screen-library .cl-create-card { padding: 22px; }
+#main-app #web-screen-subscription .subscription-section:not(.subscription-how-section),
+#main-app #web-screen-subscription .subscription-stat { background: var(--studio-paper); }
+#main-app #web-screen-subscription .subscription-stat:nth-child(2) .subscription-stat-icon { background: var(--color-leave-bg); color: var(--color-leave); }
+#main-app #web-screen-subscription .subscription-stat:nth-child(3) .subscription-stat-icon { background: var(--color-late-bg); color: var(--color-late-text); }
+#main-app #web-screen-dashboard .home-insight-item summary { display: flex; align-items: baseline; gap: 10px; }
+#main-app #web-screen-dashboard .home-insight-item summary::before { content: ""; width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--primary); }
+#main-app #web-screen-dashboard .home-insight-item:nth-child(2) summary::before { background: var(--color-late); }
+#main-app #web-screen-dashboard .home-insight-item:nth-child(3) summary::before { background: var(--color-absent); }
+#main-app #web-screen-dashboard .home-insight-item:nth-child(4) summary::before { background: var(--color-leave); }
+
+@media (min-width: 769px) and (max-width: 1100px) {
+  #main-app #web-screen-dashboard .home-hero-card:has(:where(.is-idle))::before,
+  #main-app #web-screen-dashboard .home-hero-card:has(:where(.is-idle))::after { display: none; }
+  #main-app #web-screen-dashboard .home-hero-card:has(:where(.is-idle)) .home-next-card-area { padding-right: 0; }
+}
+@media (max-width: 768px) {
+  #main-app #web-screen-dashboard .home-hero-card:has(:where(.is-idle)) {
+    display: contents;
+  }
+  #main-app #web-screen-dashboard .home-next-card-area:has(:where(.is-idle)) {
+    --tile-a: 0% 0%; --tile-b: 100% 0%;
+    position: relative; isolation: isolate; min-height: 140px;
+    border: 1px solid var(--studio-line); border-radius: 18px;
+    background: linear-gradient(108deg, var(--studio-paper), #def3f6);
+    box-shadow: var(--shadow-sm);
+  }
+  html:is(.dark-mode, .eye-care-mode) #main-app #web-screen-dashboard .home-next-card-area:has(:where(.is-idle)) {
+    background: var(--studio-paper);
+  }
+  #main-app #web-screen-dashboard .home-hero-card:has(:where(.is-idle))::before,
+  #main-app #web-screen-dashboard .home-hero-card:has(:where(.is-idle))::after { display: none; }
+  #main-app #web-screen-dashboard .home-next-card-area:has(:where(.is-idle))::before,
+  #main-app #web-screen-dashboard .home-next-card-area:has(:where(.is-idle))::after {
+    content: ""; position: absolute; pointer-events: none; z-index: 1;
+    width: 42px; height: 42px; border: 3px solid white; border-radius: 6px;
+    background: url("../assets/landing-v2/3dab646aec0c885c.jpg") var(--tile-b) / 300% 300%;
+    top: 16px; right: 48px; transform: rotate(-10deg);
+    box-shadow: 0 3px 7px #16304b24;
+  }
+  #main-app #web-screen-dashboard .home-next-card-area:has(:where(.is-idle))::after {
+    right: 12px; background-position: var(--tile-a); transform: rotate(8deg);
+  }
+  #main-app :is(#web-screen-help .ck-help-hero, #web-screen-library .cl-hero, #web-screen-subscription .subscription-hero) {
+    padding: 20px 17px; min-height: 126px; margin-bottom: 14px;
+  }
+  #main-app :is(#web-screen-help .ck-help-hero, #web-screen-library .cl-hero, #web-screen-subscription .subscription-hero)::before,
+  #main-app :is(#web-screen-help .ck-help-hero, #web-screen-library .cl-hero, #web-screen-subscription .subscription-hero)::after {
+    top: 15px; right: 49px; width: 42px; height: 42px; border-width: 3px; border-radius: 6px;
+    transform: rotate(-10deg);
+  }
+  #main-app :is(#web-screen-help .ck-help-hero, #web-screen-library .cl-hero, #web-screen-subscription .subscription-hero)::after {
+    right: 12px; transform: rotate(8deg);
+  }
+  #main-app :is(#web-screen-help .ck-help-hero, #web-screen-library .cl-hero, #web-screen-subscription .subscription-hero) {
+    background-position: right 72px top 18px, center !important;
+    background-size: 45px 38px, cover !important;
+  }
+  #main-app :is(#web-screen-help .ck-help-hero, #web-screen-library .cl-hero, #web-screen-subscription .subscription-hero) h2 {
+    font-size: 23px; padding-right: 78px;
+  }
+  #main-app #web-screen-dashboard .home-next-card-area:has(:where(.is-idle)) .next-tag { padding-right: 85px; }
+  #main-app #web-screen-dashboard .next-subject { font-size: 24px; }
+  #main-app #web-screen-help .ck-help-card, #main-app #web-screen-library .cl-create-card,
+  #main-app #web-screen-subscription .subscription-section { padding: 16px; border-radius: 16px; }
+}
+@media (max-width: 365px) {
+  #main-app :is(#web-screen-help .ck-help-hero, #web-screen-library .cl-hero, #web-screen-subscription .subscription-hero) h2 { font-size: 20px; padding-right: 55px; }
+  #main-app :is(#web-screen-help .ck-help-hero, #web-screen-library .cl-hero, #web-screen-subscription .subscription-hero)::before { display: none; }
+  #main-app #web-screen-dashboard .next-subject { font-size: 21px; }
+}
+
+/* The base stylesheet assigns a font to every element. Apply the approved
+   stack to text descendants explicitly while retaining the icon font. */
+#main-app :is(#web-screen-dashboard, #web-screen-help, #web-screen-subscription) :not(i):not(svg):not(svg *),
+#main-app #web-screen-library #content-library-root:has(.cl-hero) :not(i):not(svg):not(svg *),
+#main-app:has(:is(#web-screen-dashboard, #web-screen-help, #web-screen-subscription, #web-screen-library:has(.cl-hero)):not([style*="display:none"]):not([style*="display: none"])) :is(#app-sidebar, .mobile-bottom-nav) :not(i):not(svg):not(svg *) {
+  font-family: PhaseDM, PhaseThai, Sarabun, sans-serif !important;
+  font-synthesis: none;
+}
+#main-app #web-screen-library #content-library-root:has(.cl-hero) .cl-create-card {
+  font-family: PhaseDM, PhaseThai, Sarabun, sans-serif !important;
+}
+#main-app #web-screen-dashboard .home-hero-card:has(:where(.is-idle)) { --tile-b: 100% 100%; }
+#main-app #web-screen-dashboard .home-hero-card:not(:has(:where(.is-idle))) {
+  border: 1px solid var(--studio-line); border-radius: 20px;
+  background: var(--studio-paper); box-shadow: var(--shadow-sm);
+}
+#main-app #web-screen-dashboard .home-stat-cell {
+  border-radius: 16px; box-shadow: none;
+}
+#main-app #web-screen-dashboard .home-stat-present { background: var(--color-present-bg); color: var(--color-present); }
+#main-app #web-screen-dashboard .home-stat-late { background: var(--color-late-bg); color: var(--color-late-text); }
+#main-app #web-screen-dashboard .home-stat-absent { background: var(--color-absent-bg); color: var(--color-absent); }
+#main-app #web-screen-dashboard .home-stat-leave { background: var(--color-leave-bg); color: var(--color-leave); }
+#main-app #web-screen-help .ck-help-eyebrow {
+  padding: 0; border: 0; background: transparent;
+}
+#main-app #web-screen-subscription .subscription-hero-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#main-app #web-screen-library .cl-create-card::before { height: 3px; opacity: .55; }
+@media (max-width: 365px) {
+  #main-app :is(#web-screen-help .ck-help-hero, #web-screen-library .cl-hero, #web-screen-subscription .subscription-hero)::before {
+    display: block; width: 32px; height: 32px; right: 38px; top: 13px;
+  }
+  #main-app :is(#web-screen-help .ck-help-hero, #web-screen-library .cl-hero, #web-screen-subscription .subscription-hero)::after {
+    width: 32px; height: 32px; right: 8px; top: 13px;
+  }
+  #main-app #web-screen-dashboard .home-next-card-area:has(:where(.is-idle))::before,
+  #main-app #web-screen-dashboard .home-next-card-area:has(:where(.is-idle))::after {
+    width: 32px; height: 32px; right: 38px;
+  }
+  #main-app #web-screen-dashboard .home-next-card-area:has(:where(.is-idle))::after { right: 8px; }
+}
+
+/* Keep the idle card transparent over its illustrated paper surface. */
+#main-app #web-screen-dashboard .home-next-card.is-idle {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+#main-app #web-screen-dashboard .home-hero-card:has(:where(.is-idle)) {
+  --tile-a: 0% 0%;
+  --tile-b: 100% 100%;
+}
+@media (min-width: 769px) and (max-width: 1100px) {
+  #main-app #web-screen-subscription .subscription-hero {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  #main-app #web-screen-subscription .subscription-hero-aside { justify-items: start; }
+}
+@media (max-width: 768px) {
+  #main-app #web-screen-dashboard .home-hero-card:has(:where(.is-idle)) .home-next-card-area {
+    --tile-a: 0% 0%;
+    --tile-b: 100% 100%;
+    padding-right: 0;
+  }
+  #main-app #web-screen-dashboard .home-next-card.is-idle { padding: 16px; }
+  #main-app #web-screen-library .cl-hero-copy p { margin-top: 12px; }
+  #main-app #web-screen-subscription .subscription-hero { gap: 10px; align-items: flex-start; }
+  #main-app #web-screen-subscription .subscription-hero-aside { justify-items: start; }
+}
