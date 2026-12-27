@@ -177,33 +177,202 @@
   .app-shell[data-view="session"] .message { max-width: 96%; padding: 10px 12px; font-size: .94rem; }
 }
 
-/* Selected Studio cards on the current landing and session layouts. */
-#tabs { position: relative; isolation: isolate; display: flex; justify-content: center; gap: clamp(18px, 3vw, 42px); margin: 4px auto 10px; }
-#tabs button { position: relative; z-index: 1; min-height: 42px; padding: 5px 10px; border: 0; background: transparent; color: var(--studio-muted, #52616c); font: inherit; font-size: clamp(.94rem, 1.3vw, 1.2rem); cursor: pointer; }
-#tabs button[aria-selected="true"] { color: var(--studio-ink, #263c53); font-weight: 750; }
-.tab-ink { position: absolute; bottom: 12%; height: 34%; z-index: 0; background: #ffdc72; clip-path: polygon(0 32%,99% 0,100% 84%,1% 100%); pointer-events: none; }
-#picks { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: end; gap: 10px; padding: 10px 0 22px; }
-#app-shell #picks button { display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 8px; min-width: 0; padding: 6px; border: 0; border-radius: 14px; background: transparent; color: var(--studio-ink, #263c53); font: inherit; font-weight: 650; text-align: center; cursor: pointer; transition: transform .2s ease; }
-#app-shell #picks button:hover { transform: translateY(-3px); }
-#picks i { display: block; max-width: 100%; background-repeat: no-repeat; filter: contrast(1.1); clip-path: inset(0 0 4% 0); }
-#picks button span { position: relative; }
-#picks button[aria-pressed="true"] span::after { content: ''; position: absolute; bottom: -4px; left: 0; width: 100%; height: 3px; border-radius: 50%; background: #ffc028; }
-#chosen-cards { margin: 0 0 10px; color: var(--studio-muted, #52616c); font-size: .85rem; }
-#chosen-cards > small { display: block; }
-#chosen-cards div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
-#chosen-cards button { padding: 6px 12px; border: 1px solid var(--studio-line, #dce4eb); border-radius: 20px; background: var(--studio-paper, #fff); color: inherit; font: inherit; font-size: .82rem; cursor: pointer; }
-#chosen-cards button[aria-pressed="true"] { border-color: #ffc028; background: #fff2bd; color: #112963; }
-#chosen-cards button::after { content: ' ＋'; }
-#chosen-cards button[aria-pressed="true"]::after { content: ' ×'; }
-#card-notice { padding: 10px; border-radius: 12px; background: #fff2bd; color: #112963; }
-#card-symbols { order: -3; display: flex; flex: 0 0 100%; flex-wrap: wrap; gap: 8px; padding: 2px 4px; }
-#card-symbols:empty { display: none; }
-#card-symbols button { position: relative; display: grid; width: 48px; height: 44px; place-items: center; padding: 3px; border: 1px solid #f2c653; border-radius: 14px; background: #fff9e5; cursor: pointer; }
-#card-symbols .format-symbol { border-color: #91bcfa; background: #edf6ff; }
-#card-symbols button::after { position: absolute; top: -5px; right: -5px; display: grid; width: 17px; height: 17px; place-items: center; border-radius: 50%; background: #fff; color: #173572; content: '×'; font: 15px/16px Arial, sans-serif; box-shadow: 0 1px 4px #13255c33; }
-#card-symbols i, .flying-card { display: block; background-repeat: no-repeat; clip-path: inset(0 0 4% 0); filter: contrast(1.1); pointer-events: none; }
-#card-symbols i { max-width: 40px; font-size: 30px; mix-blend-mode: multiply; }
-.flying-card { position: fixed; z-index: 9999; filter: contrast(1.1) drop-shadow(0 4px 6px #ffcb5177); }
-#app-shell[data-view="landing"] .composer-input-wrap:has(#card-symbols button) #message-input { min-height: clamp(48px, calc(11vh - 55px), 95px); }
-@media (max-width: 920px) { #picks { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 620px) { #picks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; } #card-symbols button { width: 42px; height: 40px; } }
+/* Local Studio */
+#app-shell {
+ --ink:#09246b;--paper:white;--rule:#c3daf5;--nav:clamp(205px,19vw,295px);
+ display:grid;grid-template:66px auto / var(--nav) minmax(0,1fr);gap:0;
+ width:100%;max-width:none;margin:0;padding:0;min-height:100dvh;background:var(--paper);
+ font:500 16px/1.55 "Studio Thai",sans-serif;color:var(--ink);align-content:start;
+}
+html[data-theme=dark] #app-shell{--ink:#edf5ff;--paper:#101c37;--rule:#38547b}
+#app-shell [hidden],#app-shell[hidden],#app-shell .sidebar-caption,#app-shell .composer-intro,#app-shell #home-button,
+#app-shell[data-view=session] :is(#ideas,#welcome),#app-shell[data-view=landing] :is(#topic,#chat-log,#review-brief),
+#app-shell:not(.split) #revision-form,#app-shell.split #chat-form{display:none!important}
+#app-shell.compact{--nav:0px}
+#app-shell.compact #side{display:none}
+#app-shell :is(.ckbar,#side,#ideas) button,#fullscreen{all:unset;cursor:pointer;color:inherit;box-sizing:border-box;padding:7px;line-height:1.45}
+#app-shell button:focus-visible{outline:2px solid #278aff}
+#app-shell button:hover{filter:brightness(1.12);text-decoration:underline}
+#app-shell .ckbar{display:flex;grid-column:1/-1;align-items:center;padding:0 2vw;gap:14px;border-bottom:1px solid var(--rule);background:var(--paper)}
+#app-shell #menu{font-size:22px}
+#home-brand,#app-shell #profile{display:flex;align-items:center;gap:9px;color:inherit;font:bold clamp(18px,2vw,28px) "Studio DM",sans-serif;text-decoration:none;white-space:nowrap}
+.plane,.avatar,#app-shell .message.assistant:before{display:block;background:url(/assets/v5-landing/sketch0.png) -26px -7px/1110px auto;width:82px;height:40px}
+.avatar{width:48px;height:49px;background-position:-1008px -2px;border-radius:50%}
+#local-lab-info{margin-left:auto;font-size:14px;text-align:right}
+#side{display:flex;flex-direction:column;position:sticky;top:0;height:calc(100dvh - 66px);overflow:auto;gap:16px;padding:32px 1.4vw 18px;border-right:1px solid var(--rule);background:var(--paper);font-size:clamp(16px,1.35vw,21px)}
+#app-shell #side :is(nav,#tools,#recent-list){display:grid;gap:6px;margin:0;order:0}
+#app-shell #side nav{border-bottom:1px solid var(--rule);padding-bottom:14px}
+#app-shell #side #new-conversation,#app-shell #send-button,#app-shell #review-brief,#app-shell #revision-submit{
+ order:-1;background:#193972;color:white;text-align:center;border-radius:13px;font:bold 17px "Studio Thai";padding:10px 18px;box-shadow:none;position:static;width:auto;height:auto;transform:none;opacity:1}
+#app-shell #side button span{display:inline;margin-right:6px}
+#app-shell #recent-list{font-size:16px;padding:12px 0}
+#app-shell #recent-list button{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%}
+#recent-list button:before{content:"✎";color:#e79b0e;margin-right:10px}
+#app-shell #tools{margin-top:auto!important;border-top:1px solid var(--rule);padding-top:10px}
+#app-shell .theme-switch{order:1;margin:0}
+#app-shell .workspace,#app-shell .intro,#app-shell .intro>.chat-card,#app-shell #chat-form,#app-shell .composer-input-wrap,#app-shell #result-panel{
+ display:block;position:static;width:100%;max-width:none;min-width:0;min-height:0;height:auto;margin:0;padding:0;border:0;background:none;box-shadow:none;border-radius:0;overflow:visible;transform:none;color:inherit}
+#app-shell .workspace{grid-column:2;padding:20px 3vw}
+#app-shell[data-view=landing] .workspace{padding:clamp(24px,5vh,65px) 6vw 32px 4vw;text-align:center}
+#welcome h1,#welcome p,#ideas h2,#topic{color:inherit;margin:0;font-family:inherit;line-height:1.5;letter-spacing:normal}
+#welcome h1{font-size:clamp(32px,3.8vw,64px);font-weight:800}
+#welcome em,#app-shell #tabs [aria-pressed=true]{font-style:normal;background:linear-gradient(176deg,transparent 58%,#ffdc72 59% 86%,transparent 87%);font-weight:750}
+#welcome p{font-size:clamp(19px,2vw,34px);margin:4px 0 26px;font-weight:400}
+#app-shell .composer-input-wrap,#app-shell #revision-form{display:flex;align-items:center;flex-wrap:wrap;gap:7px;padding:12px 18px;border:1.5px solid #469dfb;border-radius:22px;box-shadow:4px 7px #fff7e1,5px 8px #ffca56;background:var(--paper);text-align:left}
+#app-shell :is(#message-input,#revision-instruction){order:-2;flex:0 0 100%;width:100%;min-height:65px;padding:5px 7px;box-shadow:none;background:none;border:0;color:inherit;font:400 18px/1.55 "Studio Thai";resize:none}
+#app-shell[data-view=landing] #message-input{min-height:clamp(86px,11vh,150px);font-size:clamp(18px,1.7vw,28px)}
+#app-shell #media-mode-picker{position:static;display:block;width:auto;min-width:0;margin:0;padding:0;border:none;background:none}
+#app-shell #media-mode-picker :is(legend,small),#app-shell .eyebrow{display:none}
+#app-shell .media-mode-options{display:flex;gap:4px}
+#app-shell .media-mode-option{min-height:0;padding:3px 7px;width:auto;background:none;color:inherit;border:none;box-shadow:none}
+#app-shell .media-mode-option:has(:checked){background:#ffe397;color:#112963}
+#app-shell #send-button{order:5;margin-left:auto;min-width:95px}
+#app-shell .composer-footer,#app-shell .composer-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:6px 0;padding:0;border:none}
+#app-shell .composer-footer button:not(#review-brief){background:none;color:inherit;padding:2px 8px;font-size:13px;min-height:0;border:none;box-shadow:none}
+#ideas{margin:12px auto}
+#ideas h2{font-size:clamp(23px,2.2vw,38px)}
+#tabs{font-size:clamp(16px,1.55vw,25px)}
+#picks{position:relative;display:grid;grid-template-columns:repeat(6,1fr);align-items:end;padding:10px 0 32px}
+#picks:after{content:'';position:absolute;inset:35% -2% 0;pointer-events:none;border:2px solid #549aff;border-top:0;border-radius:50%;mask-image:linear-gradient(transparent,#000 55%)}
+#app-shell #picks button{display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;font-weight:650;font-size:clamp(13px,1.33vw,23px);padding:0;transition:translate .2s}
+#picks i{display:block;font-size:min(6.9vw,128px);background-repeat:no-repeat;filter:contrast(1.1);max-width:100%}
+#picks button:is(:first-child,:last-child){translate:0 -10px}
+#app-shell #picks button:hover{translate:0 -14px}
+#app-shell #picks button[aria-pressed=true]{text-decoration:underline 4px #ffc028}
+#topic{font-size:26px;border-bottom:1px solid var(--rule);padding:5px 0 12px}
+#app-shell #chat-log{display:flex;flex-direction:column;gap:18px;max-height:48dvh;overflow:auto;padding:24px 5%;background:none}
+#app-shell .message{background:none;font:400 19px/1.65 "Studio Thai";border:0;box-shadow:none;color:inherit;padding:0;overflow-wrap:anywhere}
+#app-shell .message.teacher{align-self:flex-end;background:#daebff;color:#10275e;border-radius:26px;padding:12px 24px}
+#app-shell .message.assistant:before{content:'ClassKru AI ✦';font-weight:bold;white-space:nowrap;padding-left:90px;background-repeat:no-repeat;margin-bottom:8px;box-sizing:content-box}
+#app-shell .suggested-actions button{border:1px solid #549aff;border-radius:24px;padding:7px 12px}
+#app-shell.split .workspace{display:grid;grid-template-columns:minmax(310px,28fr) minmax(0,72fr);padding:10px 14px;gap:16px;align-items:start}
+#app-shell.split .intro{display:flex;flex-direction:column;gap:10px}
+#app-shell.split .message{font-size:16px}
+#app-shell.split #chat-log{max-height:42dvh;padding:12px}
+#app-shell.split #revision-form{order:1;margin:0;width:100%;font-size:14px}
+#app-shell.split :is(#task-usage-panel,#brief-card){order:2}
+#app-shell #result-panel{border-left:1px solid var(--rule);padding-left:12px}
+#app-shell .result-heading{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+#app-shell .result-heading>div{order:-1;margin-right:auto}
+#app-shell #result-title{font-size:24px;color:inherit}
+#app-shell #preview-frame{display:block;width:100%;height:calc(100dvh - 180px);border:none;border-radius:18px}
+@media(max-width:800px){
+ #app-shell{--nav:0px;grid-template-rows:76px auto}
+ #app-shell #side{position:fixed;top:76px;left:0;width:250px;padding:20px;z-index:10;box-shadow:8px 15px 30px #11224422;height:calc(100dvh - 76px)}
+ #app-shell .ckbar{gap:4px;flex-wrap:wrap;padding:4px 10px}
+ #local-lab-info{order:4;width:100%;text-align:center;font-size:11px}
+ #app-shell #profile{margin-left:auto;padding:0}
+ .avatar{height:37px;width:36px;background-size:830px;background-position:-754px -1px}
+ .plane{display:none}
+ #app-shell[data-view=landing] .workspace{padding:24px 14px}
+ #welcome h1{font-size:clamp(23px,6vw,34px)}
+ #welcome p{font-size:16px;margin:8px 0 18px}
+ #app-shell .composer-input-wrap{padding:9px;gap:2px}
+ #app-shell #send-button{min-width:0;padding:8px 12px;font-size:14px}
+
+ #picks{grid-template-columns:repeat(3,1fr);row-gap:22px}
+ #picks i{font-size:17vw}
+ #picks button:is(:first-child,:last-child){translate:none}
+ #picks:after{inset:70% 0 0}
+ #app-shell.split .workspace{display:flex;flex-direction:column}
+ #app-shell #result-panel{order:-1;border:0;padding:0}
+ #app-shell #preview-frame{height:65dvh}
+ #app-shell .message{font-size:16px}
+}
+
+#app-shell #welcome h1{max-width:none;width:auto;margin:0 auto}
+#app-shell .ckbar #profile{display:flex;align-items:center;margin-left:0;padding:0}
+#app-shell .message.assistant:before{background-clip:padding-box;width:0;line-height:40px}
+#app-shell.split .workspace #result-panel{grid-column:2!important;grid-row:1}
+#app-shell.split .workspace>.intro{grid-column:1;grid-row:1;position:static;max-height:none}
+#app-shell.split .workspace:has(#brief-card:not([hidden])){grid-template-columns:minmax(310px,28fr) minmax(0,72fr)}
+#app-shell .intro>.chat-card:focus-within,#app-shell #message-input:focus{outline:none}
+#app-shell #chat-form{display:flex;flex-direction:column}
+#app-shell[data-view=session] .composer-footer{order:-1;justify-content:start;margin:0 0 14px 4%}
+#app-shell.split #chat-form{display:none}
+#app-shell .composer-input-wrap:focus-within{border-color:#205cc3}
+#chosen-cards{margin:0 0 12px;font-size:16px}
+#chosen-cards div{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
+#chosen-cards button{border:1px solid var(--rule);border-radius:20px;color:inherit;background:var(--paper);font:inherit;font-size:14px;padding:6px 12px}
+#chosen-cards button[aria-pressed=true]{color:#112963;background:#fff2bd;border-color:#ffc028}
+#chosen-cards button:after{content:" ＋"}
+#chosen-cards button[aria-pressed=true]:after{content:" ×"}
+#card-notice{background:#fff2bd;color:#112963;border-radius:12px;padding:10px}
+#app-shell #picks button i{clip-path:inset(0 0 4% 0)}
+@media(max-width:800px){#app-shell .ckbar #profile{margin-left:auto}}
+
+
+#app-shell[data-view=session] .workspace:has(#brief-card:not([hidden])){width:100%}
+#app-shell.split .suggested-actions{display:none}
+#app-shell.split #revision-form label{order:-3;width:100%;font-size:16px}
+#app-shell.split #revision-submit{order:2;margin-left:auto}
+#app-shell.split #revision-form small{max-width:60%}
+#app-shell.split #revision-form #revision-status:not(:empty){width:100%}
+#app-shell .message.assistant:before{font-family:"Studio DM",sans-serif;padding-left:86px;text-indent:6px}
+#app-shell .result-heading{flex-direction:row}
+#app-shell .result-heading>div{flex:1 1 140px}
+#app-shell #runtime-link{white-space:nowrap}
+#app-shell #library-open span{display:inline-block;width:30px;height:26px;vertical-align:middle;background:url(/assets/v5-landing/sketch0.png) -24px -145px/1110px auto;font-size:0}
+@media(min-width:801px){
+ #picks:before{content:'';position:absolute;right:-7%;bottom:39%;width:5vw;height:5vw;background:url(/assets/v5-landing/sketch0.png) -89.7vw -44.4vw/100vw auto}
+}
+
+/* Sketch transition. Keep hit targets and captions available throughout. */
+#tabs{position:relative;isolation:isolate}
+#app-shell #tabs button[aria-pressed=true]{background:none}
+.tab-ink{position:absolute;bottom:15%;height:35%;z-index:-1;background:#ffdc72;clip-path:polygon(0 32%,99% 0,100% 84%,1% 100%);pointer-events:none}
+#app-shell #picks button[aria-pressed=true]{text-decoration:none}
+#picks button span{position:relative}
+#picks button span:after{content:'';position:absolute;bottom:-3px;left:0;width:100%;height:4px;background:#ffc028;transform:scaleX(0) rotate(-1deg);transform-origin:left}
+#picks button[aria-pressed=true] span:after{transform:scaleX(1) rotate(-1deg)}
+#picks:before{pointer-events:none;z-index:2;transform-origin:bottom left;clip-path:polygon(0 100%,18% 65%,80% 0,100% 0,100% 24%,31% 89%)}
+@media(prefers-reduced-motion:no-preference){
+ #picks button span:after{transition:transform .2s ease-out}
+ #picks button:active{scale:.96}
+}
+#picks button{position:relative}
+#picks i{pointer-events:none}
+
+#app-shell[data-view=landing] .workspace{overflow-x:clip}
+@media(prefers-reduced-motion:reduce){#app-shell #picks button{transition:none}}
+
+@media(prefers-reduced-motion:no-preference){
+ #picks.drawing{--gap:65ms;--travel:540ms}
+ #picks.opening{--gap:110ms;--travel:850ms}
+ #picks.drawing i{animation:sketch-in 300ms ease-out calc(var(--step)*var(--gap)) backwards}
+ #picks.drawing:before{animation:pencil-pass var(--travel) ease-in-out}
+ #picks.drawing:after{animation:trace-line var(--travel) ease-in-out}
+ @media(max-width:800px){
+  #picks.drawing:before{content:'';position:absolute;right:0;bottom:27%;width:9vw;height:9vw;background:url(/assets/v5-landing/sketch0.png) -161.46vw -79.92vw/180vw auto;animation-name:pencil-mobile;animation-fill-mode:forwards}
+ }
+}
+@keyframes pencil-pass{
+ 0%{right:96%;bottom:39%;opacity:0}
+ 12%{opacity:1}
+ 50%{bottom:0;transform:rotate(-14deg)}
+ 100%{right:-7%;bottom:39%}
+}
+@keyframes pencil-mobile{
+ 0%{right:90%;opacity:0}
+ 20%{opacity:1}
+ 50%{bottom:0}
+ 100%{right:0;bottom:27%;opacity:0}
+}
+@keyframes trace-line{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes sketch-in{
+ 0%{clip-path:polygon(0 0,0 0,0 25%,0 50%,0 75%,0 96%,0 96%);transform:scale(.9)}
+ 36%{clip-path:polygon(0 0,70% 0,43% 25%,62% 50%,28% 75%,49% 96%,0 96%)}
+ 75%{clip-path:polygon(0 0,100% 0,100% 25%,100% 50%,100% 75%,100% 96%,0 96%);transform:scale(1.045)}
+ 100%{clip-path:polygon(0 0,100% 0,100% 25%,100% 50%,100% 75%,100% 96%,0 96%);transform:scale(1)}
+}
+#card-symbols{order:-3;flex:0 0 100%;display:flex;flex-wrap:wrap;gap:10px;padding:2px 4px}
+#card-symbols:empty{display:none}
+#card-symbols button{display:grid;place-items:center;position:relative;border:1px solid #f2c653;background:#fff9e5;border-radius:15px;cursor:pointer;width:54px;height:48px;padding:3px}
+#card-symbols .format-symbol{background:#edf6ff;border-color:#91bcfa}
+#card-symbols button:after{content:'×';position:absolute;right:-5px;top:-5px;width:17px;height:17px;font:15px/16px Arial;color:#173572;background:white;border-radius:50%;box-shadow:0 1px 4px #13255c33}
+#card-symbols button:hover:after{background:#193972;color:white}
+#card-symbols i,.flying-card{display:block;background-repeat:no-repeat;filter:contrast(1.1);clip-path:inset(0 0 4% 0);pointer-events:none}
+#card-symbols i{font-size:34px;max-width:44px;mix-blend-mode:multiply}
+.flying-card{position:fixed;z-index:9999;filter:contrast(1.1) drop-shadow(0 4px 6px #ffcb5177)}
+#app-shell[data-view=landing] .composer-input-wrap:has(#card-symbols button) #message-input{min-height:clamp(48px,calc(11vh - 55px),95px)}
+@media(max-width:800px){#card-symbols{gap:8px}#card-symbols button{width:44px;height:42px}#card-symbols i{font-size:28px;max-width:36px}}
