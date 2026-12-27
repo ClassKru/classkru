@@ -536,7 +536,6 @@ function renderBrief(draft = null) {
   card.hidden = !draft?.topic;
   // Do not let an incomplete record from an older task leak a literal "null"
   // into the composer when the teacher returns to the landing page.
-  $('#topic').textContent = draft?.topic || 'ออกแบบสื่อการสอน';
   $('#brief-text').textContent = draft?.topic ? briefSummary(draft) : '';
   $('#review-brief').disabled = state.busy || !draft?.topic;
 }
@@ -778,9 +777,6 @@ async function refreshLibrary() {
   try {
     const { items } = await api('/api/local/v5/library');
     list.replaceChildren();
-    const recent = $('#recent-list');
-    recent.replaceChildren();
-    if (!items.length) recent.textContent = 'ยังไม่มีงานที่บันทึกไว้';
     if (!items.length) { list.textContent = 'ยังไม่มีบทสนทนาหรือสื่อที่บันทึกไว้'; return; }
     for (const item of items) {
       const row = document.createElement('div'); row.className = 'library-item';
@@ -910,18 +906,6 @@ async function refreshLibrary() {
             $('#library-status').textContent = message; remove.disabled = false; remove.textContent = 'ลบ';
           }
         });
-      }
-      if (recent.childElementCount < 4) {
-        const link = document.createElement('button');
-        link.textContent = item.title;
-        link.title = item.title;
-        link.onclick = () => {
-          if (state.busy) return;
-          $('#library-dialog').hidden = false;
-          $('#app-shell').inert = true;
-          edit.click();
-        };
-        recent.append(link);
       }
       actions.append(edit);
       if (remove) actions.append(remove);
@@ -1434,57 +1418,6 @@ void initialize();
 
 function setupStudio() {
   const shell = $('#app-shell'), input = $('#message-input');
-  const small = matchMedia('(max-width: 800px)');
-  const expanded = value => {
-    shell.classList.toggle('compact', !value);
-    $('#menu').setAttribute('aria-expanded', String(value));
-  };
-  const layout = () => {
-    const preview = !$('#result-panel').hidden;
-    shell.classList.toggle('split',preview);
-    expanded(!small.matches && !preview);
-    $('#topic').textContent = state.conversation?.draft?.topic || 'ออกแบบสื่อการสอน';
-    if (shell.dataset.view === 'landing') { mark(); void refreshLibrary(); }
-    else input.placeholder = 'พิมพ์สิ่งที่อยากเพิ่มหรือแก้ไข…';
-  };
-  $('#tools').append($('#brief-versions-open'),$('#model-settings-open'));
-  $('.intro').append($('#revision-form'));
-  $('#menu').onclick = () => expanded(shell.classList.contains('compact'));
-  $('#more').onclick = $('#profile').onclick = openLibrary;
-  shell.addEventListener('click', e=>{
-    if(small.matches && !e.target.closest('#menu')) expanded(false);
-  });
-  $('#fullscreen').onclick = () => $('#preview-frame').requestFullscreen().catch(()=>$('#runtime-link').click());
-  const observer = new MutationObserver(layout);
-  observer.observe(shell,{attributes:true,attributeFilter:['data-view']});
-  observer.observe($('#result-panel'),{attributes:true,attributeFilter:['hidden']});
-  small.addEventListener('change',layout);
-  expanded(!small.matches);
-  const prompts = ['อยากให้เด็กเห็นว่าสนามแม่เหล็กเป็นอย่างไร','ให้นักเรียนประถมลองแบ่งพิซซ่าเพื่อเข้าใจเศษส่วน','อยากพาเด็กไปสำรวจชีวิตในเมืองยุคกลาง'];
-  let n=0,k=0;
-  function type(){
-    if(shell.dataset.view !== 'landing'||input.value||document.hidden) return setTimeout(type,400);
-    input.placeholder = prompts[n].slice(0,++k)+'│';
-    if(k>=prompts[n].length){
-      k=0; n=(n+1)%prompts.length;
-      setTimeout(type,2600);
-    }else setTimeout(type,85);
-  }
-  type();
-  function update(value){
-    if(value.length>input.maxLength) return alert('ข้อความรวมต้องไม่เกิน 6,000 ตัวอักษร');
-    input.value=value;
-    input.dispatchEvent(new Event('input',{bubbles:true}));
-    input.focus({preventScroll:true});
-  }
-  $('#attach').onclick=()=>$('#document-file').click();
-  $('#document-file').onchange=async e=>{
-    const file=e.target.files[0]; if(!file)return;
-    e.target.value='';
-    if(file.size>24000||!/[.](txt|csv|md)$/i.test(file.name))return alert('ใช้ไฟล์ข้อความ TXT, CSV หรือ MD ไม่เกิน 6,000 ตัวอักษร');
-    const content=await file.text();
-    if(!state.busy)update([input.value,content].filter(Boolean).join('\n'));
-  };
   const art=[[[450,710,114],[620,721,121],[794,729,134],[980,733,134],[1153,729,119],[1324,722,114]],
     [[195,763,184],[412,762,176],[637,769,184],[871,773,195],[1107,769,248],[1348,758,167]]];
   const tabs=[...document.querySelectorAll('#tabs button')];
@@ -1511,7 +1444,7 @@ function setupStudio() {
     active=group;
     const oldLeft=stripe.offsetLeft, oldWidth=stripe.offsetWidth;
     stripe.getAnimations().forEach(a=>a.cancel());
-    tabs.forEach((tab,i)=>tab.setAttribute('aria-pressed',String(group===i)));
+    tabs.forEach((tab,i)=>tab.setAttribute('aria-selected',String(group===i)));
     positionInk();
     if(animate && !initial)stripe.animate([{left:oldLeft+'px',width:oldWidth+'px'},
       {left:stripe.style.left,width:stripe.style.width}],{duration:240,easing:'ease-out'});

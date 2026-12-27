@@ -68,3 +68,9 @@ test('V2 artwork, local fonts and licenses are bundled', () => {
   assert.match(html, /src="\/logo\.png"/);
   assert.match(html, /href="\/v5-session\.css\?v=ck-20261215-002-r2"/);
 });
+
+test('Studio initialization and library use controls present in the web shell', () => {
+  for (const [, id] of js.matchAll(/\$\(['"]#([\w-]+)['"]\)/g)) {
+    assert.ok(html.includes('id="' + id + '"'), id);
+  }
+});
