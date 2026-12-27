@@ -1341,7 +1341,20 @@ document.addEventListener('click', event => {
 async function initialize() {
   if (initialization) return initialization;
   initialization = (async () => {
-    if(loadedUserId) return; loadedUserId='local'; setAccountStorageKeys('local');
+      const { data:{ session } } = await getAuthClient().auth.getSession();
+      if (!session?.access_token || !session.user?.id) {
+        loadedUserId = null;
+        setAccountStorageKeys(null);
+        $('#app-shell').hidden = true;
+        $('#auth-gate').hidden = false;
+        $('#auth-message').textContent = 'กรุณาเข้าสู่ระบบ ClassKru ก่อนใช้ Mini Lab V5';
+        $('#auth-status').textContent = 'เมื่อเข้าสู่ระบบแล้ว กลับมาหน้านี้และกดตรวจสอบอีกครั้ง';
+        return;
+      }
+      if (loadedUserId === session.user.id) return;
+      if (loadedUserId && loadedUserId !== session.user.id) clearAccountView();
+      loadedUserId = session.user.id;
+      setAccountStorageKeys(session.user.id);
     if (linkedLessonContext) { localStorage.removeItem(CONVERSATION_KEY); localStorage.removeItem(JOB_KEY); }
     setDeveloperControls(false);
     serviceReady = false;
@@ -1354,8 +1367,8 @@ async function initialize() {
     try {
       const status = await api('/api/local/v5/status');
       await refreshDeveloperAccess();
-      const registry = await api('/api/local/v5/cards');
-      cardRegistry = registry.cards;
+        const registry = await api('/api/local/v5/cards');
+        cardRegistry = registry.cards;
       studioCards = registry.studio_cards || [];
       checkCardSupport(draftPhrases());
       serviceReady = status.ready === true;
@@ -1402,13 +1415,22 @@ async function initialize() {
 }
 $('#auth-retry').addEventListener('click', () => { $('#auth-status').textContent = 'กำลังตรวจสอบบัญชี…'; void initialize(); });
 window.addEventListener('focus', () => { if (loadedUserId) void refreshDeveloperAccess(); });
+try {
+  getAuthClient().auth.onAuthStateChange((_event, session) => {
+    if (!session) {
+      clearAccountView();
+      loadedUserId = null;
+      setAccountStorageKeys(null);
+      $('#app-shell').hidden = true;
+      $('#auth-gate').hidden = false;
+      $('#auth-message').textContent = 'เซสชัน ClassKru สิ้นสุดแล้ว กรุณาเข้าสู่ระบบอีกครั้ง';
+    } else {
+      setTimeout(() => { void initialize(); }, 0);
+    }
+  });
+} catch (_) { /* initialize() shows the authentication error in the gate */ }
 setupStudio();
 void initialize();
-async function localInfo(){
-const status=await api('/api/local/v5/status');
-document.getElementById('local-lab-info').textContent='Local Lab · '+(status.mode==='live'?'Luna · มีค่าใช้จ่ายเมื่อส่ง':'Mock')+' · บรีฟ '+status.brief.slice(0,2)+' · API ทั้งเซสชัน '+status.calls+' ครั้ง'
-}
-localInfo();setInterval(()=>{if(!document.hidden)localInfo().catch(()=>{})},3500);
 
 function setupStudio() {
   const shell = $('#app-shell'), input = $('#message-input');
