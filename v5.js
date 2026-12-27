@@ -70,7 +70,6 @@ function setAccountStorageKeys(userId) {
 }
 
 function clearAccountView() {
-  $('#recent-list').replaceChildren();
   serviceReady = false;
   setDeveloperControls(false);
   state.conversation = null; state.job = null; state.previewJob = null; state.busy = false; pendingStart = null; savedDraft = '';
@@ -779,9 +778,6 @@ async function refreshLibrary() {
   try {
     const { items } = await api('/api/local/v5/library');
     list.replaceChildren();
-    const recent = $('#recent-list');
-    recent.replaceChildren();
-    if (!items.length) recent.textContent = 'ยังไม่มีงานที่บันทึกไว้';
     if (!items.length) { list.textContent = 'ยังไม่มีบทสนทนาหรือสื่อที่บันทึกไว้'; return; }
     for (const item of items) {
       const row = document.createElement('div'); row.className = 'library-item';
@@ -911,18 +907,6 @@ async function refreshLibrary() {
             $('#library-status').textContent = message; remove.disabled = false; remove.textContent = 'ลบ';
           }
         });
-      }
-      if (recent.childElementCount < 4) {
-        const link = document.createElement('button');
-        link.textContent = item.title;
-        link.title = item.title;
-        link.onclick = () => {
-          if (state.busy) return;
-          $('#library-dialog').hidden = false;
-          $('#app-shell').inert = true;
-          edit.click();
-        };
-        recent.append(link);
       }
       actions.append(edit);
       if (remove) actions.append(remove);
@@ -1451,7 +1435,6 @@ function setupStudio() {
   $('#tools').append($('#brief-versions-open'),$('#model-settings-open'));
   $('.intro').append($('#revision-form'));
   $('#menu').onclick = () => expanded(shell.classList.contains('compact'));
-  $('#more').onclick = $('#profile').onclick = openLibrary;
   shell.addEventListener('click', e=>{
     if(small.matches && !e.target.closest('#menu')) expanded(false);
   });

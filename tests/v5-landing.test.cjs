@@ -33,13 +33,16 @@ test('all local illustrations exist and contain standalone SVGs', () => {
 
 test('existing form, navigation and state controls remain addressable', () => {
   const ids = ['app-shell','home-brand','home-button','library-open','new-conversation',
-    'theme-toggle','side','recent-list','profile','menu','fullscreen','service-notice','chat-form','message-input',
+    'theme-toggle','side','menu','fullscreen','service-notice','chat-form','message-input',
     'message-count','send-button','think-button','continue-last','review-brief',
     'media-mode-picker','chat-log','card-directions','build-status', 'chosen-cards',
     'card-notice', 'card-symbols', 'ideas', 'tabs', 'picks'];
   for (const id of ids) assert.equal([...html.matchAll(new RegExp('id="' + id + '"', 'g'))].length, 1, id);
   assert.match(html, /name="media-mode" value="normal" checked/);
   assert.match(html, /name="media-mode" value="3d"/);
+  assert.equal([...html.matchAll(/id="library-open"/g)].length, 1);
+  assert.equal([...html.matchAll(/id="library-open"[^>]*>[\s\S]*?ผลงานของฉัน/g)].length, 1);
+  assert.doesNotMatch(html, /id="profile"|id="recent-list"|id="more"/);
   assert.match(html, /id="review-brief"[^>]*disabled/);
   assert.match(html, /id="continue-last"[^>]*hidden/);
   assert.match(html, /href="\/v5-landing\.css\?v=studio-full-2"/);
