@@ -9,6 +9,34 @@ const { buildSpecificationSchema, normalizeSpecification } = require('../api/_li
 const { validateBuildSpecification } = require('../api/_lib/interactive-v5/html-media-builder-ai/contracts');
 const architectConfig = require('../api/_lib/interactive-v5/prompt-architect-ai/config');
 
+test('Studio card selections flow through confirmation to Architect and Builder while retaining previous artifacts', async () => {
+  const cardIds = ['concept_understanding', 'virtual_lab'];
+  const previous = { id:'old-job', state:'succeeded', artifact_id:'artifact-old', brief:{}, specification:{} };
+  const conversation = { id:'conversation-cards', status:'draft', card_context:{ learning_goal_id:'concept_understanding' }, card_ids:cardIds };
+  const store = createStore({ id:conversation.id, state:{ conversation, jobs:[previous], active_operation:null } });
+  let confirmedConversation;
+  let architectBrief;
+  let builderCards;
+  let deleteCalls = 0;
+  const build = createCloudBuild({
+    store,
+    conversationClient:{ confirm:({conversation:input})=>{ confirmedConversation=input; return { brief:{ learning:{topic:'น้ำ'}, design_context:{} }, conversation:{...input,status:'confirmed'} }; } },
+    architectClient:{ createSpecification:async({confirmedBrief})=>{ architectBrief=confirmedBrief; return { specification:{media:{title:'น้ำ'}} }; } },
+    builderClient:{ build:async({cardIds:ids})=>{ builderCards=ids; return {artifact_id:'artifact-new'}; } },
+    artifactStore:{ deleteValidated:async()=>{ deleteCalls++; return true; } },
+    idFactory:()=> 'job-new'
+  });
+
+  const accepted = await build.confirm({ conversationId:conversation.id, editedDraft:{}, idempotencyKey:'card-confirm', cardIds });
+  await build.process(accepted.job.id);
+  assert.deepEqual(confirmedConversation.card_ids, cardIds);
+  assert.deepEqual(confirmedConversation.card_context, conversation.card_context);
+  assert.deepEqual(architectBrief.design_context.card_ids, cardIds);
+  assert.deepEqual(builderCards, cardIds);
+  assert.equal(deleteCalls, 0);
+  assert.equal((await build.get(previous.id)).artifact_id, 'artifact-old');
+});
+
 function createStore(initial) {
   const rows = new Map([[initial.id, { ...initial, revision: 0 }]]);
   const clone = value => structuredClone(value);

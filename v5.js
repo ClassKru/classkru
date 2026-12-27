@@ -16,12 +16,28 @@ const MODEL_ROLES = ['conversation', 'architect', 'builder'];
 let savedDraft = '';
 let taskUsageEnabled = false;
 let cardRegistry = [];
+// Order matches the two sheets of pencil illustrations. IDs and guidance belong to the server.
+const studioLabels = [
+  ['เข้าใจเรื่องยาก','ทดลองด้วยตัวเอง','เห็นสิ่งที่มองไม่เห็น','ฝึกคิดแก้ปัญหา','เปรียบเทียบ','ดูการเปลี่ยนแปลง'],
+  ['เกมการเรียนรู้','ห้องทดลองเสมือน','แบบจำลอง 3 มิติ','ภาพเคลื่อนไหว','นิทานและเรื่องราว','แบบฝึกหัดและแบบทดสอบ']
+];
+const cardPhrase = (group, title) => (group === 'media_format' ? 'รูปแบบสื่อ: ' : 'เป้าหมาย: ') + title;
+const draftCards = new Map();
+const modelPhrase = cardPhrase('media_format', 'แบบจำลอง 3 มิติ');
+let studioCards = null;
 let pendingStart = null;
 let authClient = null;
 let loadedUserId = null;
 let initialization = null;
 let serviceReady = false;
 let linkedLessonContext = readLinkedLessonContext();
+
+function getAuthClient() {
+  if (authClient) return authClient;
+  if (!window.supabase) throw Object.assign(new Error('authentication_unavailable'), { code:'authentication_unavailable' });
+  authClient = window.supabase.createClient('https://dzntiiuyqvkaxqpqzxeh.supabase.co', 'sb_publishable_SePLBF-dsJfx5T6Yvvcuew_vntSr3Vc', { auth:{ autoRefreshToken:true, persistSession:true, detectSessionInUrl:true, flowType:'pkce' } });
+  return authClient;
+}
 
 function readLinkedLessonContext() {
   const token = new URLSearchParams(window.location.search).get('lessonContext');
@@ -59,6 +75,7 @@ function clearAccountView() {
   state.conversation = null; state.job = null; state.previewJob = null; state.busy = false; pendingStart = null; savedDraft = '';
   $('#chat-log').replaceChildren();
   $('#message-input').value = '';
+  renderChosenCards(null);
   resizeMessageInput();
   $('#task-usage-panel').hidden = true;
   $('#preview-frame').removeAttribute('src'); $('#preview-frame').hidden = true;
@@ -71,12 +88,7 @@ function clearAccountView() {
   renderBrief(null); renderBuildStatus(null);
 }
 
-function getAuthClient() {
-  if (authClient) return authClient;
-  if (!window.supabase) throw Object.assign(new Error('authentication_unavailable'), { code:'authentication_unavailable' });
-  authClient = window.supabase.createClient('https://dzntiiuyqvkaxqpqzxeh.supabase.co', 'sb_publishable_SePLBF-dsJfx5T6Yvvcuew_vntSr3Vc', { auth:{ autoRefreshToken:true, persistSession:true, detectSessionInUrl:true, flowType:'pkce' } });
-  return authClient;
-}
+
 
 function selectedMediaMode() { return $('input[name="media-mode"]:checked')?.value === '3d' ? '3d' : 'normal'; }
 
@@ -89,6 +101,78 @@ function setMediaMode(mode, persist = false) {
 function loadMediaMode() {
   try { setMediaMode(localStorage.getItem(MEDIA_MODE_KEY) || 'normal'); }
   catch (_) { setMediaMode('normal'); }
+}
+
+function draftPhrases() { return new Set(draftCards.keys()); }
+function clearSymbols(){
+  draftCards.clear();
+  $('#card-symbols').replaceChildren();
+  $('#message-input').required=true;
+  document.querySelectorAll('.flying-card').forEach(icon=>icon.remove());
+}
+
+function flyCard(pic, target){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const from=pic.getBoundingClientRect(),to=target.getBoundingClientRect();
+  const ghost=pic.cloneNode(false);
+  ghost.className='flying-card';
+  Object.assign(ghost.style,{left:from.x+'px',top:from.y+'px',width:from.width+'px',height:from.height+'px'});
+  document.body.append(ghost);
+  const x=to.x-from.x+(to.width-from.width)/2,y=to.y-from.y+(to.height-from.height)/2;
+  const flight=ghost.animate([
+    {transform:'none',opacity:.65},
+    {transform:'translate('+(x*.46+32)+'px,'+(y*.6-28)+'px) scale(.78) rotate(12deg)',opacity:.98,offset:.48},
+    {transform:'translate('+x+'px,'+y+'px) scale('+to.height/from.height+')',opacity:.9}
+  ],{duration:460,easing:'cubic-bezier(.25,.7,.3,1)'});
+  target.animate([{opacity:.12,scale:'.6'},{opacity:.2,scale:'.65',offset:.68},{opacity:1,scale:'1.15',offset:.87},{opacity:1,scale:'1'}],{duration:580});
+  flight.onfinish=flight.oncancel=()=>ghost.remove();
+}
+
+function checkCardSupport(phrases) {
+  const supported = [...phrases].every(phrase => studioCards?.some(card => cardPhrase(card.group, card.title) === phrase));
+  $('#card-notice').hidden = !studioCards || supported;
+  return supported;
+}
+
+function renderChosenCards(conversation) {
+  clearSymbols();
+  const panel = $('#chosen-cards');
+  const ids = conversation?.card_ids || [];
+  panel.hidden = !ids.length;
+  $('#card-notice').hidden = true;
+  $('#chosen-cards div').replaceChildren(...ids.map(id => {
+    const card = studioCards?.find(item => item.id === id);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.cardId = id;
+    button.textContent = card?.title || id;
+    button.setAttribute('aria-pressed','true');
+    button.onclick = () => {
+      if (state.busy) return;
+      const checked = button.getAttribute('aria-pressed') !== 'true';
+      button.setAttribute('aria-pressed', String(checked));
+      if (id === 'model_3d') setMediaMode(checked ? '3d' : 'normal');
+    };
+    return button;
+  }));
+  if (conversation) setMediaMode(conversation.media_mode);
+  else loadMediaMode();
+}
+
+function cardOptions() {
+  if (!state.conversation?.turns?.length) {
+    const phrases = draftPhrases();
+    if (!checkCardSupport(phrases)) return null;
+    const ids = [...phrases].map(phrase => studioCards.find(card => cardPhrase(card.group, card.title) === phrase).id);
+    return { card_ids: ids, media_mode: selectedMediaMode() };
+  }
+  // Omit unchanged context so a normal follow-up cannot reinstate an old selection.
+  const pressed = [...document.querySelectorAll('#chosen-cards button[aria-pressed=true]')];
+  const ids = pressed.map(button => button.dataset.cardId);
+  const options = {};
+  if (ids.length !== (state.conversation.card_ids || []).length) options.card_ids = ids;
+  if (selectedMediaMode() !== (state.conversation.media_mode || 'normal')) options.media_mode = selectedMediaMode();
+  return options;
 }
 
 function renderDirections(context) {
@@ -141,9 +225,9 @@ async function api(path, options = {}) {
 
 function setDeveloperControls(enabled) {
   state.isDeveloper = enabled === true;
-  $('#model-settings-open').hidden = !state.isDeveloper;
+  $('#model-settings-open').hidden = true;
   $('#brief-versions-open').hidden = !state.isDeveloper;
-  $('#benchmark-mode-settings').hidden = !state.isDeveloper;
+  $('#benchmark-mode-settings').hidden = true;
   $('#benchmark-controls').hidden = !(state.isDeveloper && state.benchmarkMode);
   if (!state.isDeveloper) state.benchmarkMode = false;
 }
@@ -343,7 +427,7 @@ function setBusy(busy, status = '') {
   $('#revision-submit').disabled = busy;
   $('#revision-instruction').disabled = busy;
   $('#review-brief').disabled = busy || !state.conversation?.draft?.topic;
-  document.querySelectorAll('.idea-card, .idea-guide-card, #card-directions select, #media-mode-picker input, #retry-conversation').forEach(element => { element.disabled = busy; });
+  document.querySelectorAll('#picks button, #chosen-cards button, #card-directions select, #media-mode-picker input, #retry-conversation').forEach(element => { element.disabled = busy; });
   $('#status-text').textContent = status || (busy ? 'กำลังทำงาน…' : 'พิมพ์สั้น ๆ ได้เลย แล้วค่อยช่วยกันคิดต่อ');
 }
 
@@ -452,12 +536,14 @@ function renderBrief(draft = null) {
   card.hidden = !draft?.topic;
   // Do not let an incomplete record from an older task leak a literal "null"
   // into the composer when the teacher returns to the landing page.
+  $('#topic').textContent = draft?.topic || 'ออกแบบสื่อการสอน';
   $('#brief-text').textContent = draft?.topic ? briefSummary(draft) : '';
   $('#review-brief').disabled = state.busy || !draft?.topic;
 }
 
 function renderConversation(conversation) {
   state.conversation = conversation;
+  renderChosenCards(conversation);
   localStorage.setItem(CONVERSATION_KEY, conversation.id);
   $('.app-shell').dataset.view = conversation.turns?.length ? 'session' : 'landing';
   $('#chat-log').replaceChildren();
@@ -513,7 +599,7 @@ function renderTaskUsage(data) {
   const notices = [];
   if (usage.usage_unavailable_calls) notices.push(`${usage.usage_unavailable_calls} ครั้งไม่มีข้อมูลโทเคน`);
   if (usage.cost_unavailable_calls) notices.push(`${usage.cost_unavailable_calls} ครั้งไม่มีข้อมูลค่าใช้จ่าย`);
-  $('#task-usage-note').textContent = `รวมการเรียก AI ที่บันทึกในงานนี้${notices.length ? ` · ${notices.join(' · ')}` : ''} · คิดเงินบาทตามอัตรา ${thbRate ?? '—'} บาท/USD`;
+  $('#task-usage-note').textContent = `รายการใช้งานที่บันทึกในงานนี้ ${usage.call_count} ครั้ง${notices.length ? ` · ${notices.join(' · ')}` : ''} · คิดเงินบาทตามอัตรา ${thbRate ?? '—'} บาท/USD`;
 }
 
 async function refreshTaskUsage() {
@@ -669,13 +755,13 @@ async function copyShareLink() {
 function renderPreview(job) {
   if (!job?.artifact_id || job.state !== 'succeeded') return;
   state.previewJob = job;
-  $('#result-title').textContent = 'สื่อของคุณพร้อมให้ทดลองแล้ว';
+  $('#result-title').textContent = 'ตัวอย่างสื่อ';
   const frame = $('#preview-frame');
   frame.removeAttribute('src'); frame.hidden = true;
   $('#runtime-link').hidden = true;
   $('#result-summary').textContent = 'กำลังเตรียมตัวอย่างที่ปลอดภัย…';
   $('#result-panel').hidden = false;
-  void refreshShareStatus(job.id);
+  hideSharePanel();
   void api(`/api/local/v5/jobs/${encodeURIComponent(job.id)}/preview`, { method:'POST', body:'{}' }).then(({ preview_url }) => {
     if (state.previewJob?.id !== job.id || typeof preview_url !== 'string') return;
     frame.src = preview_url; frame.hidden = false;
@@ -692,6 +778,9 @@ async function refreshLibrary() {
   try {
     const { items } = await api('/api/local/v5/library');
     list.replaceChildren();
+    const recent = $('#recent-list');
+    recent.replaceChildren();
+    if (!items.length) recent.textContent = 'ยังไม่มีงานที่บันทึกไว้';
     if (!items.length) { list.textContent = 'ยังไม่มีบทสนทนาหรือสื่อที่บันทึกไว้'; return; }
     for (const item of items) {
       const row = document.createElement('div'); row.className = 'library-item';
@@ -739,11 +828,14 @@ async function refreshLibrary() {
           $('#result-panel').hidden = true;
           renderBuildStatus(job);
           savedDraft = '';
+          pendingStart = null;
+          $('#retry-conversation').hidden = true;
           $('#message-input').value = ''; resizeMessageInput();
           $('#revision-instruction').value = ''; $('#revision-status').textContent = '';
           if (conversation) renderConversation(conversation);
           else {
             state.conversation = null;
+            renderChosenCards(null);
             localStorage.removeItem(CONVERSATION_KEY);
             $('#chat-log').replaceChildren();
             $('#task-usage-panel').hidden = true;
@@ -819,6 +911,18 @@ async function refreshLibrary() {
           }
         });
       }
+      if (recent.childElementCount < 4) {
+        const link = document.createElement('button');
+        link.textContent = item.title;
+        link.title = item.title;
+        link.onclick = () => {
+          if (state.busy) return;
+          $('#library-dialog').hidden = false;
+          $('#app-shell').inert = true;
+          edit.click();
+        };
+        recent.append(link);
+      }
       actions.append(edit);
       if (remove) actions.append(remove);
       row.append(info, actions); list.append(row);
@@ -872,7 +976,7 @@ $('#revision-form').addEventListener('submit', async event => {
       renderBuildStatus(current, isActiveJob(current) ? 'กำลังสร้างฉบับแก้ไข ฉบับเดิมยังอยู่ในคลัง' : '');
     });
     state.job = job; renderBuildStatus(job);
-    if (job.state === 'succeeded') { renderPreview(job); input.value = ''; $('#revision-status').textContent = 'สร้างฉบับแก้ไขสำเร็จแล้ว'; await refreshLibrary(); }
+    if (job.state === 'succeeded') { renderPreview(job); addMessage('teacher',instruction); addMessage('assistant','สร้างฉบับแก้ไขเรียบร้อยแล้ว'); input.value = ''; $('#revision-status').textContent = 'สร้างฉบับแก้ไขสำเร็จแล้ว'; await refreshLibrary(); }
     else { $('#revision-status').textContent = friendlyJobFailure(job.error?.code) || `สร้างฉบับแก้ไขไม่สำเร็จ${job.error?.code ? ` (${job.error.code})` : ''} ลองส่งคำขออีกครั้งได้ ฉบับเดิมยังอยู่ในคลัง`; }
     await refreshTaskUsage();
     setBusy(false, job.state === 'succeeded' ? 'ฉบับแก้ไขพร้อมทดลองแล้ว' : 'สร้างฉบับแก้ไขไม่สำเร็จ ฉบับเดิมยังอยู่ในคลัง');
@@ -919,6 +1023,7 @@ function showHome(newWork = false) {
   state.conversation = null; state.job = null; state.previewJob = null;
   $('#idea-discovery-notice').hidden = true; $('#idea-discovery-notice').textContent = '';
   pendingStart = null; $('#retry-conversation').hidden = true; renderDirections(null);
+  renderChosenCards(null);
   $('#chat-log').replaceChildren(); $('.app-shell').dataset.view = 'landing'; renderBrief(null); renderBuildStatus(null);
   $('#result-panel').hidden = true; $('#preview-frame').removeAttribute('src'); $('#preview-frame').hidden = true; $('#runtime-link').hidden = true; $('#task-usage-panel').hidden = true;
   hideSharePanel();
@@ -929,6 +1034,8 @@ function showHome(newWork = false) {
 
 async function continueLast() {
   if (state.busy) return;
+  pendingStart = null;
+  $('#retry-conversation').hidden = true;
   setBusy(true, 'กำลังเปิดงานล่าสุด…');
   try {
     const conversationId = localStorage.getItem(CONVERSATION_KEY);
@@ -961,14 +1068,24 @@ async function continueLast() {
   } catch (_) { setBusy(false, 'เปิดงานล่าสุดไม่สำเร็จ กรุณาลองใหม่'); }
 }
 
+// Keep idempotency on an unchanged retry. A corrected request must not replay an old answer.
+function prepareStart(message, options, ideaDiscovery = false, context = null) {
+  const key = JSON.stringify([message, options, ideaDiscovery]);
+  if (pendingStart?.key !== key) {
+    pendingStart = { key, context, ideaDiscovery, startKey:crypto.randomUUID() };
+  }
+}
+
 async function startIdeaDiscovery() {
   if (state.busy || !serviceReady) return;
-  pendingStart ||= { ideaDiscovery:true, mediaMode:selectedMediaMode(), startKey:crypto.randomUUID() };
+  const message = $('#message-input').value.trim(), options = cardOptions();
+  if (!options) return;
+  prepareStart(message, options, true);
   setBusy(true, 'กำลังเริ่มบทสนทนากับ Conversation AI…');
   try {
     const result = await api('/api/local/v5/idea-discovery', {
       method:'POST',
-      body:JSON.stringify({ start_key:pendingStart.startKey, message:$('#message-input').value.trim(), media_mode:pendingStart.mediaMode, benchmark:benchmarkInput() })
+      body:JSON.stringify({ start_key:pendingStart.startKey, message, ...options, benchmark:benchmarkInput() })
     });
     state.conversation = result.conversation;
     localStorage.setItem(CONVERSATION_KEY, state.conversation.id);
@@ -999,11 +1116,25 @@ async function startIdeaDiscovery() {
 
 async function sendConversation({ context = null, allowEmpty = false } = {}) {
   if (state.busy || !serviceReady) return;
-  const input = $('#message-input'), message = input.value.trim(); if (!message && !allowEmpty) return;
+  const input = $('#message-input'), message = input.value.trim(); if (!message && !allowEmpty && !draftCards.size) return;
+  const options = cardOptions();
+  if (!options) return;
+  if (!state.conversation?.turns?.length) prepareStart(message, options, false, context);
   setBusy(true, 'AI กำลังตอบ รอคำตอบก่อนสร้างสื่อ…');
   let pendingNode, slowTimer, finalStatus = '';
   try {
-    if (!state.conversation) { pendingStart ||= { context, lessonContext:linkedLessonContext, mediaMode:selectedMediaMode(), startKey:crypto.randomUUID() }; const result = await api('/api/local/v5/conversations', { method: 'POST', body: JSON.stringify({card_context:pendingStart.context, lesson_context:pendingStart.lessonContext, start_key:pendingStart.startKey, media_mode:pendingStart.mediaMode, benchmark:benchmarkInput()}) }); state.conversation = result.conversation; linkedLessonContext = null; localStorage.setItem(CONVERSATION_KEY, state.conversation.id); localStorage.removeItem(JOB_KEY); }
+    if (!state.conversation) {
+      const result = await api('/api/local/v5/conversations', {
+        method:'POST', body:JSON.stringify({
+          card_context:context, lesson_context:linkedLessonContext, start_key:pendingStart.startKey,
+          ...options, benchmark:benchmarkInput()
+        })
+      });
+      state.conversation = result.conversation;
+      linkedLessonContext = null;
+      localStorage.setItem(CONVERSATION_KEY, state.conversation.id);
+      localStorage.removeItem(JOB_KEY);
+    }
     $('.app-shell').dataset.view = 'session';
     renderDirections(state.conversation.card_context);
     clearSuggestedActions();
@@ -1013,7 +1144,7 @@ async function sendConversation({ context = null, allowEmpty = false } = {}) {
       pendingNode.textContent = 'AI ยังตอบอยู่ กรุณารอสักครู่…';
       $('#status-text').textContent = 'AI ยังตอบอยู่ สร้างสื่อได้เมื่อคำตอบพร้อม';
     }, 10000);
-    const result = await api(`/api/local/v5/conversations/${encodeURIComponent(state.conversation.id)}/messages`, { method: 'POST', body: JSON.stringify({ message, benchmark:benchmarkInput(), ...(pendingStart ? {request_key:pendingStart.startKey} : {}) }) });
+    const result = await api(`/api/local/v5/conversations/${encodeURIComponent(state.conversation.id)}/messages`, { method: 'POST', body: JSON.stringify({ message, ...options, benchmark:benchmarkInput(), ...(pendingStart ? {request_key:pendingStart.startKey} : {}) }) });
     pendingNode.remove();
     let savedConversation = result.conversation;
     const hasSavedAssistantTurn = savedConversation?.id === state.conversation.id
@@ -1053,6 +1184,8 @@ $('#message-input').addEventListener('keydown', event => {
 
 $('#brief-form').addEventListener('submit', async event => {
   event.preventDefault(); if (state.busy || !state.conversation || !serviceReady) return;
+  const options = cardOptions();
+  if (!options) return;
   const editedDraft = {
     topic: $('#brief-topic').value.trim(), learner_level: $('#brief-level').value.trim() || null,
     learning_objectives: $('#brief-objectives').value.split('\n').map(value => value.trim()).filter(Boolean),
@@ -1067,15 +1200,16 @@ $('#brief-form').addEventListener('submit', async event => {
   closeBriefEditor(); setBusy(true, parentJobId ? 'กำลังปรับปรุงสื่อเดิม…' : 'กำลังออกแบบข้อกำหนดและสร้างสื่อ…'); renderBuildStatus(null, parentJobId ? 'กำลังปรับสื่อเดิมตามแนวทางล่าสุด ฉบับเดิมจะยังอยู่จนกว่าฉบับใหม่จะผ่านการตรวจสอบ' : 'กำลังออกแบบรายละเอียดสื่อ ตรวจสอบ และเตรียมตัวอย่างให้ทดลอง');
   showGenerationDialog(parentJobId ? 'revise' : 'create');
   try {
-    const queued = await api(`/api/local/v5/conversations/${encodeURIComponent(state.conversation.id)}/confirm`, { method: 'POST', body: JSON.stringify({ edited_draft: editedDraft, ...(parentJobId ? { parent_job_id: parentJobId } : {}), idempotency_key: crypto.randomUUID(), benchmark:benchmarkInput() }) });
-    state.conversation = { ...state.conversation, draft: editedDraft, status: 'confirmed', confirmed_brief: queued.brief }; renderBrief(editedDraft);
+    const queued = await api(`/api/local/v5/conversations/${encodeURIComponent(state.conversation.id)}/confirm`, { method: 'POST', body: JSON.stringify({ edited_draft: editedDraft, ...options, ...(parentJobId ? { parent_job_id: parentJobId } : {}), idempotency_key: crypto.randomUUID(), benchmark:benchmarkInput() }) });
+    state.conversation = { ...state.conversation, ...options, draft: editedDraft, status: 'confirmed', confirmed_brief: queued.brief };
+    renderChosenCards(state.conversation); renderBrief(editedDraft);
     state.job = queued.job; localStorage.setItem(JOB_KEY, state.job.id);
     await api(`/api/local/v5/jobs/${encodeURIComponent(state.job.id)}/process`, { method:'POST', body:'{}' });
     const job = await waitForJob(state.job.id, state.job, current => { state.job = current; renderBuildStatus(current); });
     state.job = job; renderBuildStatus(job); if (job.state === 'succeeded') { renderPreview(job); await refreshLibrary(); }
     await refreshTaskUsage();
     setBusy(false, job.state === 'succeeded' ? (parentJobId ? 'ปรับปรุงสื่อเดิมสำเร็จแล้ว · สื่อฉบับล่าสุดพร้อมทดลอง' : 'สื่อพร้อมทดลองแล้ว · อยากปรับอะไร พิมพ์คุยต่อได้เลย') : (parentJobId ? 'ปรับปรุงไม่สำเร็จ สื่อฉบับเดิมยังอยู่ในคลัง' : 'ตรวจสรุปและปรับแนวทางได้ แล้วลองสร้างใหม่'));
-    if (job.state === 'succeeded') $('#result-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (job.state === 'succeeded') window.scrollTo(0,0);
   } catch (error) {
     const message = friendlyJobFailure(error.code);
     renderBuildStatus({ state: 'failed', error: { code: error.code } }, message);
@@ -1148,7 +1282,15 @@ $('#library-dialog').addEventListener('click', event => { if (event.target === $
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && !$('#library-dialog').hidden) closeLibrary(); });
 setTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 loadMediaMode();
-document.querySelectorAll('input[name="media-mode"]').forEach(input => input.addEventListener('change', () => { if (input.checked) setMediaMode(input.value, true); }));
+document.querySelectorAll('input[name="media-mode"]').forEach(input => input.addEventListener('change', () => {
+  if (!input.checked) return;
+  setMediaMode(input.value, true);
+  if (input.value !== 'normal') return;
+  $('#chosen-cards button[data-card-id="model_3d"]')?.setAttribute('aria-pressed','false');
+  if (!state.conversation?.turns?.length && draftPhrases().has(modelPhrase)) {
+    draftCards.get(modelPhrase).click();
+  }
+}));
 $('#theme-toggle').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true));
 $('#brief-close').addEventListener('click', closeBriefEditor); $('#brief-cancel').addEventListener('click', closeBriefEditor);
 $('#brief-dialog').addEventListener('click', event => { if (event.target === $('#brief-dialog')) closeBriefEditor(); });
@@ -1177,11 +1319,6 @@ $('#think-button').addEventListener('click', () => {
   }
   void startIdeaDiscovery();
 });
-document.querySelectorAll('.idea-card, .idea-guide-card').forEach((button, index) => button.addEventListener('click', () => {
-  const card = cardRegistry[index]; if (!card || state.busy) return;
-  const key = card.group === 'learning_goal' ? 'learning_goal_id' : 'creative_approach_id';
-  void sendConversation({context:{[key]:card.id, conversation_mode:'guided'},allowEmpty:true});
-}));
 for (const [selector,key] of [['#learning-goal-select','learning_goal_id'],['#creative-approach-select','creative_approach_id']]) {
   $(selector).addEventListener('change', async event => {
     if (!state.conversation || state.busy) return;
@@ -1204,20 +1341,7 @@ document.addEventListener('click', event => {
 async function initialize() {
   if (initialization) return initialization;
   initialization = (async () => {
-    const { data:{ session } } = await getAuthClient().auth.getSession();
-    if (!session?.access_token || !session.user?.id) {
-      loadedUserId = null;
-      setAccountStorageKeys(null);
-      $('#app-shell').hidden = true;
-      $('#auth-gate').hidden = false;
-      $('#auth-message').textContent = 'กรุณาเข้าสู่ระบบ ClassKru ก่อนใช้ Mini Lab V5';
-      $('#auth-status').textContent = 'เมื่อเข้าสู่ระบบแล้ว กลับมาหน้านี้และกดตรวจสอบอีกครั้ง';
-      return;
-    }
-    if (loadedUserId === session.user.id) return;
-    if (loadedUserId && loadedUserId !== session.user.id) clearAccountView();
-    loadedUserId = session.user.id;
-    setAccountStorageKeys(session.user.id);
+    if(loadedUserId) return; loadedUserId='local'; setAccountStorageKeys('local');
     if (linkedLessonContext) { localStorage.removeItem(CONVERSATION_KEY); localStorage.removeItem(JOB_KEY); }
     setDeveloperControls(false);
     serviceReady = false;
@@ -1230,10 +1354,13 @@ async function initialize() {
     try {
       const status = await api('/api/local/v5/status');
       await refreshDeveloperAccess();
+      const registry = await api('/api/local/v5/cards');
+      cardRegistry = registry.cards;
+      studioCards = registry.studio_cards || [];
+      checkCardSupport(draftPhrases());
       serviceReady = status.ready === true;
       $('#send-button').disabled = !serviceReady;
       $('#think-button').disabled = !serviceReady;
-      cardRegistry = (await api('/api/local/v5/cards')).cards;
       taskUsageEnabled = status.show_task_usage === true;
       await refreshLibrary();
       updateContinueButton();
@@ -1275,20 +1402,157 @@ async function initialize() {
 }
 $('#auth-retry').addEventListener('click', () => { $('#auth-status').textContent = 'กำลังตรวจสอบบัญชี…'; void initialize(); });
 window.addEventListener('focus', () => { if (loadedUserId) void refreshDeveloperAccess(); });
-try {
-  getAuthClient().auth.onAuthStateChange((_event, session) => {
-    if (!session) {
-      clearAccountView();
-      loadedUserId = null;
-      setAccountStorageKeys(null);
-      $('#app-shell').hidden = true;
-      $('#auth-gate').hidden = false;
-      $('#auth-message').textContent = 'เซสชัน ClassKru สิ้นสุดแล้ว กรุณาเข้าสู่ระบบอีกครั้ง';
-    } else {
-      setTimeout(() => { void initialize(); }, 0);
-    }
-  });
-} catch (_) { /* initialize() shows the authentication error in the gate */ }
+setupStudio();
 void initialize();
+async function localInfo(){
+const status=await api('/api/local/v5/status');
+document.getElementById('local-lab-info').textContent='Local Lab · '+(status.mode==='live'?'Luna · มีค่าใช้จ่ายเมื่อส่ง':'Mock')+' · บรีฟ '+status.brief.slice(0,2)+' · API ทั้งเซสชัน '+status.calls+' ครั้ง'
+}
+localInfo();setInterval(()=>{if(!document.hidden)localInfo().catch(()=>{})},3500);
 
+function setupStudio() {
+  const shell = $('#app-shell'), input = $('#message-input');
+  const small = matchMedia('(max-width: 800px)');
+  const expanded = value => {
+    shell.classList.toggle('compact', !value);
+    $('#menu').setAttribute('aria-expanded', String(value));
+  };
+  const layout = () => {
+    const preview = !$('#result-panel').hidden;
+    shell.classList.toggle('split',preview);
+    expanded(!small.matches && !preview);
+    $('#topic').textContent = state.conversation?.draft?.topic || 'ออกแบบสื่อการสอน';
+    if (shell.dataset.view === 'landing') { mark(); void refreshLibrary(); }
+    else input.placeholder = 'พิมพ์สิ่งที่อยากเพิ่มหรือแก้ไข…';
+  };
+  $('#tools').append($('#brief-versions-open'),$('#model-settings-open'));
+  $('.intro').append($('#revision-form'));
+  $('#menu').onclick = () => expanded(shell.classList.contains('compact'));
+  $('#more').onclick = $('#profile').onclick = openLibrary;
+  shell.addEventListener('click', e=>{
+    if(small.matches && !e.target.closest('#menu')) expanded(false);
+  });
+  $('#fullscreen').onclick = () => $('#preview-frame').requestFullscreen().catch(()=>$('#runtime-link').click());
+  const observer = new MutationObserver(layout);
+  observer.observe(shell,{attributes:true,attributeFilter:['data-view']});
+  observer.observe($('#result-panel'),{attributes:true,attributeFilter:['hidden']});
+  small.addEventListener('change',layout);
+  expanded(!small.matches);
+  const prompts = ['อยากให้เด็กเห็นว่าสนามแม่เหล็กเป็นอย่างไร','ให้นักเรียนประถมลองแบ่งพิซซ่าเพื่อเข้าใจเศษส่วน','อยากพาเด็กไปสำรวจชีวิตในเมืองยุคกลาง'];
+  let n=0,k=0;
+  function type(){
+    if(shell.dataset.view !== 'landing'||input.value||document.hidden) return setTimeout(type,400);
+    input.placeholder = prompts[n].slice(0,++k)+'│';
+    if(k>=prompts[n].length){
+      k=0; n=(n+1)%prompts.length;
+      setTimeout(type,2600);
+    }else setTimeout(type,85);
+  }
+  type();
+  function update(value){
+    if(value.length>input.maxLength) return alert('ข้อความรวมต้องไม่เกิน 6,000 ตัวอักษร');
+    input.value=value;
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+    input.focus({preventScroll:true});
+  }
+  $('#attach').onclick=()=>$('#document-file').click();
+  $('#document-file').onchange=async e=>{
+    const file=e.target.files[0]; if(!file)return;
+    e.target.value='';
+    if(file.size>24000||!/[.](txt|csv|md)$/i.test(file.name))return alert('ใช้ไฟล์ข้อความ TXT, CSV หรือ MD ไม่เกิน 6,000 ตัวอักษร');
+    const content=await file.text();
+    if(!state.busy)update([input.value,content].filter(Boolean).join('\n'));
+  };
+  const art=[[[450,710,114],[620,721,121],[794,729,134],[980,733,134],[1153,729,119],[1324,722,114]],
+    [[195,763,184],[412,762,176],[637,769,184],[871,773,195],[1107,769,248],[1348,758,167]]];
+  const tabs=[...document.querySelectorAll('#tabs button')];
+  const picks=$('#picks'), stripe=document.createElement('span');
+  stripe.className='tab-ink';
+  $('#tabs').append(stripe);
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let active=-1, lastSwitch=-Infinity;
+  function positionInk(){
+    const tab=tabs[active];
+    if(!tab?.offsetWidth)return;
+    stripe.style.left=tab.offsetLeft+'px';
+    stripe.style.width=tab.offsetWidth+'px';
+  }
+  new ResizeObserver(positionInk).observe($('#tabs'));
+  document.fonts.ready.then(positionInk);
+  const nextSheet=new Image();
+  nextSheet.src='/assets/v5-landing/sketch1.png';
+  function show(group){
+    if(active===group)return;
+    const initial=active===-1, now=performance.now();
+    const animate=!reduced.matches && now-lastSwitch>340;
+    if(!initial)lastSwitch=now;
+    active=group;
+    const oldLeft=stripe.offsetLeft, oldWidth=stripe.offsetWidth;
+    stripe.getAnimations().forEach(a=>a.cancel());
+    tabs.forEach((tab,i)=>tab.setAttribute('aria-pressed',String(group===i)));
+    positionInk();
+    if(animate && !initial)stripe.animate([{left:oldLeft+'px',width:oldWidth+'px'},
+      {left:stripe.style.left,width:stripe.style.width}],{duration:240,easing:'ease-out'});
+    picks.classList.remove('drawing','opening');
+    $('#picks').replaceChildren(...studioLabels[group].map((label,i)=>{
+      const b=document.createElement('button'), pic=document.createElement('i');
+      const [x,y,w]=art[group][i],h=group?168:118;
+      pic.style.cssText='background-image:url(/assets/v5-landing/sketch'+group+'.png);background-size:'+1586/w*100+'% auto;background-position:'+(x-w/2)/(1586-w)*100+'% '+(y-h/2)/(992-h)*100+'%;aspect-ratio:'+w+'/'+h+';width:'+w/h+'em';
+      const caption=document.createElement('span');
+      caption.textContent=label;
+      b.style.setProperty('--step',i);
+      b.append(pic,caption);
 
+      const phrase=cardPhrase(group?'media_format':'learning_goal',label);
+      b.dataset.phrase=phrase;
+      b.onclick=()=>{
+        if(state.busy)return;
+        if(draftCards.has(phrase)){
+          draftCards.get(phrase).click();
+          return;
+        }
+        const symbol=document.createElement('button'), icon=pic.cloneNode(false);
+        symbol.type='button';
+        symbol.className=group?'format-symbol':'goal-symbol';
+        symbol.title=label+' · กดเพื่อเอาออก';
+        symbol.setAttribute('aria-label','เอาออก '+label);
+        symbol.append(icon);
+        symbol.onclick=()=>{
+          if(state.busy)return;
+          draftCards.delete(phrase);
+          symbol.remove();
+          mark();
+        };
+        draftCards.set(phrase,symbol);
+        $('#card-symbols').append(symbol);
+        mark();
+        flyCard(pic,icon);
+      };
+      return b;
+    }));
+    mark();
+    if(animate){
+      void picks.offsetWidth;
+      picks.classList.toggle('opening',initial);
+      picks.classList.add('drawing');
+    }
+  }
+  let auto3d=false;
+  function mark(){
+    if (state.conversation?.turns?.length) {auto3d=false;return;}
+    const phrases=draftPhrases();
+    input.required=!phrases.size;
+    checkCardSupport(phrases);
+    if(phrases.has(modelPhrase)){
+      if(selectedMediaMode()!=='3d')auto3d=true;
+      setMediaMode('3d');
+    }else if(auto3d){
+      loadMediaMode();
+      auto3d=false;
+    }
+    for(const b of $('#picks').children)b.setAttribute('aria-pressed', String(phrases.has(b.dataset.phrase)));
+  }
+
+  tabs.forEach((tab,i)=>tab.onclick=()=>show(i));
+  show(0);
+}

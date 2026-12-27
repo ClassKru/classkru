@@ -15,7 +15,10 @@ test('every listed brief version can build requests for all AI roles', () => {
     '02-ชุดทดลอง',
     '03-visual-intelligence',
     '04-visual-interaction-intelligence',
-    '05-visual-refinement-quality'
+    '05-visual-refinement-quality',
+    '06-creative-freedom',
+    '07-minimal-instruction',
+    '08-high-detail-high-creative-freedom'
   ]);
 
   for (const version of versions) {

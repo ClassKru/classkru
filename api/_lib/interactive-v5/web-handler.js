@@ -217,7 +217,7 @@ function createInteractiveV5Handler({ authenticate = authenticatedUser, originIs
         return respond(res, 200, { mode: 'live', show_task_usage: false, ...readiness, ai_configured: aiConfigured, database_ready: databaseReady, storage_ready: storageReady, ready: aiConfigured && databaseReady && storageReady });
       }
       if (req.method === 'GET' && parts.length === 1 && parts[0] === 'cards') {
-        return respond(res, 200, { cards: cards.map(({ id, group, title, description }) => ({ id, group, title, description })) });
+        return respond(res, 200, { cards: cards.map(({ id, group, title, description }) => ({ id, group, title, description })), studio_cards: require('./studio-cards').catalogue });
       }
       if (req.method === 'GET' && parts.length === 1 && parts[0] === 'developer-access') {
         res.setHeader('Cache-Control', 'private, no-store');
@@ -275,17 +275,17 @@ function createInteractiveV5Handler({ authenticate = authenticatedUser, originIs
         const body = bodyOf(req);
         const result = await services.conversation.startIdeaDiscovery({
           subjects: [], subjectStatus: 'unavailable', startKey: body.start_key,
-          message: body.message, mediaMode: body.media_mode, benchmarkEnabled:await benchmarkEnabled(), benchmark:body.benchmark
+          message: body.message, mediaMode: body.media_mode, cardIds:body.card_ids, benchmarkEnabled:await benchmarkEnabled(), benchmark:body.benchmark
         });
         return respond(res, 201, result);
       }
       if (parts[0] === 'conversations') {
         const body = req.method === 'POST' ? bodyOf(req) : {};
-        if (req.method === 'POST' && parts.length === 1) return respond(res, 201, { conversation: await services.conversation.start(body.card_context || null, body.start_key || null, body.media_mode, body.lesson_context || null, body.benchmark, await benchmarkEnabled()) });
+        if (req.method === 'POST' && parts.length === 1) return respond(res, 201, { conversation: await services.conversation.start(body.card_context || null, body.start_key || null, body.media_mode, body.lesson_context || null, body.benchmark, await benchmarkEnabled(), body.card_ids) });
         if (req.method === 'GET' && parts.length === 2) return respond(res, 200, { conversation: await services.conversation.get(parts[1]) });
         if (req.method === 'POST' && parts.length === 3 && parts[2] === 'card-context') return respond(res, 200, { conversation: await services.conversation.changeCards(parts[1], body.card_context || {}) });
-        if (req.method === 'POST' && parts.length === 3 && parts[2] === 'messages') return respond(res, 200, { conversation: await services.conversation.send(parts[1], body.message, body.request_key || require('node:crypto').randomUUID(), {benchmarkEnabled:await benchmarkEnabled(),benchmark:body.benchmark}) });
-        if (req.method === 'POST' && parts.length === 3 && parts[2] === 'confirm') return respond(res, 202, await services.build.confirm({ conversationId: parts[1], editedDraft: body.edited_draft, parentJobId: body.parent_job_id, idempotencyKey: body.idempotency_key, benchmarkEnabled:await benchmarkEnabled(), benchmark:body.benchmark }));
+        if (req.method === 'POST' && parts.length === 3 && parts[2] === 'messages') return respond(res, 200, { conversation: await services.conversation.send(parts[1], body.message, body.request_key || require('node:crypto').randomUUID(), {cardIds:body.card_ids,benchmarkEnabled:await benchmarkEnabled(),benchmark:body.benchmark}) });
+        if (req.method === 'POST' && parts.length === 3 && parts[2] === 'confirm') return respond(res, 202, await services.build.confirm({ conversationId: parts[1], editedDraft: body.edited_draft, parentJobId: body.parent_job_id, idempotencyKey: body.idempotency_key, cardIds:body.card_ids, benchmarkEnabled:await benchmarkEnabled(), benchmark:body.benchmark }));
       }
       if (parts[0] === 'jobs' && parts.length >= 2) {
         if (req.method === 'GET' && parts.length === 2) return respond(res, 200, { job: await services.build.get(parts[1]) });

@@ -2,6 +2,7 @@
 
 const crypto = require('node:crypto');
 const { resolveContext } = require('../conversation-ai/card-registry');
+const { resolveCardIds } = require('../studio-cards');
 const { normalizeSubjects } = require('../teacher-context/idea-discovery-context');
 const { createExperimentIdentity, normalizeExperimentInput } = require('../benchmark-analytics/records');
 function fail(code) { return Object.assign(new Error(code), { code }); }
@@ -48,12 +49,12 @@ function createCloudConversation({ store, conversationClient, benchmarkStore = n
       recordCallStart:record=>benchmarkStore.addCallStart(metadata.experiment_id,{...record,conversation_id:metadata.conversation_id||null}),
       recordCallFinish:record=>benchmarkStore.finishCall(metadata.experiment_id,{...record,conversation_id:metadata.conversation_id||null}) };
   }
-  async function startIdeaDiscovery({ subjects = [], subjectStatus = 'empty', startKey, message = '', mediaMode = 'normal', benchmarkEnabled = false, benchmark:benchmarkInput = null } = {}) {
+  async function startIdeaDiscovery({ subjects = [], subjectStatus = 'empty', startKey, message = '', mediaMode = 'normal', cardIds, benchmarkEnabled = false, benchmark:benchmarkInput = null } = {}) {
     if (!['available', 'empty', 'unavailable'].includes(subjectStatus)) throw fail('teacher_subjects_status_invalid');
     if (typeof startKey !== 'string' || !/^[a-zA-Z0-9-]{1,100}$/.test(startKey)) throw fail('start_key_invalid');
     const normalizedSubjects = normalizeSubjects(subjects);
     const contextStatus = normalizedSubjects.length ? 'available' : subjectStatus === 'unavailable' ? 'unavailable' : 'empty';
-    let conversation = await this.start(null, startKey, mediaMode, null, benchmarkInput, benchmarkEnabled);
+    let conversation = await this.start(null, startKey, mediaMode, null, benchmarkInput, benchmarkEnabled, cardIds);
     let row = await load(conversation.id);
     if (row.state.last_request_key === startKey && conversation.turns.length) {
       return { conversation, context_status: conversation.idea_discovery_status || contextStatus };
@@ -63,11 +64,11 @@ function createCloudConversation({ store, conversationClient, benchmarkStore = n
       row = await store.update(row.id, row.revision, { ...row.state, conversation });
     }
     if (conversation.turns.length) return { conversation, context_status: conversation.idea_discovery_status || contextStatus };
-    const result = await this.send(conversation.id, message, startKey, { benchmarkEnabled, benchmark:benchmarkInput });
+    const result = await this.send(conversation.id, message, startKey, { cardIds, benchmarkEnabled, benchmark:benchmarkInput });
     return { conversation: result, context_status: result.idea_discovery_status || contextStatus };
   }
   return Object.freeze({
-    async start(context = null, startKey = null, mediaMode = 'normal', lessonContextInput = null, benchmarkInput = null, benchmarkEnabled = false) {
+    async start(context = null, startKey = null, mediaMode = 'normal', lessonContextInput = null, benchmarkInput = null, benchmarkEnabled = false, cardIds) {
       if (startKey !== null && (typeof startKey !== 'string' || !/^[a-zA-Z0-9-]{1,100}$/.test(startKey) || !teacherId)) throw fail('start_key_invalid');
       const cardContext = context ? resolveContext(context) : null;
       let deterministicId = null;
@@ -81,7 +82,8 @@ function createCloudConversation({ store, conversationClient, benchmarkStore = n
       const lessonContext = normalizeLessonContext(lessonContextInput);
       const base=conversationClient.createConversation();
       const experiment=benchmarkEnabled===true?makeExperiment(benchmarkInput,{conversationId:deterministicId||base.id,groupId:deterministicId||base.id}):null;
-      const conversation = {...base,media_mode:mediaMode === '3d' ? '3d' : 'normal',...(deterministicId ? {id:deterministicId} : {}),...(cardContext ? {card_context:cardContext} : {}),...(lessonContext ? {lesson_context:lessonContext} : {}),...(experiment?{benchmark:experiment}: {})};
+      const selectedCardIds = cardIds === undefined ? [] : resolveCardIds(cardIds);
+      const conversation = {...base,media_mode:mediaMode === '3d' ? '3d' : 'normal',...(deterministicId ? {id:deterministicId} : {}),...(cardContext ? {card_context:cardContext} : {}),...(selectedCardIds.length ? {card_ids:selectedCardIds} : {}),...(lessonContext ? {lesson_context:lessonContext} : {}),...(experiment?{benchmark:experiment}: {})};
       try { await store.create(conversation.id,{conversation,active_operation:null,...(startKey ? {start_key:startKey} : {})}); }
       catch (error) {
         const existing = deterministicId && await store.get(deterministicId);
@@ -115,7 +117,8 @@ function createCloudConversation({ store, conversationClient, benchmarkStore = n
         experiment=makeExperiment(options.benchmark||experiment,{conversationId:id,groupId,attemptNumber:siblings.length+1,creationMode:priorJob?'revision':'new',parentRevisionId:priorJob?.id||null});
         createdExperiment=true;
       }
-      const conversation=experiment?{...row.state.conversation,benchmark:experiment}:row.state.conversation;
+      const selectedCardIds=options.cardIds===undefined?row.state.conversation.card_ids:resolveCardIds(options.cardIds);
+      const conversation={...row.state.conversation,...(selectedCardIds?.length?{card_ids:selectedCardIds}:options.cardIds!==undefined?{card_ids:[]}:{}),...(experiment?{benchmark:experiment}:{})};
       const locked = await store.update(id,row.revision,{...row.state,conversation,active_operation:operation});
       if(createdExperiment) await trackExperiment(experiment);
       let result;
