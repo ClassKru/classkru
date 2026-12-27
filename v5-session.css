@@ -176,3 +176,34 @@
   .app-shell[data-view="session"] .workspace > .intro > .chat-card { padding: 13px; border-radius: 16px; }
   .app-shell[data-view="session"] .message { max-width: 96%; padding: 10px 12px; font-size: .94rem; }
 }
+
+/* Selected Studio cards on the current landing and session layouts. */
+#tabs { position: relative; isolation: isolate; display: flex; justify-content: center; gap: clamp(18px, 3vw, 42px); margin: 4px auto 10px; }
+#tabs button { position: relative; z-index: 1; min-height: 42px; padding: 5px 10px; border: 0; background: transparent; color: var(--studio-muted, #52616c); font: inherit; font-size: clamp(.94rem, 1.3vw, 1.2rem); cursor: pointer; }
+#tabs button[aria-selected="true"] { color: var(--studio-ink, #263c53); font-weight: 750; }
+.tab-ink { position: absolute; bottom: 12%; height: 34%; z-index: 0; background: #ffdc72; clip-path: polygon(0 32%,99% 0,100% 84%,1% 100%); pointer-events: none; }
+#picks { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: end; gap: 10px; padding: 10px 0 22px; }
+#app-shell #picks button { display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 8px; min-width: 0; padding: 6px; border: 0; border-radius: 14px; background: transparent; color: var(--studio-ink, #263c53); font: inherit; font-weight: 650; text-align: center; cursor: pointer; transition: transform .2s ease; }
+#app-shell #picks button:hover { transform: translateY(-3px); }
+#picks i { display: block; max-width: 100%; background-repeat: no-repeat; filter: contrast(1.1); clip-path: inset(0 0 4% 0); }
+#picks button span { position: relative; }
+#picks button[aria-pressed="true"] span::after { content: ''; position: absolute; bottom: -4px; left: 0; width: 100%; height: 3px; border-radius: 50%; background: #ffc028; }
+#chosen-cards { margin: 0 0 10px; color: var(--studio-muted, #52616c); font-size: .85rem; }
+#chosen-cards > small { display: block; }
+#chosen-cards div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+#chosen-cards button { padding: 6px 12px; border: 1px solid var(--studio-line, #dce4eb); border-radius: 20px; background: var(--studio-paper, #fff); color: inherit; font: inherit; font-size: .82rem; cursor: pointer; }
+#chosen-cards button[aria-pressed="true"] { border-color: #ffc028; background: #fff2bd; color: #112963; }
+#chosen-cards button::after { content: ' ＋'; }
+#chosen-cards button[aria-pressed="true"]::after { content: ' ×'; }
+#card-notice { padding: 10px; border-radius: 12px; background: #fff2bd; color: #112963; }
+#card-symbols { order: -3; display: flex; flex: 0 0 100%; flex-wrap: wrap; gap: 8px; padding: 2px 4px; }
+#card-symbols:empty { display: none; }
+#card-symbols button { position: relative; display: grid; width: 48px; height: 44px; place-items: center; padding: 3px; border: 1px solid #f2c653; border-radius: 14px; background: #fff9e5; cursor: pointer; }
+#card-symbols .format-symbol { border-color: #91bcfa; background: #edf6ff; }
+#card-symbols button::after { position: absolute; top: -5px; right: -5px; display: grid; width: 17px; height: 17px; place-items: center; border-radius: 50%; background: #fff; color: #173572; content: '×'; font: 15px/16px Arial, sans-serif; box-shadow: 0 1px 4px #13255c33; }
+#card-symbols i, .flying-card { display: block; background-repeat: no-repeat; clip-path: inset(0 0 4% 0); filter: contrast(1.1); pointer-events: none; }
+#card-symbols i { max-width: 40px; font-size: 30px; mix-blend-mode: multiply; }
+.flying-card { position: fixed; z-index: 9999; filter: contrast(1.1) drop-shadow(0 4px 6px #ffcb5177); }
+#app-shell[data-view="landing"] .composer-input-wrap:has(#card-symbols button) #message-input { min-height: clamp(48px, calc(11vh - 55px), 95px); }
+@media (max-width: 920px) { #picks { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 620px) { #picks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; } #card-symbols button { width: 42px; height: 40px; } }

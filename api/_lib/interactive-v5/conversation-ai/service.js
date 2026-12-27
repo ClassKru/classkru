@@ -6,6 +6,7 @@ const { normalizeDraft, mergeDraft, validateAssistantResponse, confirmedBrief, c
 const { buildRequest } = require('./prompts');
 const { normalizeMediaMode } = require('./media-mode');
 const { guidance } = require('./card-registry');
+const { withCardGuidance, historyForCards } = require('../studio-cards');
 
 function nowIso(clock) { return clock().toISOString(); }
 
@@ -16,12 +17,16 @@ function createConversationService({ provider, config, buildRequest: selectedBui
   async function reply({ conversation, teacherMessage, benchmark = null }) {
     const message = String(teacherMessage || '').trim().slice(0, 6000);
     const state = conversation || createConversation();
-    if (!message && (!state.card_context || state.turns.length) && !state.idea_discovery_context) throw codedError('teacher_message_required');
-    const history = message ? [...state.turns, { id: idFactory(), role: 'teacher', content: message, created_at: nowIso(clock) }] : [...state.turns];
+    if (!message && ((!state.card_context && !state.card_ids?.length) || state.turns.length) && !state.idea_discovery_context) throw codedError('teacher_message_required');
+    const history = [...state.turns];
+    if (message) history.push({
+      id: idFactory(), role: 'teacher', content: message, created_at: nowIso(clock),
+      ...(!history.length && state.card_ids?.length ? { card_ids:[...state.card_ids] } : {})
+    });
     const context = state.card_context ? guidance(state.card_context) : null;
     const requestHistory = message ? history : [...history, { role:'teacher', content:state.idea_discovery_context ? 'ช่วยเริ่มสนทนาเพื่อค้นหาไอเดีย โดยยังไม่ได้ระบุหัวข้อหรือบทเรียน' : 'เริ่มช่วยคิดตามแนวทางที่เลือก โดยยังไม่มีหัวข้อจากครู' }];
-    const request = selectedBuildRequest({ history:requestHistory, draft: state.draft, maxHistoryTurns: config.maxHistoryTurns, cardContext:context, lessonContext:state.lesson_context || null, ideaDiscoveryContext:state.idea_discovery_context || null, mediaMode:normalizeMediaMode(state.media_mode) });
-    const result = await provider.respond({ config, request, benchmark });
+    const request = selectedBuildRequest({ history:historyForCards(requestHistory, state.card_ids), draft: state.draft, maxHistoryTurns: config.maxHistoryTurns, cardContext:context, lessonContext:state.lesson_context || null, ideaDiscoveryContext:state.idea_discovery_context || null, mediaMode:normalizeMediaMode(state.media_mode) });
+    const result = await provider.respond({ config, request:withCardGuidance(request, 'conversation', state.card_ids), benchmark });
     const response = validateAssistantResponse(result.data);
     const draft = mergeDraft(state.draft, response.brief, { replaceAssumptions:true });
     const suggestedActions = response.suggested_actions.slice(0, config.maxSuggestedActions);
@@ -41,8 +46,15 @@ function createConversationService({ provider, config, buildRequest: selectedBui
     const draft = mergeDraft(conversation.draft, editedDraft || {});
     const confirmedAt = nowIso(clock);
     const baseBrief = confirmedBrief({ briefId: idFactory(), revision: Number(conversation.revision || 0) + 1, draft, confirmedAt });
-    const recentConversation = (conversation.turns || []).slice(-16).map(({role,content}) => ({role,content}));
-    const brief = Object.freeze({ ...baseBrief, design_context: { media_mode:normalizeMediaMode(conversation.media_mode), selected_cards: conversation.card_context ? guidance(conversation.card_context) : null, lesson_context:conversation.lesson_context || null, recent_conversation:recentConversation, ai_proposals:recentConversation.filter(turn => turn.role === 'assistant').map(turn => turn.content), unconfirmed_suggestions: draft.assumptions } });
+    const recentConversation = historyForCards((conversation.turns || []).slice(-16), conversation.card_ids).map(({role,content}) => ({role,content}));
+    const brief = Object.freeze({ ...baseBrief, design_context: {
+      media_mode:normalizeMediaMode(conversation.media_mode),
+      ...(conversation.card_ids?.length ? { card_ids:[...conversation.card_ids] } : {}),
+      selected_cards: conversation.card_context ? guidance(conversation.card_context) : null,
+      lesson_context:conversation.lesson_context || null, recent_conversation:recentConversation,
+      ai_proposals:recentConversation.filter(turn => turn.role === 'assistant').map(turn => turn.content),
+      unconfirmed_suggestions: draft.assumptions
+    } });
     return Object.freeze({
       conversation: Object.freeze({ ...conversation, draft, status: 'confirmed', revision: brief.revision, confirmed_brief: brief, updated_at: confirmedAt }),
       brief

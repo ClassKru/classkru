@@ -3,6 +3,7 @@
 const { isConfigured } = require('./config');
 const { validateBuildSpecification, validateArtifact, codedError } = require('./contracts');
 const { buildRequest } = require('./prompts');
+const { withCardGuidance } = require('../studio-cards');
 const { classifyRevisionIntent } = require('../../revision-intent');
 const { artifactRecord } = require('../benchmark-analytics/records');
 
@@ -32,7 +33,7 @@ function createHtmlMediaBuilderService({ provider, artifactStore, runtimePreview
     async getArtifact({ artifactId }) {
       return typeof artifactStore.getValidated === 'function' ? artifactStore.getValidated(artifactId) : null;
     },
-    async build({ specification, revision = null, benchmark = null }) {
+    async build({ specification, revision = null, benchmark = null, cardIds }) {
       const spec = validateBuildSpecification(specification);
       let revisionInput = null;
       if (revision) {
@@ -46,7 +47,8 @@ function createHtmlMediaBuilderService({ provider, artifactStore, runtimePreview
       let repairInput = null;
       while (true) {
         try {
-          const result = await provider.respond({ config, request: selectedBuildRequest(spec, revisionInput, repairInput), benchmark:benchmark?{...benchmark,call_attempt_number:(benchmark.call_attempt_number||1)+attempt}:null });
+          const request = withCardGuidance(selectedBuildRequest(spec, revisionInput, repairInput), 'builder', cardIds);
+          const result = await provider.respond({ config, request, benchmark:benchmark?{...benchmark,call_attempt_number:(benchmark.call_attempt_number||1)+attempt}:null });
           let artifact;
           try {
             artifact = validateArtifact(result.data, { maxHtmlCharacters: Math.min(config.maxHtmlCharacters, spec.html_requirements.max_html_characters), allowThreeJs: spec.media.rendering_strategy === 'html-css-three-js', interactionRequirement: spec.interaction.requirement || 'required', requireAccessibility: spec.schema_version === '1.1' });

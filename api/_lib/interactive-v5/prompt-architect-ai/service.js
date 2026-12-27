@@ -3,6 +3,7 @@
 const { isConfigured } = require('./config');
 const { validateConfirmedBrief, normalizeSpecification, codedError } = require('./contracts');
 const { buildRequest } = require('./prompts');
+const { withCardGuidance } = require('../studio-cards');
 
 function createPromptArchitectService({ provider, config, buildRequest: selectedBuildRequest = buildRequest } = {}) {
   if (!provider || typeof provider.respond !== 'function') throw new TypeError('prompt_architect_provider_required');
@@ -10,7 +11,8 @@ function createPromptArchitectService({ provider, config, buildRequest: selected
   return Object.freeze({
     async createSpecification({ confirmedBrief, benchmark = null }) {
       const brief = validateConfirmedBrief(confirmedBrief);
-      const result = await provider.respond({ config, request: selectedBuildRequest(brief), benchmark });
+      const request = withCardGuidance(selectedBuildRequest(brief), 'architect', brief.design_context?.card_ids);
+      const result = await provider.respond({ config, request, benchmark });
       try {
         return Object.freeze({ specification: normalizeSpecification(result.data, brief), usage: sanitizeUsage(result.usage), attempts: result.attempts, finish_reason: result.finishReason || 'unknown' });
       } catch (error) { if (result.attempts) error.attempts = result.attempts; throw error; }
@@ -20,7 +22,9 @@ function createPromptArchitectService({ provider, config, buildRequest: selected
       const previous = normalizeSpecification(previousSpecification, brief);
       const text = typeof instruction === 'string' ? instruction.trim().slice(0, 6000) : '';
       if (!text) throw codedError('revision_instruction_invalid');
-      const result = await provider.respond({ config, request: selectedBuildRequest(brief, { instruction:text, intent, previousSpecification:previous }), benchmark });
+      const base = selectedBuildRequest(brief, { instruction:text, intent, previousSpecification:previous });
+      const request = withCardGuidance(base, 'architect', brief.design_context?.card_ids);
+      const result = await provider.respond({ config, request, benchmark });
       try {
         return Object.freeze({ specification: normalizeSpecification(result.data, brief), usage: sanitizeUsage(result.usage), attempts: result.attempts, finish_reason: result.finishReason || 'unknown' });
       } catch (error) { if (result.attempts) error.attempts = result.attempts; throw error; }

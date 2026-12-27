@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const { resolveCardIds } = require('../studio-cards');
 const { classifyRevisionIntent } = require('../../revision-intent');
 const { createExperimentIdentity, normalizeExperimentInput } = require('../benchmark-analytics/records');
 const RETRYABLE = new Set(['conversation_ai_timeout','conversation_ai_rate_limited','conversation_ai_provider_unavailable','prompt_architect_timeout','prompt_architect_rate_limited','prompt_architect_provider_unavailable','prompt_architect_invalid_response','build_specification_invalid','html_builder_timeout','html_builder_rate_limited','html_builder_provider_unavailable','html_builder_invalid_response','artifact_response_invalid','artifact_validation_failed']);
@@ -96,20 +97,11 @@ function createCloudBuild({store,conversationClient,architectClient,builderClien
       job={...job,state:'building',error:null,failed_stage:null,...(job.benchmark?{benchmark:{...job.benchmark,experiment_status:'running',current_stage:'builder',stage_started_at:buildStartedAt,generation_started_at:job.benchmark.generation_started_at||buildStartedAt,completed_at:null}}:{})}; row=await replaceJob(row,job);
       if(job.benchmark) void updateExperiment(job.benchmark);
       try {
-        const result=await builderClient.build({specification:job.specification,revision:job.revision||null,benchmark:benchmarkContext(job.benchmark,'builder',job)});
+        const result=await builderClient.build({specification:job.specification,revision:job.revision||null,cardIds:job.brief?.design_context?.card_ids||[],benchmark:benchmarkContext(job.benchmark,'builder',job)});
         job={...job,state:'succeeded',artifact_id:result.artifact_id,error:null,failed_stage:null,...(job.benchmark?{benchmark:{...job.benchmark,media_id:result.artifact_id,artifact_metadata:result.artifact_metadata||null,experiment_status:'generation_succeeded',current_stage:null,completed_at:new Date(clock()).toISOString()}}:{})};
         row=await replaceJob(row,job);
         await linkLessonPlanMedia(row,job);
         if(job.benchmark) await updateExperiment(job.benchmark);
-        const obsolete=[...new Set((row.state.jobs||[]).filter(item=>item.id!==job.id&&item.state==='succeeded'&&item.artifact_id&&item.artifact_id!==job.artifact_id).map(item=>item.artifact_id))];
-        for(const artifactId of obsolete) {
-          try {
-            const deleted = await artifactStore.deleteValidated(artifactId);
-            if (deleted && lessonPlanMediaLinks?.unlinkArtifacts) await lessonPlanMediaLinks.unlinkArtifacts([artifactId]);
-          } catch (error) {
-            console.error('Obsolete lesson plan media cleanup failed:', error?.code || error?.message || 'unknown_error');
-          }
-        }
         return job;
       } catch(error) {
         const code=safeCode(error); job={...job,state:RETRYABLE.has(code)?'retryable_failed':'failed',error:jobError(error,code),failed_stage:'builder',...(job.benchmark?{benchmark:{...job.benchmark,experiment_status:'failed',completed_at:new Date(clock()).toISOString(),error_code:code}}:{})};
@@ -129,14 +121,17 @@ function createCloudBuild({store,conversationClient,architectClient,builderClien
     return queued;
   }
   return Object.freeze({
-    async confirm({conversationId,editedDraft,parentJobId,idempotencyKey,benchmarkEnabled=false,benchmark:benchmarkInput=null}) {
+    async confirm({conversationId,editedDraft,parentJobId,idempotencyKey,cardIds,benchmarkEnabled=false,benchmark:benchmarkInput=null}) {
       if(typeof idempotencyKey!=='string'||!/^[a-zA-Z0-9-]{1,100}$/.test(idempotencyKey)) throw fail('idempotency_key_invalid');
       const row=await task(conversationId); if(locked(row)) throw fail('conversation_request_in_progress');
       const existing=(row.state.jobs||[]).find(job=>job.idempotency_key===idempotencyKey);
       if(existing) return {job:existing,brief:existing.brief,created:false};
       const parent=parentJobId&&(row.state.jobs||[]).find(job=>job.id===parentJobId&&job.state==='succeeded');
       if(parentJobId&&!parent) throw fail('revision_parent_not_found');
-      const confirmed=conversationClient.confirm({conversation:row.state.conversation,editedDraft});
+      const selectedCardIds=cardIds===undefined?row.state.conversation.card_ids:resolveCardIds(cardIds);
+      const sourceConversation={...row.state.conversation,...(selectedCardIds?.length?{card_ids:selectedCardIds}:cardIds!==undefined?{card_ids:[]}:{})};
+      const confirmed=conversationClient.confirm({conversation:sourceConversation,editedDraft});
+      if (selectedCardIds?.length) confirmed.brief.design_context={...(confirmed.brief.design_context||{}),card_ids:selectedCardIds};
       const revision=parent?{parent_job_id:parent.id,parent_artifact_id:parent.artifact_id,instruction:`ปรับสื่อจาก Brief ที่ยืนยันล่าสุด ${JSON.stringify({learning:confirmed.brief.learning,media_intent:confirmed.brief.media_intent,constraints:confirmed.brief.constraints})}`,intent:{category:'pedagogical',requires_architect:true},requires_architect:true}:null;
       const id=idFactory(), now=new Date(clock()).toISOString();
       const previous=row.state.conversation.benchmark||parent?.benchmark||null;

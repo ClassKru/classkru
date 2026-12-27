@@ -21,6 +21,9 @@ test('Mini Lab V5 uses the same persistent Supabase project credentials as Class
   assert.equal(v5ClientConfig[2], classKruKey);
   assert.match(classKruAuth, /persistSession:\s*true/);
   assert.match(v5ClientConfig[3], /persistSession:\s*true/);
+  assert.match(v5Client, /session\.user\?\.id/);
+  assert.match(v5Client, /setAccountStorageKeys\(session\.user\.id\)/);
+  assert.doesNotMatch(v5Client, /loadedUserId\s*=\s*['"]local['"]/);
 });
 
 test('AI media card opens the existing origin in a new tab with an accurate visible status', () => {

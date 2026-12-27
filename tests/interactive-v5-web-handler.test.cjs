@@ -254,3 +254,13 @@ test('runtime diagnostics are not duplicated and support fragments without a hea
   assert.ok(instrumented.indexOf('<body>') < instrumented.indexOf('data-v5-runtime-diagnostics'));
   assert.equal(instrumentRuntimeHtml(instrumented), instrumented);
 });
+
+test('V5 returns 401 with the default Supabase authenticator and no bearer token', async () => {
+  const handler = createInteractiveV5Handler({
+    env: { INTERACTIVE_V5_WEB_ENABLED: 'true' }, originIsValid: () => true
+  });
+  const res = response();
+  await handler(request('status'), res);
+  assert.equal(res.statusCode, 401);
+  assert.deepEqual(res.payload, { error: 'authentication_required' });
+});
