@@ -68,7 +68,7 @@ function errorStatus(error) {
   const code = String(error?.code || '');
   if (error.status) return error.status;
   if (['SUPABASE_NOT_CONFIGURED','DATABASE_REQUEST_FAILED'].includes(code)) return 503;
-  if (['authentication_required', 'invalid_session'].includes(code)) return 401;
+  if (['authentication_required', 'invalid_session'].includes(code.toLowerCase())) return 401;
   if (['developer_access_required'].includes(code)) return 403;
   if (['task_conflict_or_not_found', 'conversation_request_in_progress', 'task_deletion_pending'].includes(code)) return 409;
   if (code.endsWith('_not_found')) return 404;
