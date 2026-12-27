@@ -7,9 +7,10 @@
   <script>try { if (localStorage.getItem('classkru.interactive-v5.theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch {}</script>
   <title>ClassKru Studio V5</title>
   <link rel="stylesheet" href="/base.css?v=568">
-  <link rel="stylesheet" href="/v5.css?v=568">
-  <link rel="stylesheet" href="/v5-landing.css?v=ck-20261215-002-r2">
-  <link rel="stylesheet" href="/v5-session.css?v=ck-20261215-002-r2">
+  <link rel="stylesheet" href="/v5.css?v=studio-full-2">
+  <link rel="stylesheet" href="/v5-landing.css?v=studio-full-2">
+  <link rel="stylesheet" href="/v5-session.css?v=studio-full-2">
+
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -24,45 +25,28 @@
     </div>
   </section>
   <main id="app-shell" class="app-shell" data-view="landing" hidden>
-    <aside class="studio-sidebar" aria-label="เมนูหลัก">
-      <a id="home-brand" class="brand" href="/mini-lab-v5" aria-label="ClassKru Studio · หน้าแรก"><span class="studio-brand-mark" aria-hidden="true"><img src="/logo.png" alt=""></span><span>ClassKru <b>Studio</b></span></a>
-      <nav class="studio-nav" aria-label="นำทาง">
+    <header class="ckbar"><button id="menu" aria-label="เปิดหรือยุบเมนู" aria-controls="side">☰</button>
+<a id="home-brand" href="/mini-lab-v5"><i class="plane"></i>ClassKru Studio</a>
+<div id="local-lab-info"></div><button id="profile" aria-label="ผลงานของฉัน"><i class="avatar"></i>⌄</button></header>
+<aside id="side" aria-label="เมนูหลัก"><nav class="studio-nav" aria-label="นำทาง">
         <button id="home-button" type="button"><span aria-hidden="true">⌂</span>หน้าแรก</button>
-        <button id="library-open" type="button"><span aria-hidden="true">▣</span>ผลงานของฉัน</button>
-        <button id="new-conversation" type="button"><span aria-hidden="true">＋</span>สร้างงานใหม่</button>
-      </nav>
+        <button id="library-open" type="button"><span aria-hidden="true">▱</span>ผลงานของฉัน</button>
+        <button id="new-conversation" type="button"><span aria-hidden="true">＋</span>สร้างสื่อใหม่</button>
+      </nav><section id="recent"><strong>งานล่าสุด</strong><div id="recent-list"></div><button id="more">ดูทั้งหมด　→</button></section><div id="tools"></div>
       <div class="theme-switch">
         <button id="theme-toggle" class="theme-toggle" type="button" aria-label="เปลี่ยนเป็นโหมดมืด" aria-pressed="false">
           <span id="theme-toggle-icon" aria-hidden="true">☾</span><span id="theme-toggle-label">โหมดมืด</span>
         </button>
       </div>
-      <section class="sidebar-usage" aria-labelledby="sidebar-usage-title">
-        <h2 id="sidebar-usage-title">การใช้ AI ของคุณ</h2>
-        <div class="usage-orb" role="img" aria-label="โควตาใช้ฟรี 100 เปอร์เซ็นต์"><span aria-hidden="true">✦</span><strong>100%</strong></div>
-        <p>เปิดให้ใช้งานฟรี</p>
-      </section>
+
       <p id="service-notice" class="service-notice" role="status" aria-live="polite" hidden></p>
       <small class="sidebar-caption">พื้นที่สร้างสรรค์ของคุณครู</small>
     </aside>
 
     <section class="workspace" aria-label="ออกแบบสื่อการเรียนรู้">
       <div class="intro">
-        <div class="studio-hero">
-          <div class="landing-orbit" aria-hidden="true">
-            <span class="folio-tile" style="--tile-x:0%;--tile-y:0%"><span></span></span>
-            <span class="folio-tile" style="--tile-x:0%;--tile-y:100%"><span></span></span>
-          </div>
-          <div class="landing-hero-copy">
-            <h1>วันนี้อยากสร้างสื่อ<span>เรื่องอะไร?</span></h1>
-            <p class="landing-hero-subtitle">เริ่มจากไอเดียของคุณครู แล้วออกแบบสื่อการเรียนรู้ไปกับ AI</p>
-          </div>
-          <div class="landing-orbit landing-orbit--right" aria-hidden="true">
-            <span class="folio-tile" style="--tile-x:50%;--tile-y:0%"><span></span></span>
-            <span class="folio-tile" style="--tile-x:100%;--tile-y:50%"><span></span></span>
-          </div>
-        </div>
-
-        <section class="chat-card" aria-label="บทสนทนาออกแบบสื่อ">
+        <div id="welcome"><h1>สร้างสื่อการสอน <em>ง่าย ๆ</em> แค่บอกมา</h1><p>พิมพ์เรื่องที่อยากสอน แล้วให้ AI ช่วยออกแบบสื่อ</p></div>
+<h2 id="topic"></h2><section class="chat-card" aria-label="บทสนทนาออกแบบสื่อ">
           <div id="card-directions" class="card-directions" hidden><label>เป้าหมาย <select id="learning-goal-select" aria-label="เปลี่ยนเป้าหมายการสอน"></select></label><label>แนวทางกิจกรรม <select id="creative-approach-select" aria-label="เปลี่ยนแนวทางกิจกรรม"></select></label></div>
           <button id="retry-conversation" type="button" class="secondary-button" hidden>ลองเริ่มสนทนาอีกครั้ง</button>
           <p id="idea-discovery-notice" class="idea-discovery-notice" role="status" aria-live="polite" hidden></p>
@@ -79,7 +63,10 @@
               <label class="benchmark-capture"><input id="benchmark-capture-prompts" type="checkbox"><span>เก็บ Prompt และ Context ฉบับเต็มที่ส่งให้ AI</span></label>
               <small>ค่าเริ่มต้นเก็บเฉพาะ Hash และขนาด หากเก็บฉบับเต็มให้ใช้ข้อมูลสังเคราะห์ และอย่าใส่ชื่อครู/นักเรียน รหัสผ่าน API Key หรือ Cookie</small>
             </fieldset>
-            <div id="chosen-cards" role="group" aria-label="การ์ดที่ใช้กับงานนี้" hidden><small>แตะเพื่อเอาออกหรือเลือกกลับ มีผลเมื่อส่งข้อความหรือยืนยันสร้างสื่อ</small><div></div></div>
+            <div id="chosen-cards" role="group" aria-label="การ์ดที่ใช้กับงานนี้" hidden>
+              <small>แตะเพื่อเอาออกหรือเลือกกลับ มีผลเมื่อส่งข้อความหรือยืนยันสร้างสื่อ</small>
+              <div></div>
+            </div>
             <p id="card-notice" role="status" hidden>เซิร์ฟเวอร์ยังไม่รองรับการ์ดชุดนี้ กรุณารีเฟรชหน้านี้หรือติดต่อผู้ดูแลระบบ</p>
             <div class="composer-input-wrap">
               <div id="card-symbols" role="group" aria-label="การ์ดที่เลือก"></div>
@@ -92,9 +79,9 @@
               </div>
               <small id="media-mode-help">จำตัวเลือกนี้ไว้สำหรับงานใหม่ครั้งต่อไป</small>
             </fieldset>
-              <button id="send-button" class="send-button" type="submit" aria-label="ส่งข้อความ"><span class="landing-send-label">✦ เริ่มพูดคุย <span aria-hidden="true">→</span></span><span class="session-send-label"><svg viewBox="0 0 24 24" focusable="false"><path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4Z"/></svg><span>ส่งข้อความ</span></span></button>
+              <button id="send-button" class="send-button" type="submit" aria-label="ส่งข้อความ">ส่ง　➤</button>
             </div>
-            <div class="composer-footer"><span id="status-text" class="sr-only" role="status">เริ่มจากหัวข้อ ปัญหา หรือกิจกรรมที่อยากให้เด็กได้ลองทำ</span><div class="composer-actions"><button id="think-button" type="button" class="think-button" aria-label="ช่วยคิดไอเดียสำหรับงานใหม่"><span aria-hidden="true">✦</span><span class="think-label">AI ช่วยคิดไอเดียให้</span></button><button id="continue-last" class="secondary-button" type="button" hidden>ต่อจากงานล่าสุด</button><button id="review-brief" class="build-button" type="button" disabled>✦ สร้างสื่อ</button></div></div>
+            <div class="composer-footer"><span id="status-text" class="sr-only" role="status">เริ่มจากหัวข้อ ปัญหา หรือกิจกรรมที่อยากให้เด็กได้ลองทำ</span><div class="composer-actions"><button id="think-button" type="button" class="think-button" aria-label="ช่วยคิดไอเดียสำหรับงานใหม่"><span aria-hidden="true">✦</span><span class="think-label">AI ช่วยคิดไอเดียให้</span></button><button id="continue-last" class="secondary-button" type="button" hidden>ต่อจากงานล่าสุด</button><button id="review-brief" class="build-button" type="button" disabled>ดูสรุปก่อนสร้างสื่อ　→</button></div></div>
           </form>
           <div id="build-status" class="build-status" role="status" aria-live="polite" hidden><span id="build-status-text"></span><button id="retry-build" type="button" hidden>ลองสร้างอีกครั้ง</button></div>
         </section>
@@ -113,13 +100,11 @@
         </section>
       </div>
 
-            <section id="ideas" class="idea-starters" aria-labelledby="idea-starters-title">
-        <div class="idea-starters-heading"><div><p class="landing-section-kicker">01 / ออกแบบการเรียนรู้</p><h2 id="idea-starters-title">เลือกแนวทางที่อยากเริ่มจาก</h2><p>เลือกการ์ดเป้าหมายและรูปแบบสื่อได้ แล้วพิมพ์เรื่องที่จะสอน</p></div></div>
-        <div id="tabs" role="tablist" aria-label="ประเภทการ์ด"><button type="button" role="tab" aria-selected="true">เป้าหมายการเรียนรู้</button><button type="button" role="tab" aria-selected="false">รูปแบบสื่อ</button></div>
-        <div id="picks" class="idea-grid" role="group" aria-label="การ์ดที่เลือกได้"></div>
-      </section>
+      <section id="ideas"><h2>ยังคิดไม่ออก? ลองเริ่มจากตรงนี้</h2>
+<div id="tabs"><button aria-pressed="true">เป้าหมายการเรียนรู้</button> │ <button aria-pressed="false">รูปแบบสื่อ</button></div>
+<div id="picks"></div></section>
 <section id="result-panel" class="result-panel" hidden aria-live="polite">
-        <div class="result-heading"><div><span class="eyebrow">YOUR LEARNING EXPERIENCE</span><h2 id="result-title">สื่อของคุณพร้อมให้ทดลองแล้ว</h2><p id="result-summary"></p><small id="benchmark-runtime-status" class="benchmark-runtime-status" hidden></small></div><a id="runtime-link" class="runtime-link" target="_blank" rel="noopener" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 3h7v7M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>เปิดสื่อในแท็บใหม่</a></div>
+        <div class="result-heading"><button id="fullscreen" type="button">⛶ เต็มจอ</button><div><span class="eyebrow">YOUR LEARNING EXPERIENCE</span><h2 id="result-title">สื่อของคุณพร้อมให้ทดลองแล้ว</h2><p id="result-summary"></p><small id="benchmark-runtime-status" class="benchmark-runtime-status" hidden></small></div><a id="runtime-link" class="runtime-link" target="_blank" rel="noopener" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 3h7v7M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>เปิดสื่อในแท็บใหม่</a></div>
         <iframe id="preview-frame" title="ตัวอย่างสื่อการเรียนรู้" sandbox="allow-scripts" hidden></iframe>
         <section id="share-panel" class="share-panel" hidden>
           <div class="share-panel-copy"><strong>เปิดและแชร์สื่อนี้แบบไม่หมดอายุ</strong><p id="share-status" role="status" aria-live="polite">กำลังตรวจสอบสถานะการแชร์…</p><small>ทุกคนที่มีลิงก์จะเปิดสื่อได้จนกว่าคุณจะยกเลิกการแชร์</small></div>
@@ -217,7 +202,7 @@
     </div>
   </dialog>
   <script src="/revision-intent.js?v=568"></script>
-  <script type="module" src="/v5.js?v=studio12-2"></script>
+  <script type="module" src="/v5.js?v=studio-full-2"></script>
 </body>
 </html>
 
