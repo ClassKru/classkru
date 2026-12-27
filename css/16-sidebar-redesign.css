@@ -1,3 +1,4 @@
+@import url("./phase3.css");
 /* Expanded desktop navigation with labels revealed in-place; mobile keeps its existing bottom navigation. */
 .sidebar {
   --sidebar-rail-width: 220px;
