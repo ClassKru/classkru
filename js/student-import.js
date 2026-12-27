@@ -14,6 +14,7 @@
   function classifyHeader(value) {
     const header = normalizeHeader(value);
     if (!header) return '';
+    if (/(ชื่อเล่น|nickname|preferredname|nick name)/iu.test(header)) return '';
 
     if (/(คำนำหน้า|คำนำหน้านาม|title|prefix|salutation)/iu.test(header)) return 'title';
     if (/(ชื่อ(และ)?(นามสกุล|สกุล)|นามสกุลและชื่อ|ชื่อนามสกุล|ชื่อสกุล|ชื่อเต็ม)/u.test(header)

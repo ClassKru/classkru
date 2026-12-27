@@ -655,3 +655,283 @@
   .home-schedule-time { min-width: 48px; font-size: 0.78rem; }
   .home-calendar-popup { width: 280px; left: 0; right: auto; }
 }
+
+/* Studio surfaces are confined to Home and My Classrooms. */
+.main-content:has(#web-screen-dashboard:not([style*="display: none"])),
+.main-content:has(#web-screen-classrooms:not([style*="display: none"])) {
+  background: var(--studio-ground);
+}
+.main-content:has(#web-screen-dashboard:not([style*="display: none"])) .app-background-decor,
+.main-content:has(#web-screen-classrooms:not([style*="display: none"])) .app-background-decor { display: none; }
+.main-content:has(#web-screen-dashboard:not([style*="display: none"])) .app-header,
+.main-content:has(#web-screen-classrooms:not([style*="display: none"])) .app-header {
+  position: relative;
+  background: var(--studio-paper);
+  border: 0;
+  padding: 24px clamp(16px, 3vw, 44px) 10px;
+}
+.main-content:has(#web-screen-dashboard:not([style*="display: none"])) .app-header-eyebrow,
+.main-content:has(#web-screen-classrooms:not([style*="display: none"])) .app-header-eyebrow { display: none; }
+.main-content:has(#web-screen-dashboard:not([style*="display: none"])) .app-title-container h2,
+.main-content:has(#web-screen-classrooms:not([style*="display: none"])) .app-title-container h2 {
+  color: var(--studio-ink);
+  font-size: clamp(1.7rem, 3vw, 2.5rem);
+  font-weight: 800;
+  text-decoration: underline;
+  text-decoration-color: #ff633d;
+  text-underline-offset: 8px;
+  text-decoration-thickness: 3px;
+}
+.main-content:has(#web-screen-dashboard:not([style*="display: none"])) .app-content,
+.main-content:has(#web-screen-classrooms:not([style*="display: none"])) .app-content {
+  background: var(--studio-paper);
+  padding: 20px clamp(16px, 3vw, 44px) 32px;
+}
+#web-screen-dashboard .home-hero-card,
+#web-screen-dashboard .home-next-card,
+#web-screen-dashboard .home-date-card,
+#web-screen-dashboard .home-schedule-card,
+#web-screen-dashboard .home-insight-card,
+#web-screen-classrooms .ck-class-card {
+  background: var(--studio-paper) !important;
+  border: 1px solid var(--studio-line);
+  border-radius: 22px;
+  box-shadow: none !important;
+  color: var(--studio-ink);
+}
+#web-screen-dashboard .home-hero-card { padding: 12px; gap: 14px; }
+#web-screen-dashboard .home-date-card { min-width: 110px; min-height: 100px; }
+#web-screen-dashboard .home-next-card {
+  position: relative;
+  padding: 20px;
+  min-height: 140px;
+}
+#web-screen-dashboard .home-next-card[style*="--tile"] {
+  padding-right: 34%;
+  background-image: url("/assets/studio-phase1/subjects-core.jpg") !important;
+  background-image: none !important;
+}
+#web-screen-dashboard .home-next-card[style*="--tile"]::after {
+  content: "";
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  bottom: 10px;
+  width: 30%;
+  border-radius: 14px;
+  background: url("/assets/studio-phase1/subjects-core.jpg") var(--tile-x) var(--tile-y) / 300% 300%;
+}
+#web-screen-dashboard .next-action-btn,
+#web-screen-classrooms #btn-add-class-header {
+  border-radius: 999px;
+  background: var(--studio-pill);
+  color: var(--studio-paper);
+  border: 0;
+}
+#web-screen-dashboard .home-dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(230px, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+#web-screen-dashboard .home-schedule-row {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--studio-line);
+}
+#web-screen-dashboard .home-insight-card { padding: 16px; }
+.studio-quick-rooms { display: grid; gap: 8px; }
+.studio-quick-rooms h3 { color: var(--studio-ink); margin: 0; font-size: 1.15rem; }
+.studio-all-rooms { justify-self: start; border: 0; background: transparent; color: var(--studio-muted); cursor: pointer; }
+.studio-room-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  border: 0;
+  border-bottom: 1px solid var(--studio-line);
+  background: transparent;
+  color: var(--studio-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.studio-subject-art, .studio-class-art {
+  background: url("/assets/studio-phase1/subjects-core.jpg") var(--tile-x, 50%) var(--tile-y, 0%) / 300% 300%;
+}
+.studio-subject-art { width: 48px; height: 42px; flex: none; border-radius: 10px; }
+#web-screen-dashboard .home-schedule-subject::before {
+  content: "";
+  width: 40px;
+  height: 36px;
+  flex: none;
+  border-radius: 8px;
+  background: url("/assets/studio-phase1/subjects-core.jpg") var(--tile-x, 50%) var(--tile-y, 0%) / 300% 300%;
+}
+#web-screen-classrooms .class-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+#web-screen-classrooms .ck-class-card { overflow: hidden; }
+.studio-class-art { height: 115px; margin: 8px 8px 0; border-radius: 14px; }
+#web-screen-classrooms .ck-class-actions {
+  border-top: 1px solid var(--studio-line);
+  background: transparent;
+}
+#web-screen-classrooms .ck-class-actions button { min-height: 44px; }
+#web-screen-dashboard button:focus-visible, #web-screen-classrooms button:focus-visible,
+.sidebar button:focus-visible, .mobile-bottom-nav button:focus-visible {
+  outline: 3px solid var(--studio-muted);
+  outline-offset: 2px;
+}
+@media (max-width: 1100px) {
+  #web-screen-classrooms .class-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 768px) {
+  #web-screen-dashboard .home-dashboard-grid,
+  #web-screen-classrooms .class-cards-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #web-screen-dashboard .home-hero-card { grid-template-columns: minmax(0, 1fr); }
+  #web-screen-dashboard .home-date-card { min-height: 60px; }
+  #web-screen-dashboard .home-next-card { padding: 14px; }
+  #web-screen-dashboard .home-next-card[style*="--tile"] { padding-right: 30%; }
+  .studio-class-art { height: 105px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #web-screen-dashboard *, #web-screen-classrooms * { scroll-behavior: auto; transition-duration: .01ms; animation-duration: .01ms; }
+}
+
+/* The mobile calendar card uses the same paper surface as desktop. */
+#web-screen-dashboard .home-date-card :is(.home-day-name, .home-date-big, .home-year) {
+  color: var(--studio-ink);
+}
+#web-screen-dashboard .home-date-card .home-year { color: var(--studio-muted); }
+
+/* Today's actionable summaries */
+#web-screen-dashboard .home-insight-head {
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: var(--studio-ink);
+  line-height: 1.5;
+}
+#web-screen-dashboard .home-insight-item {
+  background: var(--studio-paper);
+  border: 1px solid var(--studio-line);
+  border-radius: 16px;
+  color: var(--studio-ink);
+  min-height: 64px;
+  text-align: left;
+}
+#web-screen-dashboard .home-insight-copy small { color: var(--studio-muted); }
+#web-screen-dashboard .home-insight-item:hover { border-color: var(--studio-muted); }
+
+#web-screen-dashboard .home-insight-item {
+  display: block;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 12px 14px;
+}
+#web-screen-dashboard .home-insight-item > summary {
+  display: block;
+  cursor: pointer;
+  list-style-position: inside;
+}
+#web-screen-dashboard .home-insight-item .home-insight-copy { display: inline-block; max-width: 100%; }
+#web-screen-dashboard .home-insight-item > button {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--studio-line);
+  border-radius: 12px;
+  background: var(--studio-paper);
+  color: var(--studio-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Crop each illustration at its native tile ratio before fitting the cover. */
+.studio-class-art, .studio-cover-preview {
+  position: relative;
+  overflow: hidden;
+  background: var(--studio-ground);
+}
+.studio-class-art { height: 115px; }
+.studio-cover-art {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  background: none;
+}
+.studio-cover-art::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%,-50%);
+  width: max(100cqw,150cqh);
+  aspect-ratio: 1.5;
+  background-position: var(--cover-x) var(--cover-y);
+  background-size: 300% 300%;
+}
+.studio-cover-art.sheet-core::before { background-image: url("/assets/studio-phase1/subjects-core.jpg"); }
+.studio-cover-art.sheet-life::before { background-image: url("/assets/studio-phase1/subjects-life.jpg"); }
+.studio-cover-art.sheet-world::before {
+  width: max(100cqw,166.24cqh);
+  aspect-ratio: 512 / 308;
+  background-image: url("/assets/studio-phase1/subjects-world.jpg");
+  background-size: 300% 332.47%;
+}
+.studio-cover-color, .studio-cover-photo, .studio-cover-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.studio-cover-dialog {
+  width: min(720px,calc(100vw - 24px));
+  max-height: 92dvh;
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid var(--studio-line);
+  border-radius: 20px;
+  color: var(--studio-ink);
+  background: var(--studio-paper);
+}
+.studio-cover-dialog::backdrop { background: #181d2580; }
+.studio-cover-dialog header, .studio-cover-dialog footer, .studio-cover-dialog nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.studio-cover-preview { height: 140px; border-radius: 12px; margin: 10px 0; }
+.studio-cover-gallery, .studio-cover-colors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(82px,1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+.studio-cover-gallery button { height: 88px; padding: 4px; }
+.studio-cover-gallery .studio-cover-art { height: 58px; border-radius: 6px; }
+.studio-cover-gallery button > span:last-child { display: block; font-size: .72rem; }
+.studio-cover-dialog button {
+  border: 1px solid var(--studio-line);
+  border-radius: 12px;
+  background: var(--studio-paper);
+  color: var(--studio-ink);
+  cursor: pointer;
+}
+.studio-cover-dialog button[aria-pressed=true], .studio-cover-dialog button[data-save] {
+  background: var(--studio-pill);
+  color: var(--studio-paper);
+}
+.studio-cover-dialog [hidden] { display: none !important; }
+.studio-cover-colors button { min-height: 42px; border-radius: 10px; }
+.studio-cover-dialog :focus-visible { outline: 3px solid var(--studio-muted); outline-offset: 2px; }
+.studio-cover-dialog { position: fixed; inset: 0; margin: auto; }
+.studio-cover-dialog button { min-height: 38px; padding: 6px 12px; }
+.studio-cover-dialog .studio-cover-gallery button { padding: 4px; }
+.studio-cover-dialog header h2 { margin: 0; font-size: 1.25rem; }

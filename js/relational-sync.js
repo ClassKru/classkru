@@ -799,7 +799,8 @@ async function trySyncRelationalState(email) {
 
 async function forcePullRelationalState() {
   if (relationalMode !== 'ready') return false;
-  await flushRelationalQueue();
+  await relationalWriteQueue;
+  if (!await flushRelationalQueue()) return false;
   const state = await loadRelationalState();
   if (!state) return false;
   appState = state;

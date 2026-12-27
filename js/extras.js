@@ -212,6 +212,10 @@ const Tour = {
     if (document.getElementById('tour-root')) return;
     const root = document.createElement('div');
     root.id = 'tour-root';
+    if (this.opts.guideKey === 'add-student') {
+      root.classList.add('tour-student');
+      root.addEventListener('click', event => event.stopPropagation());
+    }
     root.innerHTML =
       '<div class="tour-mask" data-m="top"></div>' +
       '<div class="tour-mask" data-m="bottom"></div>' +
@@ -261,7 +265,7 @@ const Tour = {
       this.i++;
     } while (this.i < this.steps.length && typeof this.steps[this.i].skipIf === 'function' && this.steps[this.i].skipIf());
     if (this.i >= this.steps.length) return this.end(true);
-    this._show();
+    this._hide();
     const step = this.steps[this.i];
     step.__tourWaits = 0;
     const run = () => this._placeAndAttach(step);
@@ -283,6 +287,9 @@ const Tour = {
 
   _placeAndAttach(step) {
     if (!this.active || this.steps[this.i] !== step) return;
+    if (this.opts.guideKey === 'add-student' && this.i === 0 && isMobileView() && !this._target(step)) {
+      studentGuideView('menu');
+    }
     if (step.target && !this._target(step)) {
       this._hide();
       step.__tourWaits = (step.__tourWaits || 0) + 1;
@@ -379,7 +386,10 @@ const Tour = {
     const viewport = this._viewport();
     const bw = bubble.offsetWidth, bh = bubble.offsetHeight, W = viewport.width, H = viewport.height, m = 12;
     let bx, by;
-    if (r) {
+    if (this.opts.guideKey === 'add-student' && isMobileView()) {
+      bx = Math.max(m, (W - bw) / 2);
+      by = r && r.top + r.height / 2 > H / 2 ? m : Math.max(m, H - bh - m);
+    } else if (r) {
       if (r.bottom + bh + m < H) by = r.bottom + m;
       else if (r.top - bh - m > 0) by = r.top - bh - m;
       else by = Math.max(m, (H - bh) / 2);
@@ -449,6 +459,7 @@ const Tour = {
         window.visualViewport.removeEventListener('scroll', this._reposition);
       }
     }
+    if (this.opts.guideKey === 'add-student') studentGuideView('leave');
     if (this.opts.onEnd) this.opts.onEnd(completed);
   }
 };
@@ -506,6 +517,51 @@ function notifyTourAction(name) {
   }
 }
 
+let studentGuideOpenedImport = false;
+let studentGuideReview = null;
+function studentGuideView(view) {
+  const modal = document.getElementById('modal-direct-excel');
+  const hideImport = () => { if (studentGuideOpenedImport) modal?.classList.remove('show'); };
+  const closeMenu = () => { if (document.getElementById('ck-class-menu')) closeClassMenu(); };
+  if (view === 'leave') {
+    hideImport(); closeMenu();
+    if (studentGuideReview && smartRoster === studentGuideReview && smartRoster.stage === 0 && smartRoster.rows.length) {
+      smartRoster.stage = 1; smartRender();
+    }
+    studentGuideOpenedImport = false; studentGuideReview = null;
+    return;
+  }
+  if (view === 'menu') {
+    hideImport();
+    if (isMobileView() && !document.querySelector('#ck-class-menu[data-for="students-actions"]')) {
+      const button = [...document.querySelectorAll('#btn-students-actions-mobile, .ck-class-menu-btn')]
+        .find(el => el.getBoundingClientRect().width && el.getBoundingClientRect().height);
+      button?.click();
+    }
+    return;
+  }
+  closeMenu();
+  if (!modal || !currentClassId) return;
+  if (!modal.classList.contains('show')) {
+    openSmartRosterImport(currentClassId);
+    studentGuideOpenedImport = true;
+    directExcelTourSuspended = false;
+    Tour.suspended = false;
+  }
+  if (smartRoster?.stage === 1) {
+    studentGuideReview = smartRoster;
+    smartRoster.stage = 0; smartRender();
+  }
+  document.getElementById(view === 'paste' ? 'smart-paste-tab' : 'smart-file-tab')?.click();
+}
+
+// Selecting paste hides the file target. Advance before the tour can lose its anchor.
+document.addEventListener('click', event => {
+  if (!event.target.closest('#smart-paste-tab') || !Tour.active || Tour.opts.guideKey !== 'add-student' || Tour.i !== 1) return;
+  const step = Tour.steps[Tour.i];
+  setTimeout(() => { if (Tour.active && Tour.steps[Tour.i] === step) Tour.next(); }, 0);
+}, true);
+
 const GUIDE_STEPS = {
   classrooms: [
   { nav: 'classrooms', target: '#btn-add-class-header', title: 'เริ่มจากสร้างห้องเรียน',
@@ -526,35 +582,22 @@ const GUIDE_STEPS = {
       blockTarget: true }
   ],
   'add-student': [
-    { nav: 'students', target: '#btn-add-student-roster', title: 'เริ่มเพิ่มนักเรียน',
-      body: 'เปิดฟอร์มเพิ่มนักเรียนเพื่อดูภาพรวมได้ แต่ถ้ามีรายชื่อทั้งห้องอยู่ในไฟล์แล้ว คุณครูนำเข้าจาก Excel ได้รวดเร็วกว่าการเพิ่มทีละคน',
-      desktopOnly: true,
-      advance: 'action:student-modal-opened' },
-    { target: '#btn-students-actions-mobile', title: 'เปิดเมนูจัดการรายชื่อ',
-      body: 'บนมือถือปุ่มเพิ่มนักเรียนและตัวเลือก “นำเข้า Excel” จะอยู่ในเมนูนี้ เพื่อเพิ่มรายชื่อจำนวนมากได้เร็วขึ้น',
-      mobileOnly: true,
-      advance: 'action:student-menu-opened' },
-    { target: '#ck-class-menu button:first-child', title: 'เลือกเพิ่มนักเรียน',
-      body: 'แตะ “เพิ่มนักเรียน” เพื่อเปิดฟอร์มเพิ่มรายชื่อทีละคน หรือเลือก “นำเข้า Excel” ถ้ามีรายชื่อพร้อมอยู่แล้ว',
-      mobileOnly: true,
-      advance: 'action:student-modal-opened' },
-    { target: '#modal-student .bottom-sheet', title: 'ฟอร์มเพิ่มนักเรียน',
-      body: 'นี่คือฟอร์มสำหรับเพิ่มนักเรียนทีละคน เลขที่ถัดไปจะเติมให้อัตโนมัติ หากมีรายชื่อทั้งห้องในไฟล์อยู่แล้ว สามารถนำเข้า Excel ได้รวดเร็วกว่า',
-      before: ensureStudentModalOpen, allowInteraction: true, noMask: true },
-    { target: '#btn-students-import-excel', title: 'มีรายชื่อหลายคน? นำเข้าได้เลย',
-      body: 'ถ้ามีรายชื่อนักเรียนอยู่ใน Excel หรือ CSV แล้ว กดปุ่มนี้เพื่อนำเข้าหลายคนพร้อมกัน รองรับไฟล์ .xlsx และ .csv',
-      before: () => { if (document.getElementById('modal-student')?.classList.contains('show')) closeStudentModal(); },
-      desktopOnly: true },
-    { target: '#btn-students-join-activity', title: 'เพิ่มนักเรียนผ่านกิจกรรม',
-      body: 'ถ้าต้องการให้นักเรียนกรอกข้อมูลผ่านมือถือ ให้กดปุ่มนี้ ระบบจะเปิดแท็บกิจกรรมใหม่พร้อม QR Code และลิงก์เข้าร่วมให้ครูนำไปแชร์ได้ทันที',
-      desktopOnly: true, advance: 'click' },
-    { target: '#btn-students-actions-mobile', title: 'ทางเลือกเพิ่มรายชื่อแบบเร็ว',
-      body: 'บนมือถือ ปิดฟอร์มตัวอย่างแล้วเปิดเมนูจัดการรายชื่อ เพื่อเลือกนำเข้าจาก Excel',
-      before: () => { if (document.getElementById('modal-student')?.classList.contains('show')) closeStudentModal(); },
-      mobileOnly: true, advance: 'action:student-menu-opened' },
-    { target: '#ck-class-menu .student-menu-import-excel', title: 'นำเข้ารายชื่อจาก Excel',
-      body: 'เลือก “นำเข้า Excel” เพื่อเพิ่มรายชื่อหลายคนพร้อมกัน รองรับไฟล์ .xlsx และ .csv',
-      mobileOnly: true }
+    { nav:'students', target:'#btn-students-import-excel, #ck-class-menu .student-menu-import-excel',
+      title:'นำเข้ารายชื่อทั้งห้อง', body:'ปุ่มนำเข้ารายชื่อใช้เพิ่มนักเรียนหลายคนจากไฟล์หรือข้อความที่คัดลอกมา',
+      before:()=>studentGuideView('menu'), blockTarget:true },
+    { target:'#smart-drop', title:'เลือกไฟล์รายชื่อ',
+      body:'ลากไฟล์ Excel หรือ CSV มาวางในกรอบ หรือกดเลือกไฟล์รายชื่อ แล้วตรวจสอบก่อนบันทึก',
+      mobileBody:'แตะเลือกไฟล์รายชื่อเพื่อเปิด Excel หรือ CSV แล้วตรวจสอบรายชื่อก่อนบันทึก',
+      before:()=>studentGuideView('file'), allowInteraction:true },
+    { target:'#smart-paste-tab', title:'คัดลอกแล้ววาง',
+      body:'คัดลอกแถวจาก Excel หรือ Google Sheets แล้วเลือกแท็บนี้เพื่อวางและตรวจรายชื่อ',
+      before:()=>studentGuideView('paste'), allowInteraction:true },
+    { target:'#btn-students-join-activity, #ck-class-menu .student-menu-qr', title:'เพิ่มนักเรียนด้วย QR',
+      body:'เปิด QR ให้นักเรียนสแกนกรอกชื่อ แล้วครูตรวจรายชื่อก่อนเพิ่มเข้าห้อง',
+      before:()=>studentGuideView('menu'), blockTarget:true },
+    { target:'#btn-add-student-roster, #ck-class-menu .student-menu-single', title:'เพิ่มนักเรียนทีละคน',
+      body:'หากต้องการเพิ่มเพียงคนเดียว กดเพิ่มนักเรียนเพื่อกรอกข้อมูลได้เลย',
+      before:()=>studentGuideView('menu'), blockTarget:true }
   ],
   checkin: [
     { before: ensureCheckinOpen, target: '#swipe-card', title: 'การ์ดเช็คชื่อ',
@@ -978,3 +1021,204 @@ function skipOnboarding() {
   appState.onboarding = { ...(appState.onboarding || {}), done: true };
   saveState();
 }
+
+// Desktop sidebar preference and keyboard-accessible compact-menu tooltips.
+(() => {
+  function initSidebarPreference() {
+    const sidebar = document.getElementById('app-sidebar');
+    const brand = sidebar?.querySelector('.sidebar-brand-main');
+    const nav = document.getElementById('desktop-navigation');
+    if (!sidebar || !brand || !nav || sidebar.querySelector('.sidebar-toggle')) return;
+    const root = document.documentElement;
+    const toolsHeading = nav.querySelector('.sidebar-section-label:has(+ [data-nav-id="library"]) span');
+    if (toolsHeading) toolsHeading.textContent = 'เครื่องมือครู';
+    const key = 'classkru-sidebar-compact';
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'sidebar-toggle';
+    toggle.setAttribute('aria-controls', 'desktop-navigation');
+    toggle.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16"/></svg>';
+    brand.append(toggle);
+    const tip = document.createElement('div');
+    tip.id = 'sidebar-menu-tooltip';
+    tip.className = 'sidebar-menu-tooltip';
+    tip.setAttribute('role', 'tooltip');
+    tip.hidden = true;
+    document.body.append(tip);
+    const desktop = window.matchMedia('(min-width: 769px)');
+    let described = null;
+    function hideTip() {
+      if (described) described.removeAttribute('aria-describedby');
+      described = null;
+      tip.hidden = true;
+    }
+    function setCompact(compact) {
+      root.classList.toggle('sidebar-compact', compact);
+      toggle.setAttribute('aria-expanded', String(!compact));
+      toggle.setAttribute('aria-label', compact ? 'ขยายเมนูด้านข้าง' : 'ย่อเมนูด้านข้าง');
+      toggle.title = compact ? 'ขยายเมนูด้านข้าง' : 'ย่อเมนูด้านข้าง';
+      hideTip();
+    }
+    let compact = false;
+    try { compact = localStorage.getItem(key) === '1'; } catch (_) {}
+    setCompact(compact);
+    toggle.addEventListener('click', () => {
+      compact = !root.classList.contains('sidebar-compact');
+      setCompact(compact);
+      try { localStorage.setItem(key, compact ? '1' : '0'); } catch (_) {}
+    });
+    function showTip(button) {
+      if (!button || !desktop.matches || !root.classList.contains('sidebar-compact')) return;
+      hideTip();
+      tip.textContent = button.getAttribute('aria-label') || '';
+      if (!tip.textContent) return;
+      const rect = button.getBoundingClientRect();
+      tip.style.left = (sidebar.getBoundingClientRect().right + 8) + 'px';
+      tip.style.top = Math.max(20, Math.min(window.innerHeight - 20, rect.top + rect.height / 2)) + 'px';
+      tip.hidden = false;
+      described = button;
+      button.setAttribute('aria-describedby', tip.id);
+    }
+    const findButton = event => event.target.closest('.nav-item');
+    nav.addEventListener('pointerover', event => showTip(findButton(event)));
+    nav.addEventListener('pointerout', event => {
+      if (!described?.contains(event.relatedTarget)) hideTip();
+    });
+    nav.addEventListener('focusin', event => showTip(findButton(event)));
+    nav.addEventListener('focusout', hideTip);
+    nav.addEventListener('click', hideTip);
+    sidebar.addEventListener('keydown', event => { if (event.key === 'Escape') hideTip(); });
+    sidebar.addEventListener('scroll', hideTip, true);
+    window.addEventListener('resize', hideTip);
+    window.addEventListener('scroll', hideTip, true);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initSidebarPreference);
+  else initSidebarPreference();
+})();
+
+// Present the existing settings controls as a profile card without replacing handlers.
+(() => {
+  function initProfilePresentation() {
+    const screen = document.getElementById('web-screen-settings');
+    const card = screen?.querySelector('.settings-profile-card');
+    const avatar = document.getElementById('settings-profile-img');
+    const name = document.getElementById('web-settings-profile-name');
+    const email = screen?.querySelector('.settings-email-row');
+    const wrap = screen?.querySelector('.settings-avatar-wrap');
+    const stack = screen?.querySelector('.settings-stack');
+    if (!card || !avatar || !name || !email || !wrap || !stack || card.querySelector('.settings-profile-hero')) return;
+
+    const darkLabel = screen.querySelector('.settings-dark-mode-row .settings-eye-care-label > span:last-child');
+    if (darkLabel?.firstChild?.nodeType === Node.TEXT_NODE) darkLabel.firstChild.textContent = 'โหมดมืด';
+    screen.querySelectorAll('div.settings-row[onclick]').forEach(row => {
+      row.setAttribute('role', 'button');
+      row.tabIndex = 0;
+      row.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          row.click();
+        }
+      });
+    });
+    // These live regions are already populated by the account callbacks.
+    [['btn-link-google', 'settings-google-link-status'], ['btn-link-line', 'settings-line-link-status'],
+      ['btn-add-recovery-email', 'settings-recovery-email-status']].forEach(([rowId, statusId]) => {
+      const row = document.getElementById(rowId);
+      if (!row || document.getElementById(statusId)) return;
+      const status = document.createElement('p');
+      status.id = statusId;
+      status.className = 'settings-link-status';
+      status.setAttribute('role', 'status');
+      if (rowId === 'btn-add-recovery-email') {
+        status.textContent = 'ใช้อีเมลสำหรับกู้คืนบัญชีเมื่อจำรหัสผ่านไม่ได้';
+        status.style.display = 'none';
+      }
+      row.after(status);
+    });
+    const icons = {
+      'hgi-camera-01': '<path d="M3 7h5l2-3h4l2 3h5v13H3z"/><circle cx="12" cy="13" r="4"/>',
+      'hgi-mail-01': '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
+      'hgi-sun-03': '<circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>',
+      'hgi-moon-02': '<path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11z"/>',
+      'hgi-square-lock-02': '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+      'hgi-message-01': '<path d="M21 11a9 9 0 0 1-9 9H4l2-4a9 9 0 1 1 15-5z"/>',
+      'hgi-arrow-right-01': '<path d="m9 6 6 6-6 6"/>',
+      'hgi-delete-02': '<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',
+      'hgi-logout-03': '<path d="M10 4H4v16h6m4-13 5 5-5 5m-6-5h11"/>'
+    };
+    screen.querySelectorAll('i.hgi-stroke').forEach(old => {
+      const key = Object.keys(icons).find(key => old.classList.contains(key));
+      if (!key) return;
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '1.8');
+      svg.setAttribute('stroke-linecap', 'round');
+      svg.setAttribute('stroke-linejoin', 'round');
+      svg.setAttribute('aria-hidden', 'true');
+      if (old.classList.contains('settings-row-arrow')) svg.classList.add('settings-row-arrow');
+      svg.innerHTML = icons[key];
+      old.replaceWith(svg);
+    });
+    const hero = document.createElement('div');
+    hero.className = 'settings-profile-hero';
+    const flight = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    flight.setAttribute('class', 'settings-profile-flight');
+    flight.setAttribute('viewBox', '0 0 390 148');
+    flight.setAttribute('aria-hidden', 'true');
+    flight.innerHTML = '<path d="M0 151C65 42 148 99 120 118S95 66 255 69" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="6 7"/><g transform="translate(238 36) rotate(-12)"><path fill="white" d="M0 24L106 0 43 71 34 42Z"/><path fill="#6cc6af" d="M34 42L106 0 30 63Z"/><path fill="#269e84" d="M30 63L43 51 35 40Z"/></g><path fill="#ffaf35" d="M195 17l4 11 11 4-11 4-4 11-4-11-11-4 11-4zM330 91l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/><circle cx="155" cy="55" r="5" fill="white"/>';
+    const identity = document.createElement('div');
+    identity.className = 'settings-profile-identity';
+    name.removeAttribute('style');
+    identity.append(name, email);
+    const initial = document.createElement('span');
+    initial.className = 'settings-avatar-initial';
+    initial.setAttribute('aria-hidden', 'true');
+    wrap.append(initial);
+    wrap.setAttribute('role', 'button');
+    wrap.setAttribute('tabindex', '0');
+    wrap.setAttribute('aria-label', 'เปลี่ยนรูปประจำตัว');
+    wrap.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        wrap.click();
+      }
+    });
+    hero.append(flight, wrap, identity);
+    card.prepend(hero);
+    function updateAvatarPresentation() {
+      const src = avatar.getAttribute('src') || '';
+      const hasPhoto = Boolean(src && !/(^|\/)logo\.png(?:[?#]|$)/i.test(src));
+      wrap.classList.toggle('has-profile-photo', hasPhoto);
+      const display = name.textContent.trim().replace(/^ครู\s*/, '') || name.textContent.trim() || 'ค';
+      const grapheme = typeof Intl.Segmenter === 'function'
+        ? new Intl.Segmenter('th', { granularity: 'grapheme' }).segment(display)[Symbol.iterator]().next().value.segment
+        : Array.from(display)[0];
+      initial.textContent = grapheme.replace(/\p{M}/gu, '') || grapheme;
+    }
+    updateAvatarPresentation();
+    const observer = new MutationObserver(updateAvatarPresentation);
+    observer.observe(avatar, { attributes: true, attributeFilter: ['src'] });
+    observer.observe(name, { childList: true, characterData: true, subtree: true });
+
+    const brand = document.createElement('div');
+    brand.className = 'settings-mobile-brand';
+    brand.setAttribute('role', 'img');
+    brand.setAttribute('aria-label', 'ClassKru');
+    brand.innerHTML = '<i></i><b></b>';
+    stack.prepend(brand);
+    const sections = Array.from(stack.querySelectorAll(':scope > .settings-section'));
+    if (sections.length === 5) {
+      ['profile', 'display', 'security', 'data', 'logout'].forEach((section, index) => {
+        sections[index].classList.add('settings-' + section + '-section');
+      });
+      const footer = document.createElement('div');
+      footer.className = 'settings-profile-footer';
+      sections[3].before(footer);
+      footer.append(sections[3], sections[4]);
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initProfilePresentation);
+  else initProfilePresentation();
+})();

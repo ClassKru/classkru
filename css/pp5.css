@@ -28,3 +28,29 @@
 .pp5-report-label{display:flex;align-items:baseline;gap:10px;margin:18px 0 8px}
 .pp5-report-label span{font-size:.78rem;color:var(--text-muted)}
 @media print{.pp5-summary-meta{font-size:10px;margin:10px 0}.pp5-summary-section{margin-top:10px}.pp5-summary-page .pp5-signatures{margin-top:20px}}
+
+@media screen {
+  .pp5-workspace .pp5-nav {
+    padding: 4px;
+    border-radius: 24px;
+    background: var(--studio-ground);
+  }
+  .pp5-workspace .pp5-nav button {
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--studio-muted);
+  }
+  .pp5-workspace .pp5-nav button[aria-pressed=true] {
+    background: var(--studio-pill);
+    color: var(--studio-paper);
+  }
+  .pp5-workspace :is(.pp5-editor, .pp5-assessment-scroll, .pp5-entry-scroll) {
+    border: 1px solid var(--studio-line);
+    border-radius: 18px;
+  }
+  .pp5-workspace :is(button, input, select, textarea):focus-visible {
+    outline: 3px solid var(--studio-muted);
+    outline-offset: 2px;
+  }
+}

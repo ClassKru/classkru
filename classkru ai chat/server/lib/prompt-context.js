@@ -1,5 +1,7 @@
 'use strict';
 
+const { cleanPreferences } = require('./navigation');
+
 function positiveInt(value, fallback, max) {
   const number = Number(value);
   return Number.isInteger(number) && number > 0 ? Math.min(number, max) : fallback;
@@ -10,7 +12,8 @@ function buildV3Messages({ message, context, history, brief, actionRegistry }) {
   const requestedScreen = String(context?.screen || '');
   const modelContext = {
     screen: screens.has(requestedScreen) ? requestedScreen : 'unknown',
-    hasSelectedClass: Boolean(context?.selectedClassId || context?.hasSelectedClass)
+    hasSelectedClass: context?.hasSelectedClass === true || Boolean(context?.selectedClassId),
+    preferences: cleanPreferences(context?.preferences)
   };
   const allowedActions = actionRegistry.map(({ id, label, requiresClass }) => ({
     id,

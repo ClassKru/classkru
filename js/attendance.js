@@ -11,6 +11,34 @@ const SWIPE_EDIT_STATUS = {
   leave: { label: 'ลา', icon: 'hgi-file-02' }
 };
 
+// Read-only aggregate used by ClassKru AI. Missing date records are distinct
+// from a recorded day where every student's status is still unmarked.
+function summarizeClassAttendanceForAi(classroom, dateKey) {
+  const students = classroom?.students;
+  if (!Array.isArray(students) || students.some(student => student?.id == null || String(student.id).trim() === '')
+    || new Set(students.map(student => String(student.id))).size !== students.length) {
+    return { ok: false, reason: 'invalid_roster' };
+  }
+  const attendance = classroom?.attendance;
+  if (!attendance || typeof attendance !== 'object' || Array.isArray(attendance)
+    || !Object.prototype.hasOwnProperty.call(attendance, dateKey)) {
+    return { ok: true, recorded: false, total: students.length };
+  }
+  const day = attendance[dateKey];
+  if (!day || typeof day !== 'object' || Array.isArray(day)) return { ok: false, reason: 'invalid_attendance' };
+  if (Object.keys(day).length === 0) return { ok: true, recorded: false, total: students.length };
+  const counts = { present: 0, late: 0, absent: 0, leave: 0, unmarked: 0 };
+  for (const student of students) {
+    const status = day[String(student.id)];
+    if (status == null || status === '') counts.unmarked++;
+    else if (Object.prototype.hasOwnProperty.call(counts, status) && status !== 'unmarked') counts[status]++;
+    else return { ok: false, reason: 'invalid_attendance_status' };
+  }
+  return { ok: true, recorded: true, total: students.length, ...counts };
+}
+
+window.ClassKruAttendanceRead = Object.freeze({ summarize: summarizeClassAttendanceForAi });
+
 function escapeAttendanceHtml(value) {
   return String(value || '').replace(/[&<>"']/g, ch => ({
     '&': '&amp;',
@@ -350,7 +378,7 @@ function finishMobileSwipeAttendanceSoon() {
   return;
 }
 
-// เพิ่ม/นำเข้านักเรียนจากหน้าเช็คชื่อ (ใช้ห้องปัจจุบันของหน้าเช็คชื่อ)
+// เพิ่ม/นำเข้ารายชื่อจากหน้าเช็คชื่อ (ใช้ห้องปัจจุบันของหน้าเช็คชื่อ)
 function addStudentFromSwipe() {
   if (!swipeClassId) return;
   currentClassId = swipeClassId;
@@ -751,7 +779,7 @@ function removeStudentDetailPhoto(event) {
   if (swipeClassId === currentClassId) renderSwipeCard();
   showToast('ลบรูปนักเรียนแล้ว', 'success');
 }
-// รีเฟรชหน้าเช็คชื่อถ้ากำลังเปิดอยู่ (หลังเพิ่ม/นำเข้านักเรียน)
+// รีเฟรชหน้าเช็คชื่อถ้ากำลังเปิดอยู่ (หลังเพิ่ม/นำเข้ารายชื่อ)
 function refreshSwipeIfOpen() {
   const ov = document.getElementById('swipe-overlay');
   if (ov && ov.classList.contains('show') && swipeClassId) {
@@ -860,7 +888,7 @@ function renderSwipeCard(refreshDesktop = true) {
           <i class="hgi-stroke hgi-user-add-01"></i> เพิ่มนักเรียน
         </button>
         <button class="btn" style="padding:10px 20px;background-color:#E8F5E9;color:#2E7D32;border:1px solid #C8E6C9;display:inline-flex;align-items:center;gap:8px;" onclick="importStudentsFromSwipe()">
-          <i class="hgi-stroke hgi-google-sheet"></i> นำเข้านักเรียน
+          <i class="hgi-stroke hgi-google-sheet"></i> นำเข้ารายชื่อ
         </button>
       </div>`;
     return;
@@ -983,7 +1011,7 @@ function renderDesktopSwipeTable() {
         <p style="font-size:0.85rem;margin:0 0 18px;">เพิ่มรายชื่อเองทีละคน หรือนำเข้าจากไฟล์ Excel</p>
         <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
           <button class="btn btn-primary" style="padding:10px 20px;display:inline-flex;align-items:center;gap:8px;" onclick="addStudentFromSwipe()"><i class="hgi-stroke hgi-user-add-01"></i> เพิ่มนักเรียน</button>
-          <button class="btn" style="padding:10px 20px;background-color:#E8F5E9;color:#2E7D32;border:1px solid #C8E6C9;display:inline-flex;align-items:center;gap:8px;" onclick="importStudentsFromSwipe()"><i class="hgi-stroke hgi-google-sheet"></i> นำเข้านักเรียน</button>
+          <button class="btn" style="padding:10px 20px;background-color:#E8F5E9;color:#2E7D32;border:1px solid #C8E6C9;display:inline-flex;align-items:center;gap:8px;" onclick="importStudentsFromSwipe()"><i class="hgi-stroke hgi-google-sheet"></i> นำเข้ารายชื่อ</button>
         </div>
       </div>`;
     return;

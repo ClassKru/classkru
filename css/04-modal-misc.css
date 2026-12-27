@@ -204,3 +204,46 @@ body.modal-open {
 ::-webkit-scrollbar-thumb:hover { background: #a1a1a6; }
 
 /* ========================================== */
+
+#modal-direct-excel .smart-roster { width: min(640px, 96vw); max-height: 92dvh; transition: width .2s ease; }
+#modal-direct-excel .smart-roster.smart-review { width: min(960px, 96vw); }
+.smart-head,.smart-tabs,.smart-summary,.smart-actions { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.smart-head small,.smart-drop small { color:var(--text-muted); }
+.smart-destination,.smart-drop { background:var(--primary-light); border:1px solid var(--primary-light-border); border-radius:14px; padding:14px; margin:12px 0; }
+.smart-destination strong,.smart-drop strong,.smart-drop small { display:block; }
+.smart-drop { text-align:center; padding:36px 12px; border:2px dashed var(--primary); }
+.smart-drop button { margin-top:14px; }
+.smart-tabs { justify-content:flex-start; }
+.smart-tabs [aria-pressed=true] { color:var(--primary); background:var(--primary-light); }
+#smart-text { width:100%; min-height:160px; margin:12px 0; }
+.smart-map { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.smart-map label,.smart-review-tools label { display:grid; gap:4px; }
+.smart-summary,.smart-actions { margin:14px 0; }
+#smart-rows { max-height:45vh; overflow:auto; }
+.smart-row { display:grid; grid-template-columns: .6fr 1fr 2fr auto; gap:6px; padding:8px 0; border-bottom:1px solid var(--border-color); }
+.smart-row input { width:100%; min-width:0; padding:8px; border:1px solid var(--border-color); border-radius:8px; background:var(--bg-card); color:var(--text-main); }
+.smart-row.issue { border-color:var(--primary); }
+.smart-row small { grid-column:1/-1; color:var(--text-muted); }
+.smart-actions { position:sticky; bottom:0; background:var(--bg-card); padding:10px 0; }
+#modal-direct-excel .smart-roster,
+#modal-direct-excel .smart-roster * { box-sizing:border-box; }
+#modal-direct-excel .smart-roster { min-width:0; overflow-x:hidden; }
+#smart-body,.smart-review-tools,.smart-review-tools details,.smart-map,
+.smart-map label,.smart-review-tools label,.smart-row { min-width:0; max-width:100%; }
+#modal-direct-excel .smart-roster select,
+#modal-direct-excel .smart-roster input,
+#modal-direct-excel .smart-roster textarea { min-width:0; max-width:100%; }
+.smart-map select,.smart-review-tools select { width:100%; }
+.smart-map-warning { color:var(--text-main); background:var(--primary-light); padding:10px; border-radius:10px; }
+@media(max-width:600px) {
+ #modal-direct-excel .smart-roster,#modal-direct-excel .smart-roster.smart-review { width:100%; height:100dvh; max-height:100dvh; max-width:100%; border-radius:0; padding:16px; }
+ .smart-map { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .smart-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; }
+ .smart-row input:nth-child(3) { grid-column:1/3; grid-row:2; }
+ #smart-rows { max-height:50dvh; }
+}
+@media(max-width:600px) {
+ #modal-direct-excel:has(.smart-roster) { padding:0; }
+ #modal-direct-excel .smart-roster,#modal-direct-excel .smart-roster.smart-review { width:100vw; max-width:100vw; flex-shrink:0; }
+ .smart-actions { margin-bottom:0; }
+}

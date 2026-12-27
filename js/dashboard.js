@@ -1,3 +1,17 @@
+// Shared subject artwork from the ClassKru subject sheet.
+function studioSubjectTile(subject) {
+  const name = String(subject || '');
+  const index = /คอม|เทคโนโลยี|วิทยาการ/.test(name) ? 8 : /คณิต/.test(name) ? 1 : /ไทย/.test(name) ? 0 : /วิทย|ฟิสิกส์|เคมี|ชีว/.test(name) ? 2 :
+    /อังกฤษ|ภาษา/.test(name) ? 3 : /สังคม|ประวัติ|ภูมิ/.test(name) ? 4 :
+    /สุขศึกษา|พลศึกษา/.test(name) ? 5 : /ดนตรี|ศิลปะ/.test(name) ? 6 : /เกษตร/.test(name) ? 7 : 1;
+  return { x: (index % 3) * 50, y: Math.floor(index / 3) * 50 };
+}
+
+function studioTileStyle(subject) {
+  const tile = studioSubjectTile(subject);
+  return '--tile-x:' + tile.x + '%;--tile-y:' + tile.y + '%';
+}
+
 function buildDashboardScheduleSlots(date) {
   return getTimetableEntriesForDay(date.getDay())
     .map(t => {
@@ -49,62 +63,97 @@ function escapeHomeHtml(value) {
   })[ch]);
 }
 
-function renderHomeInsights(options) {
+// Read-only summaries for today's work, independent of the selected calendar day.
+function studioTodaySummary(slots, classes, dateKey) {
+  const seen = new Set();
+  const periods = slots.filter(slot => {
+    const key = JSON.stringify([slot.classId, slot.period]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const complete = periods.filter(slot => {
+    const c = classes.find(item => item.id === slot.classId);
+    const students = c?.students;
+    const marks = c?.attendance?.[dateKey];
+    return Array.isArray(students) && students.length > 0 &&
+      students.every(student => ['present','late','absent','leave'].includes(marks?.[student.id]));
+  });
+  const absentPeople = new Set(), absentClasses = [], scoreClasses = [];
+  let missingItems = 0;
+  classes.forEach(c => {
+    const students = Array.isArray(c.students) ? c.students : [];
+    const absentStudents = students.filter(s => c.attendance?.[dateKey]?.[s.id] === 'absent');
+    absentStudents.forEach(s => absentPeople.add(s.studentCode ? 'code:' + String(s.studentCode).trim() : 'id:' + String(s.id)));
+    if (absentStudents.length) absentClasses.push({ id: c.id, count: absentStudents.length });
+    const items = Array.isArray(c.scores?.items) ? c.scores.items : [];
+    let classMissing = 0;
+    items.forEach(item => {
+      if (!students.length) return;
+      const missing = students.some(s => {
+        const value = c.scores?.marks?.[item.id]?.[s.id];
+        return value == null || String(value).trim() === '' || !Number.isFinite(Number(value));
+      });
+      if (missing) {
+        missingItems++;
+        classMissing++;
+      }
+    });
+    if (classMissing) scoreClasses.push({ id: c.id, count: classMissing });
+  });
+  const checked = new Set(complete);
+  return { total: periods.length, checked: complete.length,
+    unchecked: periods.length - complete.length,
+    firstPeriod: complete[0]?.classId ?? null,
+    complete, incomplete: periods.filter(slot => !checked.has(slot)), absentClasses, scoreClasses,
+    firstUnchecked: periods.find(slot => !checked.has(slot))?.classId ?? null,
+    absent: absentPeople.size, firstAbsent: absentClasses[0]?.id ?? null, missingItems, firstScore: scoreClasses[0]?.id ?? null };
+}
+
+function renderHomeInsights() {
   const holder = document.getElementById('home-insight-list');
   if (!holder) return;
-  const dateKey = options.dateKey;
-  const viewSlots = options.viewSlots || [];
-  const unchecked = options.unchecked || [];
-  const nowMin = options.nowMin;
-  const scheduleIsToday = options.scheduleIsToday;
-
-  const absencesByClass = appState.classes.map(c => {
-    const att = (c.attendance || {})[dateKey] || {};
-    const absent = (c.students || []).filter(s => att[s.id] === 'absent').length;
-    return { classId: c.id, subject: c.subject, className: c.className, absent };
-  }).filter(item => item.absent > 0).sort((a, b) => b.absent - a.absent);
-
-  const ongoing = scheduleIsToday ? viewSlots.find(t => nowMin >= t.startMin && nowMin < t.endMin) : null;
-  const upcoming = scheduleIsToday ? viewSlots.find(t => nowMin < t.startMin) : null;
-  const items = [];
-
-  if (unchecked.length > 0) {
-    const target = unchecked[0];
-    items.push({
-      tone: 'warning',
-      icon: 'hgi-alert-02',
-      title: `ยังไม่ได้เช็กชื่อ ${unchecked.length} คาบ`,
-      detail: target ? `${target.subject} ${target.className} · แตะเพื่อเปิดเช็กชื่อ` : 'แตะเพื่อไปหน้าห้องเรียน',
-      action: target ? `openSwipeAttendance('${target.classId}', new Date('${dateKey}'))` : `navigateToWebScreen('classrooms')`
+  holder.closest('.home-insight-card')?.querySelector('.studio-quick-rooms')?.remove();
+  const head = holder.closest('.home-insight-card')?.querySelector('.home-insight-head');
+  if (head) head.textContent = 'สิ่งที่ครูต้องจัดการวันนี้';
+  const now = getNowDate();
+  const summary = studioTodaySummary(buildDashboardScheduleSlots(now), appState.classes || [], getTodayString(now));
+  const periodGroups = list => [...new Set(list.map(slot => slot.classId))].map(id => ({id}));
+  const entries = [
+    ['เช็กชื่อแล้ว', summary.total ? summary.checked + ' / ' + summary.total + ' คาบ' : 'ไม่มีคาบสอนวันนี้', 'done', periodGroups(summary.complete), 'checkin'],
+    ['ยังไม่ได้เช็กชื่อ', summary.total ? summary.unchecked + ' คาบ' : 'ไม่มีคาบสอนวันนี้', 'warning', periodGroups(summary.incomplete), 'checkin'],
+    ['นักเรียนขาดวันนี้', summary.absent + ' คนตามรหัสหรือ ID', 'danger', summary.absentClasses, 'reports'],
+    ['งานคะแนนที่ยังไม่ครบทุกคน', summary.missingItems + ' งาน', 'warning', summary.scoreClasses, 'scores']
+  ];
+  holder.replaceChildren();
+  entries.forEach(([title, detail, tone, groups, route]) => {
+    const panel = document.createElement('details');
+    panel.className = 'home-insight-item ' + tone;
+    const label = document.createElement('summary');
+    const copy = document.createElement('span');
+    copy.className = 'home-insight-copy';
+    const strong = document.createElement('strong'), small = document.createElement('small');
+    strong.textContent = title;
+    small.textContent = detail;
+    copy.append(strong, small);
+    label.append(copy);
+    panel.append(label);
+    if (!groups.length) {
+      const empty = document.createElement('p');
+      empty.textContent = 'ไม่มีรายการให้เปิด';
+      panel.append(empty);
+    }
+    groups.forEach(group => {
+      const c = appState.classes.find(item => item.id === group.id);
+      if (!c) return;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = [c.subject, c.className, group.count == null ? '' : group.count + (route === 'scores' ? ' งาน' : ' คน')].filter(Boolean).join(' · ');
+      button.onclick = () => route === 'checkin' ? openSwipeAttendance(c.id, now) : navigateToWebScreen(route, c.id);
+      panel.append(button);
     });
-  }
-
-  if (absencesByClass.length > 0) {
-    const totalAbsent = absencesByClass.reduce((sum, item) => sum + item.absent, 0);
-    absencesByClass.slice(0, 3).forEach((item) => {
-      items.push({
-        tone: 'danger',
-        icon: 'hgi-user-remove-01',
-        title: `${item.subject} ${item.className} ขาด ${item.absent} คน`,
-        detail: `รวมวันนี้ขาด ${totalAbsent} คน`,
-        action: `navigateToWebScreen('reports','${item.classId}')`
-      });
-    });
-  } else {
-    items.push({
-      tone: 'done',
-      icon: 'hgi-checkmark-circle-02',
-      title: 'ยังไม่มีนักเรียนขาดในข้อมูลวันนี้',
-      detail: 'หลังเช็กชื่อเสร็จ ระบบจะสรุปห้องที่ต้องติดตามให้ตรงนี้',
-      action: `navigateToWebScreen('reports')`
-    });
-  }
-
-  holder.innerHTML = items.slice(0, 4).map(item => `<button type="button" class="home-insight-item ${item.tone}" onclick="${item.action}">
-    <span class="home-insight-icon"><i class="hgi-stroke ${item.icon}"></i></span>
-    <span class="home-insight-copy"><strong>${escapeHomeHtml(item.title)}</strong><small>${escapeHomeHtml(item.detail)}</small></span>
-    <i class="hgi-stroke hgi-arrow-right-01 home-insight-arrow"></i>
-  </button>`).join('');
+    holder.append(panel);
+  });
 }
 
 function renderWebDashboard() {
@@ -209,7 +258,7 @@ function renderWebDashboard() {
     const upcoming = currentSlots.find(t => nowMin < t.startMin);
     if (ongoing) {
       const roomColor = getClassColor(ongoing.classId).text;
-      nextArea.innerHTML = `<div class="home-next-card is-ongoing" onclick="openSwipeAttendance('${ongoing.classId}', getNowDate());">
+      nextArea.innerHTML = `<div class="home-next-card is-ongoing" style="${studioTileStyle(ongoing.subject)}" onclick="openSwipeAttendance('${ongoing.classId}', getNowDate());">
         <div class="next-tag">วันนี้ · กำลังสอนขณะนี้ · ${ongoing.slotStart}–${ongoing.slotEnd} น.</div>
         <div class="next-subject">${ongoing.subject} <span><i class="home-room-dot" style="background:${roomColor};"></i>${ongoing.className}</span></div>
         <div class="next-meta">คาบ ${ongoing.period} · เปิดเช็กชื่อได้ทันทีจากตรงนี้</div>
@@ -217,7 +266,7 @@ function renderWebDashboard() {
       </div>`;
     } else if (upcoming) {
       const roomColor = getClassColor(upcoming.classId).text;
-      nextArea.innerHTML = `<div class="home-next-card is-upcoming" onclick="openSwipeAttendance('${upcoming.classId}', getNowDate());">
+      nextArea.innerHTML = `<div class="home-next-card is-upcoming" style="${studioTileStyle(upcoming.subject)}" onclick="openSwipeAttendance('${upcoming.classId}', getNowDate());">
         <div class="next-tag">วันนี้ · คาบถัดไป · ${upcoming.slotStart}–${upcoming.slotEnd} น.</div>
         <div class="next-subject">${upcoming.subject} <span><i class="home-room-dot" style="background:${roomColor};"></i>${upcoming.className}</span></div>
         <div class="next-meta">คาบ ${upcoming.period} · เริ่มในอีก ${upcoming.startMin - nowMin} นาที</div>
@@ -293,6 +342,7 @@ function renderWebDashboard() {
     else if (isPast) { dotClass = 'absent'; badgeHtml = `<span class="home-schedule-badge" style="background:var(--color-absent-bg);color:var(--color-absent);">!</span>`; }
 
     const row = document.createElement('div');
+    row.style.cssText = studioTileStyle(t.subject);
     row.className = 'home-schedule-row' + (isOngoing ? ' is-now' : '');
     // hover = สีประจำห้อง, กดแล้วเปิดเช็คชื่อของวันที่กำลังดู
     row.style.setProperty('--row-hover', getClassColor(t.classId).bg);
