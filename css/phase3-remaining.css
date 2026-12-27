@@ -1,0 +1,307 @@
+/* Studio surfaces for the remaining navigation destinations. Phase3 supplies
+   the bundled PhaseDM and PhaseThai faces. The score setup is a separate modal. */
+#main-app :is(#web-screen-classrooms, #web-screen-timetable, #web-screen-tools,
+  #web-screen-games, #web-screen-curriculum, #web-screen-settings) :not(i):not(svg):not(svg *) {
+  font-family: PhaseDM, PhaseThai, Sarabun, sans-serif !important;
+  font-synthesis: none;
+}
+#main-app .main-content:has(:is(#web-screen-classrooms, #web-screen-timetable,
+  #web-screen-tools, #web-screen-games, #web-screen-curriculum, #web-screen-settings):not([style*="display:none"]):not([style*="display: none"])) .app-content {
+  background: var(--studio-paper);
+  padding: 20px clamp(16px, 3vw, 44px) 32px;
+}
+#main-app :is(#web-screen-classrooms, #web-screen-timetable, #web-screen-tools,
+  #web-screen-games, #web-screen-curriculum, #web-screen-settings)
+  :is(button, a, select, input, textarea, [tabindex]):focus-visible,
+#modal-qr-score:has(#qr-score-setup:not([style*="display: none"]):not([style*="display:none"]))
+  :is(button, select, input):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+#main-app :is(#web-screen-classrooms, #web-screen-timetable, #web-screen-tools,
+  #web-screen-games, #web-screen-curriculum, #web-screen-settings)
+  :is(.card-title, h2, h3, h4) {
+  color: var(--studio-ink);
+  font-weight: 625;
+  line-height: 1.45;
+}
+#main-app :is(#web-screen-classrooms, #web-screen-timetable, #web-screen-tools,
+  #web-screen-games, #web-screen-curriculum, #web-screen-settings)
+  :is(.subtitle, .tool-desc, .game-card p, .settings-row small) {
+  color: var(--studio-muted);
+  line-height: 1.55;
+  font-weight: 400;
+}
+#main-app :is(#web-screen-classrooms, #web-screen-timetable, #web-screen-tools,
+  #web-screen-games, #web-screen-curriculum, #web-screen-settings)
+  :is(.btn, .games-filter-chip, .curriculum-subject-btn) { border-radius: 999px; }
+
+/* Classrooms: retain the original subject covers, menus and four actions. */
+#main-app #web-screen-classrooms > .card:first-child,
+#main-app #web-screen-timetable .timetable-page-head,
+#main-app #web-screen-timetable .m-tt-page-head,
+#main-app #web-screen-tools .teaching-tools-context,
+#main-app #web-screen-games .games-filter,
+#main-app #web-screen-curriculum .main-curriculum-browser {
+  border: 1px solid var(--studio-line);
+  border-radius: 20px;
+  background: var(--studio-paper);
+  box-shadow: var(--shadow-sm);
+}
+#main-app #web-screen-classrooms .ck-classroom-filterbar {
+  border-radius: 16px;
+  border-color: var(--studio-line);
+}
+#main-app #web-screen-classrooms .ck-class-card {
+  border: 1px solid var(--studio-line);
+  border-radius: 20px;
+  background: var(--studio-paper);
+  box-shadow: var(--shadow-sm);
+}
+#main-app #web-screen-classrooms .ck-class-actions {
+  border-top-color: var(--studio-line);
+}
+#main-app #web-screen-classrooms .ck-class-actions button {
+  font-weight: 600;
+  color: var(--studio-ink);
+}
+#main-app #web-screen-classrooms .ck-class-actions button:hover {
+  color: var(--primary-deep);
+  background: var(--primary-light);
+}
+
+/* Timetable surfaces only. Keep the existing matrix, day order and mobile rows. */
+#main-app #web-screen-timetable :is(.timetable-page-head, .m-tt-page-head) {
+  padding: 16px 20px;
+  margin-bottom: 16px;
+}
+#main-app #web-screen-timetable .timetable-grid-card {
+  border: 1px solid var(--studio-line);
+  border-radius: 20px;
+  box-shadow: var(--shadow-sm);
+}
+#main-app #web-screen-timetable .timetable-matrix-table :is(th, td) {
+  border-color: var(--studio-line);
+}
+#main-app #web-screen-timetable :is(.m-tt-day, .m-tt-day.is-today) {
+  border-radius: 16px;
+  background: var(--studio-paper);
+  box-shadow: var(--shadow-sm);
+}
+#main-app #web-screen-timetable .m-tt-manage-hint {
+  border-radius: 14px;
+}
+#main-app #web-screen-timetable :is(.m-tt-settings-btn, .m-tt-add-btn, .m-tt-day-add) {
+  border-radius: 999px;
+}
+#main-app #web-screen-timetable .m-tt-day-header {
+  padding: 12px 14px;
+}
+
+/* Roomy overview headings use framed crops from the existing landing sheet. */
+#main-app #web-screen-tools .teaching-tools-head,
+#main-app #web-screen-games .games-hero {
+  --remaining-tint: color-mix(in srgb, var(--primary-light) 70%, var(--studio-paper));
+  --remaining-a: 50% 0%;
+  --remaining-b: 50% 50%;
+  position: relative;
+  isolation: isolate;
+  border: 1px solid var(--studio-line);
+  border-radius: 20px;
+  background: linear-gradient(108deg, var(--studio-paper) 18%, var(--remaining-tint)) !important;
+  box-shadow: var(--shadow-sm);
+  padding: 22px 24px;
+}
+#main-app #web-screen-games .games-hero {
+  --remaining-a: 0% 100%;
+  --remaining-b: 0% 0%;
+  --remaining-tint: color-mix(in srgb, var(--library-plan-bg) 75%, var(--studio-paper));
+}
+#main-app :is(#web-screen-tools .teaching-tools-head, #web-screen-games .games-hero) :is(h2, p) {
+  margin-block: 3px 0;
+}
+#main-app :is(#web-screen-tools .teaching-tools-head, #web-screen-games .games-hero) h2 {
+  font-size: 27px;
+  line-height: 1.4;
+}
+#main-app :is(#web-screen-tools .teaching-tools-head, #web-screen-games .games-hero) p {
+  font-size: 15px;
+  color: var(--studio-muted);
+  line-height: 1.6;
+}
+@media (min-width: 1101px) {
+  #main-app :is(#web-screen-tools .teaching-tools-head, #web-screen-games .games-hero) {
+    min-height: 144px;
+    padding-right: 245px;
+  }
+  #main-app :is(#web-screen-tools .teaching-tools-head, #web-screen-games .games-hero)::before,
+  #main-app :is(#web-screen-tools .teaching-tools-head, #web-screen-games .games-hero)::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: 120px;
+    width: 88px;
+    height: 88px;
+    border: 5px solid var(--studio-paper);
+    border-radius: 12px;
+    background: url("../assets/landing-v2/3dab646aec0c885c.jpg") var(--remaining-b) / 300% 300%;
+    transform: translateY(-50%) rotate(-10deg);
+    box-shadow: var(--shadow-md);
+    pointer-events: none;
+    z-index: 1;
+  }
+  #main-app :is(#web-screen-tools .teaching-tools-head, #web-screen-games .games-hero)::after {
+    right: 34px;
+    width: 96px;
+    height: 96px;
+    background:
+      repeating-linear-gradient(45deg, var(--color-late-bg) 0 5px, var(--primary-light) 5px 9px) center top / 45px 9px no-repeat,
+      url("../assets/landing-v2/3dab646aec0c885c.jpg") var(--remaining-a) / 300% 300%;
+    transform: translateY(-50%) rotate(8deg);
+  }
+}
+#main-app #web-screen-tools .tools-grid { gap: 14px; }
+#main-app #web-screen-tools .tool-card {
+  background: var(--studio-paper);
+  border: 1px solid var(--studio-line);
+  border-radius: 18px;
+  box-shadow: var(--shadow-sm);
+  color: var(--studio-ink);
+}
+#main-app #web-screen-tools .tool-card::before { display: none; }
+#main-app #web-screen-tools .tool-card:hover {
+  border-color: var(--primary-light-border);
+  box-shadow: var(--shadow-md);
+}
+#main-app #web-screen-tools .tool-card .tool-icon {
+  border: 0;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--tool-accent) 14%, var(--studio-paper));
+  color: var(--tool-accent-dark);
+  width: 50px;
+  height: 50px;
+  border-radius: 15px;
+}
+#main-app #web-screen-tools .tool-card .tool-name {
+  color: var(--studio-ink);
+  font-size: 17px;
+  font-weight: 600;
+}
+#main-app #web-screen-tools .tool-card .tool-desc { font-size: 14px; }
+#main-app #web-screen-games .game-card {
+  border: 1px solid var(--studio-line);
+  border-radius: 18px;
+  padding: 18px;
+  box-shadow: var(--shadow-sm);
+}
+#main-app #web-screen-games .game-card h4 { font-size: 17px; font-weight: 600; }
+#main-app #web-screen-games .game-card p {
+  font-size: 14px;
+  -webkit-line-clamp: unset;
+}
+#main-app #web-screen-games .games-play-button { min-height: 40px; }
+#main-app #web-screen-games .games-filter-chip { min-height: 38px; }
+
+/* Curriculum selectors and rows retain their own horizontal rail and filters. */
+#main-app #web-screen-curriculum .curriculum-browser-head h3 {
+  font-size: 26px;
+  line-height: 1.4;
+}
+#main-app #web-screen-curriculum .curriculum-browser-head p,
+#main-app #web-screen-curriculum .curriculum-indicator-text p {
+  color: var(--studio-muted);
+  font-size: 15px;
+  line-height: 1.6;
+  font-weight: 400;
+}
+#main-app #web-screen-curriculum .curriculum-database-stat {
+  border: 1px solid var(--primary-light-border);
+  border-radius: 14px;
+}
+#main-app #web-screen-curriculum .curriculum-subject-rail {
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  overflow: visible;
+}
+#main-app #web-screen-curriculum .curriculum-subject-btn {
+  min-width: 0;
+  border-radius: 14px;
+  min-height: 68px;
+}
+#main-app #web-screen-curriculum .curriculum-subject-copy :is(strong, small) {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+#main-app #web-screen-curriculum .curriculum-subject-btn.active {
+  border-color: var(--primary);
+  background: var(--primary-light);
+}
+#main-app #web-screen-curriculum :is(.curriculum-filter-bar, .curriculum-indicator-row, .curriculum-source-note) {
+  border-radius: 14px;
+  border-color: var(--studio-line);
+}
+
+/* Settings already has a profile hero and account rows. Keep their controls
+   and the profile presentation initializer intact. */
+#main-app #web-screen-settings .settings-stack { gap: 16px; }
+#main-app #web-screen-settings .settings-section-title {
+  font-size: 16px;
+  font-weight: 625;
+  color: var(--studio-ink);
+}
+#main-app #web-screen-settings .settings-row-label {
+  font-size: 16px;
+  font-weight: 550;
+  line-height: 1.5;
+}
+#main-app #web-screen-settings .settings-row small { font-size: 14px; }
+#main-app #web-screen-settings .settings-name-edit-row .btn { min-height: 44px; }
+
+/* QR setup only. The camera, scan result and print screens remain untouched. */
+#modal-qr-score:has(#qr-score-setup:not([style*="display: none"]):not([style*="display:none"]))
+  :not(i):not(svg):not(svg *) {
+  font-family: PhaseDM, PhaseThai, Sarabun, sans-serif !important;
+  font-synthesis: none;
+}
+#modal-qr-score:has(#qr-score-setup:not([style*="display: none"]):not([style*="display:none"])) i.hgi-stroke {
+  font-family: "hgi-stroke-rounded" !important;
+}
+#modal-qr-score #qr-score-setup .qr-score-picker-trigger {
+  border-radius: 14px;
+  border-color: var(--studio-line);
+}
+#modal-qr-score #qr-score-setup .qr-score-picker-option.is-selected {
+  background: var(--primary-light);
+  border-color: var(--primary);
+}
+#modal-qr-score #qr-score-setup .qr-score-setup-actions .btn { border-radius: 999px; }
+@media (max-width: 768px) {
+  #main-app .main-content:has(:is(#web-screen-classrooms, #web-screen-timetable,
+    #web-screen-tools, #web-screen-games, #web-screen-curriculum, #web-screen-settings):not([style*="display:none"]):not([style*="display: none"])) .app-content {
+    padding: 16px 12px 105px;
+  }
+  #main-app #web-screen-timetable .m-tt-page-head { padding: 12px; }
+  #main-app #web-screen-tools .teaching-tools-context { flex-wrap: wrap; }
+  #main-app #web-screen-tools .teaching-tools-context label { min-width: min(150px, 100%); }
+  #main-app :is(#web-screen-tools .teaching-tools-head, #web-screen-games .games-hero) {
+    padding: 16px;
+  }
+  #main-app :is(#web-screen-tools .teaching-tools-head, #web-screen-games .games-hero) h2 {
+    font-size: 22px;
+  }
+  #main-app #web-screen-curriculum .curriculum-browser-head {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  #main-app #web-screen-curriculum .curriculum-browser-head h3 { font-size: 21px; }
+  #main-app #web-screen-curriculum .main-curriculum-browser { padding: 12px; }
+  #main-app #web-screen-curriculum .curriculum-subject-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #main-app #web-screen-curriculum .curriculum-subject-btn { padding: 8px; gap: 6px; }
+  #main-app #web-screen-curriculum .curriculum-subject-code { width: 24px; height: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #main-app #web-screen-tools .tool-card:hover,
+  #main-app #web-screen-tools .tool-card:active,
+  #main-app #web-screen-games .game-card:hover { transform: none; }
+}
