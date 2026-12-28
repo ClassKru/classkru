@@ -399,11 +399,18 @@ html.eye-care-mode {
 }
 #app-sidebar .sidebar-brand-mark::before { position: absolute; left: 0; top: 2px; }
 #app-sidebar .sidebar-brand-mark::after { position: absolute; left: 58px; top: 10px; }
-html.dark-mode #app-sidebar .sidebar-brand-mark,
-html.eye-care-mode #app-sidebar .sidebar-brand-mark { background: white; border-radius: 8px; }
-html:not(.dark-mode):not(.eye-care-mode) #app-sidebar .sidebar-brand-mark,
-html:not(.dark-mode):not(.eye-care-mode) .settings-mobile-brand { mix-blend-mode: multiply; }
-html:is(.dark-mode, .eye-care-mode) .settings-mobile-brand > :is(i, b) { border-radius: 4px; }
-html:is(.dark-mode, .eye-care-mode) .settings-mobile-brand {
-  width: fit-content; margin-inline: auto; background: white; border-radius: 8px;
+/* Filter each crop itself so the matte never becomes a separate panel.
+   The mark filter retains the white check on the board. */
+#app-sidebar .sidebar-brand-mark,
+#web-screen-settings .settings-mobile-brand {
+  background: transparent;
+  mix-blend-mode: normal;
+}
+#app-sidebar .sidebar-brand-mark::before,
+#web-screen-settings .settings-mobile-brand > i {
+  filter: url("../assets/classkru-brand-filter.svg#mark");
+}
+#app-sidebar .sidebar-brand-mark::after,
+#web-screen-settings .settings-mobile-brand > b {
+  filter: url("../assets/classkru-brand-filter.svg#word");
 }

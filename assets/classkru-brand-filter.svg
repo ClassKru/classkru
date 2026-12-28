@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- Remove the near-white matte from the original logo crops. The board's
+       white check is retained within the mark crop. -->
+  <filter id="mark" x="0" y="0" width="100%" height="100%" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
+    <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  -0.8504 -2.8608 -0.2888 0 3.84" result="alpha"/>
+    <feComposite in="SourceGraphic" in2="alpha" operator="in" result="cut"/>
+    <feFlood x="0.14" y="0.30" width="0.28" height="0.45" flood-color="white" result="check-area"/>
+    <feComposite in="SourceGraphic" in2="check-area" operator="in" result="check"/>
+    <feMerge><feMergeNode in="cut"/><feMergeNode in="check"/></feMerge>
+  </filter>
+  <filter id="word" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  -0.8504 -2.8608 -0.2888 0 3.84" result="alpha"/>
+    <feComposite in="SourceGraphic" in2="alpha" operator="in"/>
+  </filter>
+</svg>
