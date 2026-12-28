@@ -389,7 +389,7 @@ html.eye-care-mode {
 #app-sidebar .sidebar-brand-mark::before,
 #app-sidebar .sidebar-brand-mark::after,
 .settings-mobile-brand > i, .settings-mobile-brand > b {
-  content: ""; display: block; background-image: url("../logo.png?v=2"); background-repeat: no-repeat;
+  content: ""; display: block; background-image: url("../logo.png?v=3"); background-repeat: no-repeat;
 }
 #app-sidebar .sidebar-brand-mark::before, .settings-mobile-brand > i {
   width: 53px; height: 31px; background-size: 73px 73px; background-position: -10px -11px;
@@ -399,18 +399,20 @@ html.eye-care-mode {
 }
 #app-sidebar .sidebar-brand-mark::before { position: absolute; left: 0; top: 2px; }
 #app-sidebar .sidebar-brand-mark::after { position: absolute; left: 58px; top: 10px; }
-/* Filter each crop itself so the matte never becomes a separate panel.
-   The mark filter retains the white check on the board. */
+/* Match the surface on each crop. Multiplication removes the pale matte
+   without depending on an external SVG filter or a parent blend layer. */
 #app-sidebar .sidebar-brand-mark,
 #web-screen-settings .settings-mobile-brand {
   background: transparent;
   mix-blend-mode: normal;
 }
+#app-sidebar .sidebar-brand-mark { --brand-ground: var(--studio-ground); }
+#web-screen-settings .settings-mobile-brand { --brand-ground: var(--studio-paper); }
 #app-sidebar .sidebar-brand-mark::before,
-#web-screen-settings .settings-mobile-brand > i {
-  filter: url("../assets/classkru-brand-filter.svg#mark");
-}
 #app-sidebar .sidebar-brand-mark::after,
-#web-screen-settings .settings-mobile-brand > b {
-  filter: url("../assets/classkru-brand-filter.svg#word");
+#web-screen-settings .settings-mobile-brand > :is(i, b) {
+  background-color: var(--brand-ground);
+  background-blend-mode: multiply;
+  border-radius: 0;
+  filter: none;
 }

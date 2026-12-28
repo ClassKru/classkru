@@ -14,7 +14,7 @@ const styles = [...html.matchAll(/<link rel="stylesheet" href="([^\"]+)"/g)]
 const start = html.indexOf('<aside class="sidebar"');
 const sidebar = html.slice(start, html.indexOf('</aside>', start) + 8);
 const fixture = `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${styles}</head><body>
-  <div id="main-app" style="display:flex">${sidebar}<div class="main-content"><div id="web-screen-settings"><div class="settings-stack"><div class="settings-mobile-brand" role="img" aria-label="ClassKru"><i></i><b></b></div></div></div></div></div></body></html>`;
+  <div id="main-app" style="display:flex">${sidebar}<div class="main-content"><div class="app-content"><div id="web-screen-settings"><div class="settings-stack"><div class="settings-mobile-brand" role="img" aria-label="ClassKru"><i></i><b></b></div></div></div></div></div></div></body></html>`;
 const mime = {'.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.woff2':'font/woff2'};
 const server = http.createServer((req, res) => {
   const name = decodeURIComponent(new URL(req.url, 'http://localhost').pathname).replace(/^\/+/, '');
@@ -42,26 +42,42 @@ async function pixels(page, buffer, points) {
     for (const engine of ['firefox','webkit']) {
       const browser = await engines[engine].launch({headless:true});
       try {
+        for (const dpr of [1,2]) for (const blocked of [true,false])
         for (const width of [1366,390]) for (const theme of ['light','dark-mode','eye-care-mode']) {
-          const page = await browser.newPage({viewport:{width,height:800}});
+          if (process.env.BRAND_BLOCK_FILTER === '1' && !blocked) continue;
+          const page = await browser.newPage({viewport:{width,height:800},deviceScaleFactor:dpr});
+          if (blocked) await page.route('**/classkru-brand-filter.svg*', route => route.abort());
           await page.goto(`http://127.0.0.1:${server.address().port}/`);
           await page.evaluate(theme => { if (theme !== 'light') document.documentElement.classList.add(theme); },theme);
           await page.evaluate(async () => { await document.fonts.ready; const img = new Image(); img.src='/logo.png?v=2'; await img.decode(); });
           const selector = width > 768 ? '#app-sidebar .sidebar-brand-mark' : '#web-screen-settings .settings-mobile-brand';
           const logo = page.locator(selector);
           assert(await logo.isVisible(), engine + ' logo visible');
-          const shot = await logo.screenshot();
-          const points = width > 768 ? [[1,4],[59,10],[12,21]] : [[1,3],[60,2],[12,21]];
+          const shot = await logo.screenshot({scale:'css'});
+          const {points, checks} = await logo.evaluate(el => {
+            const box = el.getBoundingClientRect(), crops = [...el.querySelectorAll('i,b')];
+            const r = crops[0]?.getBoundingClientRect();
+            const dx = r ? Math.round(r.left-box.left) : 0, dy = r ? Math.round(r.top-box.top) : 2;
+            const checks = [];
+            for (let y=12;y<=21;y++) for (let x=9;x<=19;x++) checks.push([dx+x,dy+y]);
+            if (!crops.length) return {points:[[1,3],[51,3],[52,31],[59,11],[143,11],[143,29]],checks};
+            const corners = crops.flatMap(crop => {
+              const r = crop.getBoundingClientRect(), x = Math.round(r.left-box.left), y = Math.round(r.top-box.top);
+              return [[x+1,y+1],[x+Math.round(r.width)-2,y+1],[x+Math.round(r.width)-1,y+Math.round(r.height)-1]];
+            });
+            return {points:corners,checks};
+          });
           const actual = await pixels(page,shot,points);
+          const check = await pixels(page,shot,checks);
           const hide = await page.addStyleTag({content:selector + '::before,' + selector + '::after,' + selector + ' > i,' + selector + ' > b { visibility:hidden !important; }'});
-          const blank = await pixels(page,await logo.screenshot(),points);
-          for (let i=0;i<2;i++) assert(actual.points[i].every((c,j) => Math.abs(c-blank.points[i][j]) <= 6), `${engine} ${width} ${theme} matte at ${i}: ${JSON.stringify({actual,blank})}`);
+          const blank = await pixels(page,await logo.screenshot({scale:'css'}),points);
+          for (const i of points.keys()) assert(actual.points[i].every((c,j) => Math.abs(c-blank.points[i][j]) <= 8), `${engine} ${width} ${theme} ${dpr}x blocked=${blocked} matte at ${i}: ${JSON.stringify({actual,blank})}`);
           assert(actual.colorful > 100, engine + ' colored logo');
-          assert(Math.min(...actual.points[2]) > 175, engine + ' white check retained: ' + JSON.stringify(actual));
+          assert(check.points.some(rgb => Math.min(...rgb) > 190 && Math.max(...rgb)-Math.min(...rgb) < 35), `${engine} ${width} ${theme} white check retained: ${JSON.stringify(check)}`);
           await hide.evaluate(el => el.remove());
           if (process.env.BRAND_SCREENSHOTS) {
             fs.mkdirSync(process.env.BRAND_SCREENSHOTS,{recursive:true});
-            await logo.screenshot({path:path.join(process.env.BRAND_SCREENSHOTS,`${engine}-${width}-${theme}.png`)});
+            await logo.screenshot({scale:'css',path:path.join(process.env.BRAND_SCREENSHOTS,`${engine}-${width}-${theme}-${dpr}x-${blocked ? 'blocked' : 'normal'}.png`)});
           }
           if (width > 768) {
             await page.evaluate(() => document.documentElement.classList.add('sidebar-compact'));
