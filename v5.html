@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/base.css?v=568">
   <link rel="stylesheet" href="/v5.css?v=studio-full-2">
   <link rel="stylesheet" href="/v5-landing.css?v=studio-full-2">
-  <link rel="stylesheet" href="/v5-session.css?v=studio-full-2">
+  <link rel="stylesheet" href="/v5-session.css?v=studio-entry-3">
 
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -28,9 +28,8 @@
       </div>
       <div class="login-art" aria-hidden="true"></div>
       <div class="login-actions">
-      <span class="studio-login-kicker">พื้นที่สร้างสื่อสำหรับครู</span>
-      <h1 id="auth-title">เข้าสู่ระบบ</h1>
-      <p id="auth-message">ใช้บัญชีเดียวกับ ClassKru ได้เลย</p>
+      <h1 id="auth-title">พื้นที่สร้างสื่อการสอนสำหรับคุณครู</h1>
+      <p id="auth-message"></p>
       <button id="auth-google" class="google-login-button" type="button" aria-describedby="auth-status">
         <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
           <path fill="#4285f4" d="M22.6 12.25q0-1.17-.2-2.25H12v4.26h5.94a5.08 5.08 0 0 1-2.2 3.33v2.76h3.56c2.08-1.92 3.3-4.74 3.3-8.1Z"/>
@@ -41,7 +40,7 @@
         <span>เข้าสู่ระบบด้วย Google</span>
       </button>
       <p id="auth-status" class="auth-status" role="status" aria-live="polite"></p>
-      <button id="auth-retry" class="secondary-button" type="button">ตรวจสอบบัญชีอีกครั้ง</button>
+      <button id="auth-retry" class="secondary-button" type="button" hidden>ตรวจสอบบัญชีอีกครั้ง</button>
       </div>
     </div>
   </section>
@@ -54,6 +53,7 @@
         <button id="library-open" type="button"><span aria-hidden="true">▱</span>ผลงานของฉัน</button>
         <button id="new-conversation" type="button"><span aria-hidden="true">＋</span>สร้างสื่อใหม่</button>
       </nav><div id="tools"></div>
+      <button id="logout-button" type="button">ออกจากระบบ</button>
       <div class="theme-switch">
         <button id="theme-toggle" class="theme-toggle" type="button" aria-label="เปลี่ยนเป็นโหมดมืด" aria-pressed="false">
           <span id="theme-toggle-icon" aria-hidden="true">☾</span><span id="theme-toggle-label">โหมดมืด</span>
@@ -223,7 +223,7 @@
     </div>
   </dialog>
   <script src="/revision-intent.js?v=568"></script>
-  <script type="module" src="/v5.js?v=studio-full-2"></script>
+  <script type="module" src="/v5.js?v=studio-entry-3"></script>
 </body>
 </html>
 

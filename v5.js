@@ -432,6 +432,7 @@ async function waitForJob(jobId, initialJob, onUpdate = () => {}) {
 
 function setBusy(busy, status = '') {
   state.busy = busy;
+  $('#logout-button').disabled = busy;
   $('.app-shell').dataset.busy = busy ? 'true' : 'false';
   updateMessageCount();
   $('#think-button').disabled = busy;
@@ -1349,7 +1350,7 @@ async function initialize() {
         setAccountStorageKeys(null);
         $('#app-shell').hidden = true;
         $('#auth-gate').hidden = false;
-        $('#auth-message').textContent = 'กรุณาเข้าสู่ระบบ ClassKru ก่อนใช้ Mini Lab V5';
+        $('#auth-message').textContent = '';
         $('#auth-status').textContent = '';
         return;
       }
@@ -1412,10 +1413,32 @@ async function initialize() {
     $('#app-shell').hidden = true;
     $('#auth-message').textContent = 'ตรวจสอบบัญชีไม่สำเร็จ';
     $('#auth-status').textContent = error.code || 'authentication_unavailable';
+    $('#auth-retry').hidden = false;
   }).finally(() => { initialization = null; });
   return initialization;
 }
 $('#auth-google').addEventListener('click', () => { void signInWithGoogle(); });
+$('#logout-button').addEventListener('click', async () => {
+  if (state.busy) return;
+  const button = $('#logout-button');
+  button.disabled = true;
+  try {
+    const { error } = await getAuthClient().auth.signOut({ scope: 'local' });
+    if (error) throw error;
+    const { data, error: sessionError } = await getAuthClient().auth.getSession();
+    if (sessionError || data?.session) throw sessionError || new Error('sign_out_failed');
+    clearAccountView();
+    loadedUserId = null;
+    setAccountStorageKeys(null);
+    $('#app-shell').hidden = true;
+    $('#auth-gate').hidden = false;
+    $('#auth-message').textContent = '';
+    $('#auth-status').textContent = 'ออกจากระบบ Studio แล้ว';
+  } catch (_) {
+    $('#service-notice').textContent = 'ออกจากระบบไม่สำเร็จ กรุณาลองอีกครั้ง';
+    $('#service-notice').hidden = false;
+  } finally { button.disabled = false; }
+});
 $('#auth-retry')?.addEventListener('click', () => { $('#auth-status').textContent = 'กำลังตรวจสอบบัญชี…'; void initialize(); });
 window.addEventListener('focus', () => { if (loadedUserId) void refreshDeveloperAccess(); });
 try {
@@ -1426,7 +1449,7 @@ try {
       setAccountStorageKeys(null);
       $('#app-shell').hidden = true;
       $('#auth-gate').hidden = false;
-      $('#auth-message').textContent = 'เซสชัน ClassKru สิ้นสุดแล้ว กรุณาเข้าสู่ระบบอีกครั้ง';
+      $('#auth-message').textContent = _event === 'SIGNED_OUT' ? 'เซสชันสิ้นสุดแล้ว กรุณาเข้าสู่ระบบอีกครั้ง' : '';
     } else {
       setTimeout(() => { void initialize(); }, 0);
     }

@@ -69,7 +69,7 @@ test('V2 artwork, local fonts and licenses are bundled', () => {
     assert.ok(fs.statSync(path.join(root, 'assets/v5-landing', file)).size > 0, file);
   }
   assert.match(html, /id="home-brand".*class="plane"/);
-  assert.match(html, /href="\/v5-session\.css\?v=studio-full-2"/);
+  assert.match(html, /href="\/v5-session\.css\?v=studio-entry-3"/);
 });
 
 test('Studio initialization and library use controls present in the web shell', () => {

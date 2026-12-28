@@ -527,3 +527,15 @@ html[data-theme=dark] #app-shell{--ink:#edf5ff;--paper:#101c37;--rule:#38547b}
   .studio-login-card{padding:17px 20px 24px}
   .login-art{width:min(100%,285px)}
 }
+
+/* Studio entry and sign-out controls */
+.studio-login-card .login-actions{text-align:center}
+.studio-login-card h1{margin:0 auto;line-height:1.45;font-size:clamp(1.45rem,3.25vw,2.1rem);text-wrap:balance}
+.studio-login-card #auth-message:empty{display:none}
+.studio-login-card .google-login-button{width:fit-content;max-width:100%;min-height:52px;padding:10px clamp(16px,3vw,28px);margin:34px auto 0;border-radius:999px}
+.studio-login-card .auth-status{min-height:0;margin:0}
+.studio-login-card .auth-status:not(:empty){margin-top:14px}
+.studio-login-card #auth-retry[hidden]{display:none}
+#app-shell #side #logout-button{display:flex;align-items:center;color:var(--ink);font:inherit;background:transparent;border:0;padding:8px;border-radius:9px;cursor:pointer}
+#app-shell #side #logout-button:hover{background:#fff0ed;color:#ab3626}
+#app-shell #side #logout-button:disabled{opacity:.6;cursor:wait}
