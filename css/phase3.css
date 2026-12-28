@@ -1,20 +1,7 @@
 /* Studio typography and paper surfaces for the four approved overview screens. */
-@font-face {
-  font-family: PhaseDM;
-  src: url("../assets/landing-v2/9fea608a947e6702.woff2") format("woff2");
-  font-weight: 100 1000;
-  font-display: swap;
-}
-@font-face {
-  font-family: PhaseThai;
-  src: url("../assets/landing-v2/1f5a173641bbcb3c.woff2") format("woff2");
-  font-weight: 100 900;
-  font-display: swap;
-}
 #main-app :is(#web-screen-dashboard, #web-screen-help, #web-screen-subscription),
 #main-app :is(#web-screen-library .cl-hero, #web-screen-library .cl-section-head, #web-screen-library .cl-create-card) {
-  font-family: PhaseDM, PhaseThai, Sarabun, sans-serif;
-  font-synthesis: none;
+  font-family: var(--ds-font);
 }
 #main-app :is(#web-screen-dashboard, #web-screen-help, #web-screen-subscription) :is(button, input, select, textarea),
 #main-app #web-screen-library .cl-create-card { font-family: inherit; }
@@ -94,10 +81,10 @@ html:is(.dark-mode, .eye-care-mode) #main-app :is(.ck-help-hero, .cl-hero, .subs
 #main-app #web-screen-library .cl-hero { justify-content: flex-start; }
 #main-app #web-screen-subscription .subscription-hero { flex-wrap: wrap; }
 #main-app :is(#web-screen-help .ck-help-hero, #web-screen-library .cl-hero, #web-screen-subscription .subscription-hero) h2 {
-  font-size: 28px; line-height: 1.4; font-weight: 650; letter-spacing: -.015em; color: var(--studio-ink);
+  font-size: var(--ds-page-size); line-height: 1.4; font-weight: var(--ds-page-weight); letter-spacing: -.015em; color: var(--studio-ink);
 }
 #main-app :is(#web-screen-help .ck-help-hero, #web-screen-library .cl-hero, #web-screen-subscription .subscription-hero) p {
-  font-size: 15px; line-height: 1.6; font-weight: 400; color: var(--studio-muted);
+  font-size: var(--ds-body-size); line-height: 1.6; font-weight: var(--ds-body-weight); color: var(--studio-muted);
 }
 #main-app :is(#web-screen-help .ck-help-eyebrow, #web-screen-subscription .subscription-eyebrow) {
   color: var(--primary-deep); font-size: 13px; font-weight: 600; letter-spacing: 0;
@@ -105,14 +92,14 @@ html:is(.dark-mode, .eye-care-mode) #main-app :is(.ck-help-hero, .cl-hero, .subs
 #main-app #web-screen-dashboard .home-hero-card:has(:where(.is-idle)) { padding: 20px 24px; }
 #main-app #web-screen-dashboard .home-hero-card:has(:where(.is-idle)) .home-next-card-area { padding-right: 230px; }
 #main-app #web-screen-dashboard .home-next-card.is-idle { min-height: 100px; }
-#main-app #web-screen-dashboard .next-subject { font-size: clamp(24px, 2.6vw, 36px); line-height: 1.35; font-weight: 625; }
-#main-app #web-screen-dashboard :is(.home-date-big, .home-stat-cell strong) { font-weight: 625; }
+#main-app #web-screen-dashboard .next-subject { font-size: clamp(24px, 2.6vw, 36px); line-height: 1.35; font-weight: var(--ds-card-weight); }
+#main-app #web-screen-dashboard :is(.home-date-big, .home-stat-cell strong) { font-weight: var(--ds-card-weight); }
 #main-app #web-screen-dashboard :is(.next-tag, .next-meta, .home-year, .home-insight-copy small) { color: var(--studio-muted); }
 #main-app :is(#web-screen-dashboard .home-insight-head, #web-screen-library .cl-section-head h3, #web-screen-subscription .subscription-section h3) {
-  font-size: 19px; font-weight: 625; line-height: 1.5;
+  font-size: 19px; font-weight: var(--ds-card-weight); line-height: 1.5;
 }
 #main-app :is(#web-screen-help .ck-help-card, #web-screen-library .cl-create-card, #web-screen-subscription .subscription-stat, #web-screen-subscription .subscription-section) {
-  border-radius: 18px; border-color: var(--studio-line);
+  border-radius: var(--ds-radius-card); border-color: var(--studio-line);
   box-shadow: var(--shadow-sm);
 }
 #main-app #web-screen-help .ck-help-grid, #main-app #web-screen-library .cl-create-grid { gap: 14px; }
@@ -200,13 +187,11 @@ html:is(.dark-mode, .eye-care-mode) #main-app :is(.ck-help-hero, .cl-hero, .subs
 /* The base stylesheet assigns a font to every element. Apply the approved
    stack to text descendants explicitly while retaining the icon font. */
 #main-app :is(#web-screen-dashboard, #web-screen-help, #web-screen-subscription) :not(i):not(svg):not(svg *),
-#main-app #web-screen-library #content-library-root:has(.cl-hero) :not(i):not(svg):not(svg *),
-#main-app:has(:is(#web-screen-dashboard, #web-screen-help, #web-screen-subscription, #web-screen-library:has(.cl-hero)):not([style*="display:none"]):not([style*="display: none"])) :is(#app-sidebar, .mobile-bottom-nav) :not(i):not(svg):not(svg *) {
-  font-family: PhaseDM, PhaseThai, Sarabun, sans-serif !important;
-  font-synthesis: none;
+#main-app #web-screen-library #content-library-root:has(.cl-hero) :not(i):not(svg):not(svg *) {
+  font-family: var(--ds-font) !important;
 }
 #main-app #web-screen-library #content-library-root:has(.cl-hero) .cl-create-card {
-  font-family: PhaseDM, PhaseThai, Sarabun, sans-serif !important;
+  font-family: var(--ds-font) !important;
 }
 #main-app #web-screen-dashboard .home-hero-card:has(:where(.is-idle)) { --tile-b: 100% 100%; }
 #main-app #web-screen-dashboard .home-hero-card:not(:has(:where(.is-idle))) {
