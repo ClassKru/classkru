@@ -22,7 +22,7 @@ function createQuota(db, teacherId, fetchImpl = globalThis.fetch) {
       result = await db.callRpc('v5_monthly_usage', { p_teacher: teacherId, p_action: action, ...args });
     } catch { throw failure(); }
     if (result?.error && Object.hasOwn(statuses, result.error)) throw failure(result.error);
-    if (action === 'read' ? !Number.isSafeInteger(result?.used_tokens) : result?.ok !== true) throw failure();
+    if (action === 'read' ? !(Number.isSafeInteger(result?.used_tokens) || (result?.used_tokens === null && result.unavailable_calls > 0)) : result?.ok !== true) throw failure();
     return result;
   }
 
@@ -30,6 +30,10 @@ function createQuota(db, teacherId, fetchImpl = globalThis.fetch) {
   const forRole = service => async (url, options) => {
     const p_attempt = randomUUID();
     await rpc('begin', { p_attempt, p_service: service });
+    if (options?.signal?.aborted) {
+      await rpc('finish', { p_attempt, p_tokens: 0, p_outcome: 'not_sent' });
+      options.signal.throwIfAborted();
+    }
     let response, payload, networkError;
     try {
       response = await fetchImpl(url, options);

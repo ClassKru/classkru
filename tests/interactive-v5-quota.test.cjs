@@ -71,6 +71,15 @@ test('migration, simultaneous requests, settlement replay, teacher isolation and
   assert.equal((await createQuota(db,owner).read()).used_tokens,0);
   const batch=await Promise.all([begin(),begin(),begin()]);
   assert.equal(batch.filter(x=>x.ok).length,1);
+  assert.equal((await createQuota(db,owner).read()).percent_remaining,null);
+  await pg.exec("update public.v5_quota_calls set outcome='unknown' where outcome='pending'");
+  assert.equal((await begin()).error,'monthly_quota_unavailable');
+  assert.equal((await createQuota(db,owner).read()).used_tokens,null);
+  await pg.exec("update public.v5_quota_calls set outcome='transport_error' where outcome='unknown'");
+  assert.equal((await begin()).error,'monthly_quota_unavailable');
+  const lost=(await pg.query("select attempt_id from public.v5_quota_calls where outcome='transport_error'")).rows[0];
+  await db.callRpc('',{...args,p_attempt:lost.attempt_id,p_action:'finish',p_tokens:99,p_outcome:'response'});
+  assert.equal((await createQuota(db,owner).read()).used_tokens,99);
 });
 
 test('quota endpoint scopes reads to the session and disables caching',async()=>{
@@ -87,4 +96,12 @@ test('quota endpoint scopes reads to the session and disables caching',async()=>
   assert.equal(result.status,200);
   assert.equal(result.data.monthly_quota.used_tokens,23);
   assert.match(cache,/no-store/);
+});
+
+test('pre-aborted request is known not sent',async()=>{
+  let last;
+  const q=createQuota({async callRpc(n,a){last=a;return {ok:true}}},'teacher',async()=>assert.fail());
+  await assert.rejects(q.forRole('conversation')('url',{signal:AbortSignal.abort()}),{name:'AbortError'});
+  assert.equal(last.p_outcome,'not_sent');
+  assert.equal(last.p_tokens,0);
 });
