@@ -1,0 +1,151 @@
+/* ClassKru workspace tokens. The Phase names retain compatibility with the
+   existing Studio styles and point to the bundled DM Sans and Noto Sans Thai. */
+@font-face {
+  font-family: PhaseDM;
+  src: url("../assets/landing-v2/9fea608a947e6702.woff2") format("woff2");
+  font-weight: 100 1000;
+  font-display: swap;
+}
+@font-face {
+  font-family: PhaseThai;
+  src: url("../assets/landing-v2/1f5a173641bbcb3c.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+/* Standard family names for navigation, using the same bundled font files. */
+@font-face {
+  font-family: "DM Sans";
+  src: url("../assets/landing-v2/9fea608a947e6702.woff2") format("woff2");
+  font-weight: 100 1000;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Noto Sans Thai";
+  src: url("../assets/landing-v2/1f5a173641bbcb3c.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  --ds-font: PhaseDM, PhaseThai, "DM Sans", "Noto Sans Thai", sans-serif;
+  --ds-nav-font: "DM Sans", "Noto Sans Thai", sans-serif;
+  --ds-page-size: 28px;
+  --ds-page-weight: 650;
+  --ds-card-size: 18px;
+  --ds-card-weight: 600;
+  --ds-body-size: 15px;
+  --ds-body-weight: 400;
+  --ds-label-size: 14px;
+  --ds-label-weight: 600;
+  --ds-nav-icon: 22px;
+  --ds-button-icon: 18px;
+  --ds-icon-weight: 400;
+  --ds-control-primary: 44px;
+  --ds-control-secondary: 40px;
+  --ds-control-compact: 36px;
+  --ds-radius-card: 18px;
+  --ds-radius-control: 14px;
+  --ds-radius-pill: 999px;
+  --ds-space-1: 4px;
+  --ds-space-2: 8px;
+  --ds-space-3: 12px;
+  --ds-space-4: 16px;
+  --ds-space-6: 24px;
+  --ds-space-8: 32px;
+}
+
+/* Apply font synthesis consistently regardless of the currently open screen.
+   In particular, a regular icon must never inherit a synthetic bold face. */
+#main-app, .modal-overlay:not(#login-overlay), #swipe-overlay {
+  font-synthesis: none;
+}
+#main-app :is(#app-sidebar, .mobile-bottom-nav) :not(i):not(svg):not(svg *),
+#mobile-more-menu :not(i):not(svg):not(svg *) {
+  font-family: var(--ds-nav-font) !important;
+}
+#main-app i.hgi-stroke,
+.modal-overlay:not(#login-overlay) i.hgi-stroke,
+#swipe-overlay i.hgi-stroke,
+#main-app i.hgi-stroke::before,
+.modal-overlay:not(#login-overlay) i.hgi-stroke::before,
+#swipe-overlay i.hgi-stroke::before {
+  font-family: "hgi-stroke-rounded" !important;
+  font-weight: var(--ds-icon-weight) !important;
+  font-style: normal;
+  font-synthesis: none;
+}
+#app-sidebar .sidebar-menu .nav-item,
+#mobile-bottom-nav .mob-nav-btn,
+#mobile-more-navigation .mobile-more-item {
+  font-size: var(--ds-label-size);
+  font-weight: var(--ds-label-weight);
+}
+#app-sidebar .sidebar-menu .nav-item i.hgi-stroke,
+#mobile-bottom-nav .mob-nav-btn i.hgi-stroke,
+#mobile-more-navigation .mobile-more-item i.hgi-stroke {
+  font-size: var(--ds-nav-icon);
+}
+
+/* Page and card headings retain their existing layouts. Some page titles
+   have inline sizes, so the shared heading size takes precedence here. */
+#main-app .app-content {
+  font-size: var(--ds-body-size);
+  font-weight: var(--ds-body-weight);
+}
+#app-sidebar .sidebar-menu .nav-item > span,
+#mobile-more-navigation .mobile-more-item > span {
+  font-size: var(--ds-label-size);
+  font-weight: var(--ds-label-weight);
+}
+#main-app .app-content :is(.card-title, .settings-section-title, .tool-card h4, .game-card h4),
+.modal-overlay:not(#login-overlay) .modal-header h3 {
+  font-size: var(--ds-card-size);
+  font-weight: var(--ds-card-weight);
+}
+#main-app #web-screen-classrooms .ck-class-card > div > div > strong {
+  font-size: var(--ds-card-size) !important;
+  font-weight: var(--ds-card-weight) !important;
+}
+#main-app .app-content :is(.ck-help-hero h2, .cl-hero h2, .subscription-hero h2,
+  .timetable-page-head .card-title, .teaching-tools-head h2, .games-hero h2,
+  .curriculum-browser-head h3),
+#main-app #web-screen-classrooms > .card:first-child .card-title,
+#main-app :is(#web-reports-selection-view, #web-scores-selection-view) > .card:first-child .card-title {
+  font-size: var(--ds-page-size) !important;
+  font-weight: var(--ds-page-weight);
+  line-height: 1.4;
+}
+#main-app .app-content .card {
+  border-radius: var(--ds-radius-card);
+}
+@media (max-width: 768px) {
+  #main-app .app-content :is(.ck-help-hero h2, .cl-hero h2, .subscription-hero h2,
+    .timetable-page-head .card-title, .teaching-tools-head h2, .games-hero h2,
+    .curriculum-browser-head h3),
+  #main-app #web-screen-classrooms > .card:first-child .card-title,
+  #main-app :is(#web-reports-selection-view, #web-scores-selection-view) > .card:first-child .card-title {
+    font-size: 22px !important;
+  }
+}
+/* The bottom bar has six equal slots. Keep a single compact label line and
+   fixed icon metrics so switching screens cannot shift the navigation. */
+@media (max-width: 768px) {
+  #mobile-bottom-nav .mob-nav-btn {
+    height: 48px;
+    min-width: 0;
+    justify-content: center;
+    gap: 2px;
+    padding: 2px 0;
+  }
+  #mobile-bottom-nav .mob-nav-btn i.hgi-stroke {
+    display: block;
+    height: var(--ds-nav-icon);
+    line-height: var(--ds-nav-icon);
+  }
+  #mobile-bottom-nav .mob-nav-btn > span {
+    display: block;
+    font-size: 11px !important;
+    font-weight: var(--ds-label-weight) !important;
+    line-height: 16px;
+    white-space: nowrap;
+  }
+}
