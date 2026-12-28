@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/base.css?v=568">
   <link rel="stylesheet" href="/v5.css?v=studio-full-2">
   <link rel="stylesheet" href="/v5-landing.css?v=studio-full-2">
-  <link rel="stylesheet" href="/v5-session.css?v=studio-entry-3">
+  <link rel="stylesheet" href="/v5-session.css?v=studio-quota-4">
 
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -52,7 +52,28 @@
         <button id="home-button" type="button"><span aria-hidden="true">⌂</span>หน้าแรก</button>
         <button id="library-open" type="button"><span aria-hidden="true">▱</span>ผลงานของฉัน</button>
         <button id="new-conversation" type="button"><span aria-hidden="true">＋</span>สร้างสื่อใหม่</button>
-      </nav><div id="tools"></div>
+      </nav>
+      <section id="ai-usage-widget" class="ai-usage-widget" aria-labelledby="ai-usage-title">
+        <div class="ai-usage-heading"><h2 id="ai-usage-title">โควตา AI</h2><span class="ai-usage-badge">ฟรี</span></div>
+        <div id="ai-usage-meter" class="ai-usage-ring" role="progressbar" aria-label="โควตา AI คงเหลือในเดือนนี้" aria-valuemin="0" aria-valuemax="100" aria-valuetext="กำลังโหลดข้อมูลโควตา">
+          <svg class="quota-sketch" aria-hidden="true" viewBox="0 0 180 150" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<defs><filter id="chalk"><feTurbulence baseFrequency=".65" numOctaves="3" result="noise"/><feDisplacementMap in="SourceGraphic" in2="noise" scale="3"/></filter></defs>
+<g filter="url(#chalk)">
+<path d="M15 19L19 30 29 34 19 38 15 49 11 38 2 34 11 30Z" fill="#ffe568" stroke="#ffb400" stroke-width="2"/>
+<path d="M137 16l5 -11m6 19 10 -12m-2 22 14 -8m-8 21 11 -2" stroke="#ffbd13" stroke-width="4"/>
+<path d="M8 141C40 151 43 120 29 124S26 157 64 125" stroke="#275ce1" stroke-width="3"/>
+</g>
+<g transform="translate(116 145) rotate(-48)" stroke="#654322" stroke-width=".8">
+<path d="M0 0L18 -9H77V9H18Z" fill="#ffd69c"/><path d="M0 0L8 -4V4Z" fill="#15284c"/>
+<path d="M18 -9H75V9H18L21 3 18 0 21 -4Z" fill="#ffc000"/><path d="M21 5H74" stroke="#ec8700" stroke-width="5"/><path d="M23 -5H74" stroke="#ffe869" stroke-width="3"/>
+<path d="M78 -9H87Q95 -9 95 0T87 9H78Z" fill="#ff7580"/><rect x="73" y="-9" width="10" height="18" fill="#c4d4e3"/><path d="M76 -7V6M80 -7V6" stroke="white"/>
+</g></svg>
+          <div class="ai-usage-ring-center"><strong id="ai-usage-percent">—</strong><small id="ai-usage-status">รอข้อมูล</small></div>
+        </div>
+        <small id="ai-usage-reset" class="ai-usage-reset" hidden></small>
+        <small id="ai-usage-warning" class="ai-usage-warning" hidden>ข้อมูลบางส่วนยังไม่ครบ ยอดคงเหลือจริงอาจต่ำกว่าที่แสดง</small>
+      </section>
+      <div id="tools"></div>
       <button id="logout-button" type="button">ออกจากระบบ</button>
       <div class="theme-switch">
         <button id="theme-toggle" class="theme-toggle" type="button" aria-label="เปลี่ยนเป็นโหมดมืด" aria-pressed="false">
@@ -223,7 +244,7 @@
     </div>
   </dialog>
   <script src="/revision-intent.js?v=568"></script>
-  <script type="module" src="/v5.js?v=studio-entry-3"></script>
+  <script type="module" src="/v5.js?v=studio-quota-4"></script>
 </body>
 </html>
 
