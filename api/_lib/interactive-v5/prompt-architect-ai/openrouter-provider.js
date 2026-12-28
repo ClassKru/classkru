@@ -95,6 +95,7 @@ function createOpenRouterProvider({ fetchImpl = globalThis.fetch, logger = conso
           body: JSON.stringify(requestBody)
         });
       } catch (error) {
+        if (String(error?.code).startsWith('monthly_')) throw error;
         const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
         logProviderFailure(logger, { kind: timedOut ? 'timeout' : 'network' });
         const code=timedOut ? 'prompt_architect_timeout' : 'prompt_architect_provider_unavailable'; await finishCall?.({errorCode:code});
