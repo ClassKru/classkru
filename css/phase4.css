@@ -200,3 +200,179 @@ body > .modal-overlay:not(#login-overlay),
   :where(#main-app .app-content, .modal-overlay:not(#login-overlay))
     :is(.btn, .btn-back, .ck-hdr-action, .next-action-btn) { transition: none; }
 }
+
+/* The four classroom tabs share one shell. The check-in overlay sits outside
+   app-content, so it must use the same inset and surface as the other tabs. */
+:root {
+  --class-shell-inset: 24px;
+  --class-shell-top: 24px;
+  --class-shell-gap: 16px;
+  --class-shell-header: 74px;
+  --class-shell-tabs: 50px;
+}
+#main-app .main-content:has(
+  #web-screen-students:not([style*="display:none"]):not([style*="display: none"]),
+  #web-screen-scores:not([style*="display:none"]):not([style*="display: none"]) #web-scores-detail-view:not([style*="display:none"]):not([style*="display: none"]),
+  #web-screen-reports:not([style*="display:none"]):not([style*="display: none"]) #web-reports-detail-view:not([style*="display:none"]):not([style*="display: none"])
+) .app-content {
+  padding: var(--class-shell-top) var(--class-shell-inset) 32px;
+  background: var(--studio-paper);
+}
+#swipe-overlay { background: var(--studio-paper); }
+#swipe-overlay .swipe-compact-header { background: transparent; }
+#swipe-overlay .swipe-class-card,
+#web-screen-students .rep-detail-header-card,
+#web-scores-detail-view > .rep-detail-header-card,
+#web-reports-detail-view > .rep-detail-header-card {
+  box-sizing: border-box;
+  min-height: var(--class-shell-header);
+  padding: 12px 20px !important;
+  border: 1px solid var(--studio-line);
+  border-radius: 18px;
+  background: var(--studio-paper);
+  box-shadow: none;
+}
+#swipe-overlay .swipe-class-card {
+  margin: var(--class-shell-top) var(--class-shell-inset) 0 !important;
+  flex-wrap: nowrap;
+  gap: 12px;
+}
+#web-screen-students .rep-detail-header-card,
+#web-scores-detail-view > .rep-detail-header-card,
+#web-reports-detail-view > .rep-detail-header-card {
+  margin: 0 0 var(--class-shell-gap) !important;
+  justify-content: center;
+}
+#checkin-classtab-holder {
+  padding: 0 !important;
+  margin: var(--class-shell-gap) var(--class-shell-inset) 0;
+}
+:is(#checkin-classtab-holder, #scores-classtab-holder, #students-classtab-holder, #reports-classtab-holder) .ck-classtab-bar {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.1fr);
+  width: min(500px, 100%);
+  max-width: 100%;
+  height: var(--class-shell-tabs);
+  margin: 0 auto var(--class-shell-gap) !important;
+  padding: 4px;
+  gap: 4px;
+  align-items: center;
+  overflow: hidden;
+  background: var(--studio-ground);
+}
+:is(#checkin-classtab-holder, #scores-classtab-holder, #students-classtab-holder, #reports-classtab-holder) .ck-classtab {
+  min-width: 0;
+  justify-content: center;
+  gap: 4px;
+  height: 40px;
+  min-height: 40px !important;
+  padding: 4px 6px;
+}
+@media (min-width: 769px) {
+  #swipe-overlay .swipe-compact-header {
+    margin-inline: var(--class-shell-inset);
+  }
+  #swipe-overlay #swipe-desktop-view {
+    padding-inline: var(--class-shell-inset) !important;
+    background: var(--studio-paper) !important;
+  }
+}
+@media (max-width: 768px) {
+  :root {
+    --class-shell-inset: 12px;
+    --class-shell-top: 16px;
+    --class-shell-header: 60px;
+    --class-shell-tabs: 48px;
+  }
+  #swipe-overlay .swipe-class-card,
+  #web-screen-students .rep-detail-header-card,
+  #web-scores-detail-view > .rep-detail-header-card,
+  #web-reports-detail-view > .rep-detail-header-card {
+    padding: 8px 10px !important;
+    border-radius: 16px;
+  }
+  #checkin-classtab-holder { display: block !important; }
+  :is(#checkin-classtab-holder, #scores-classtab-holder, #students-classtab-holder, #reports-classtab-holder) .ck-classtab {
+    min-height: 36px !important;
+    height: 36px;
+    padding: 2px 3px;
+    font-size: 12px !important;
+    gap: 3px;
+  }
+  :is(#checkin-classtab-holder, #scores-classtab-holder, #students-classtab-holder, #reports-classtab-holder) .ck-classtab i {
+    font-size: 16px;
+  }
+  #swipe-overlay .swipe-class-card > div:first-child,
+  #web-screen-students .rep-detail-header-card > div > div:first-child,
+  #web-scores-detail-view > .rep-detail-header-card > div > div:first-child,
+  #web-reports-detail-view > .rep-detail-header-card > div > div:first-child {
+    min-width: 0;
+  }
+}
+/* Keep header actions on the same row at tablet widths. The action names
+   remain available to assistive technology when shown as icons. */
+@media (min-width: 769px) and (max-width: 1050px) {
+  :is(#web-screen-students .rep-detail-header-card, #web-scores-detail-view > .rep-detail-header-card,
+      #web-reports-detail-view > .rep-detail-header-card) > div {
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+    align-items: center;
+  }
+  :is(#web-screen-students .rep-detail-header-card, #web-scores-detail-view > .rep-detail-header-card,
+      #web-reports-detail-view > .rep-detail-header-card) > div > :first-child {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  :is(#web-screen-students, #web-screen-scores, #web-screen-reports) .ck-class-switch {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  :is(#web-scores-detail-view, #web-reports-detail-view) .rep-detail-header-card .ck-hdr-action {
+    width: 40px;
+    min-width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  :is(#web-scores-detail-view, #web-reports-detail-view) .rep-detail-header-card .ck-hdr-action .hide-mobile {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  #web-screen-students .students-head-controls { gap: 6px !important; flex-wrap: nowrap !important; }
+  #web-screen-students .students-head-controls :is(input, select) { width: 108px; min-width: 0; }
+}
+
+/* Stack the icon and label on narrow screens without changing track widths
+   when the selected tab changes. */
+@media (max-width: 480px) {
+  :is(#checkin-classtab-holder, #scores-classtab-holder, #students-classtab-holder, #reports-classtab-holder) .ck-classtab {
+    flex-direction: column;
+    gap: 0;
+    font-size: 11px !important;
+    line-height: 16px;
+  }
+  :is(#checkin-classtab-holder, #scores-classtab-holder, #students-classtab-holder, #reports-classtab-holder) .ck-classtab i {
+    line-height: 16px;
+  }
+}
+/* Long subject names may truncate inside the title without pushing actions
+   or changing the shell width. */
+#swipe-overlay .swipe-class-card > div:first-child,
+#swipe-overlay .swipe-class-card > div:first-child > div,
+#web-screen-students .rep-detail-header-card > div > div:first-child,
+#web-scores-detail-view > .rep-detail-header-card > div > div:first-child,
+#web-reports-detail-view > .rep-detail-header-card > div > div:first-child {
+  min-width: 0;
+}
+#swipe-overlay #swipe-class-title,
+#web-students-detail-title, #web-scores-detail-title, #web-rep-detail-class-title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
