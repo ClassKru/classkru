@@ -50,7 +50,7 @@ test('migration, simultaneous requests, settlement replay, teacher isolation and
   const owner=randomUUID(),other=randomUUID();
   await pg.exec(`create role anon; create role authenticated; create role service_role; create schema auth;
     create table auth.users(id uuid primary key); insert into auth.users values ('${owner}'),('${other}');`);
-  await pg.exec(fs.readFileSync('supabase/migrations/202612280001_v5_monthly_usage.sql','utf8'));
+  await pg.exec(fs.readFileSync('supabase/migrations/20261229060705_v5_monthly_usage.sql','utf8'));
   const db={async callRpc(n,a){
     const vals=['teacher','action','attempt','service','tokens','provider_id','outcome'].map(k=>a['p_'+k]??null);
     return (await pg.query('select public.v5_monthly_usage($1,$2,$3,$4,$5,$6,$7) as q',vals)).rows[0].q;
