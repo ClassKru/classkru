@@ -11,6 +11,13 @@ test('usage never double counts or guesses partial data',()=>{
   assert.equal(tokens(null),null);
 });
 
+test('reads preserve unknown usage without showing a balance',async()=>{
+  const info=await createQuota({callRpc:async()=>({limit_tokens:100000,used_tokens:null,percent_remaining:null,is_exhausted:false,reset_at:'2027-01-31T17:00:00Z',unavailable_calls:1,pending_calls:0})},'teacher').read();
+  assert.equal(info.used_tokens,null);
+  assert.equal(info.percent_remaining,null);
+  assert.equal(info.unavailable_calls,1);
+});
+
 test('retries settlement without repeating HTTP and captures unsuccessful responses',async()=>{
   const calls=[];
   let sends=0;
