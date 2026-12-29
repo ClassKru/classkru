@@ -91,7 +91,7 @@
     const year = activeAcademicYear();
     const today = todayDateKey();
     const selectedDate = selectedAttendanceDate(screen);
-    const classId = currentClassId() || transientClassId;
+    const classId = transientClassId || currentClassId();
     const selectedClass = classId ? classrooms().find(item => String(item?.id) === String(classId)) : null;
     return {
       screen,
@@ -1029,5 +1029,48 @@
     if (guideScreen && guideScreen !== screenNow()) hideGuide();
     else placeGuide();
   });
-  window.ClassKruAiActions = { context, currentClassId, execute, executeModelAction, executeReadIntent, finish, handleLocal, hideGuide, providerContext, renderToolReply, sanitizeForProvider, validateAction, registry };
+  function guidedRooms(userId, message = '') {
+    const snapshot = dataSnapshot(userId);
+    if (!snapshot.ready) return { ok: false, reason: snapshot.reason || 'not_ready', rooms: [] };
+    const rooms = explicitRoomCandidates(message, snapshot.classes) || snapshot.classes;
+    return { ok: true, source: snapshot.source, rooms: rooms.map(item => ({
+      id: item.id, label: roomLabel(item), year: academicYear(item)
+    })) };
+  }
+
+  function guidedOverview(metric, userId, classId = null) {
+    if (!['roster_count', 'score_summary', 'attendance_count'].includes(metric)) return { ok: false, reason: 'unsupported' };
+    const available = guidedRooms(userId);
+    if (!available.ok) return available;
+    const rooms = classId == null ? available.rooms : available.rooms.filter(room => String(room.id) === String(classId));
+    if (!rooms.length) return { ok: false, reason: classId == null ? 'no_classes' : 'class_unavailable' };
+    const fields = { count: 0, total: 0, complete: 0, incomplete: 0, items: 0, recorded: 0, missing: 0,
+      present: 0, absent: 0, late: 0, leave: 0, unmarked: 0 };
+    let included = 0;
+    let noRecords = 0;
+    let unavailable = 0;
+    for (const room of rooms) {
+      const intent = { metric, scope: 'selected_class', grade: '', attendanceStatus: metric === 'attendance_count' ? 'present' : '',
+        date: metric === 'attendance_count' ? 'today' : '', granularity: metric === 'attendance_count' ? 'day' : 'unspecified', academicYear: null };
+      const read = executeReadIntent(intent, { userId, classId: room.id, selectedByUser: true }).toolResult;
+      if (read.status === 'no_records' || read.status === 'no_score_items') { noRecords++; continue; }
+      if (read.status !== 'ok') { unavailable++; continue; }
+      if (metric === 'attendance_count') {
+        const classroom = classrooms().find(item => String(item.id) === String(room.id));
+        const summary = window.ClassKruAttendanceRead?.summarize?.(classroom, read.date);
+        if (!summary?.ok || !summary.recorded) { unavailable++; continue; }
+        for (const key of ['present', 'absent', 'late', 'leave', 'unmarked']) fields[key] += Number(summary[key] || 0);
+      } else {
+        for (const key of ['count', 'total', 'complete', 'incomplete', 'items', 'recorded', 'missing']) fields[key] += Number(read[key] || 0);
+      }
+      included++;
+    }
+    if (!included) return { ok: false, reason: unavailable ? 'data_unavailable' : 'no_records', rooms: rooms.length };
+    return { ok: true, metric, label: classId == null ? 'ทุกห้อง' : rooms[0].label, rooms: rooms.length,
+      included, noRecords, unavailable, source: available.source,
+      years: [...new Set(rooms.map(room => room.year))].sort(),
+      date: metric === 'attendance_count' ? todayDateKey() : null, ...fields };
+  }
+
+  window.ClassKruAiActions = { guidedRooms, guidedOverview, context, currentClassId, execute, executeModelAction, executeReadIntent, finish, handleLocal, hideGuide, providerContext, renderToolReply, sanitizeForProvider, validateAction, registry };
 })();

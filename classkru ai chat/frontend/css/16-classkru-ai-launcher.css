@@ -56,3 +56,11 @@
 @media (prefers-reduced-motion: reduce) { .classkru-ai-launcher { transition: none; transform: none; } }
 @media (forced-colors: active) { .classkru-ai-launcher { border: 2px solid ButtonText; } }
 @media print { .classkru-ai-topbar { display: none !important; } }
+
+/* Ink and a small orange accent match the ClassKru landing controls. */
+.classkru-ai-launcher { border-color:var(--border-color); color:var(--text-main); }
+.classkru-ai-launcher__surface { background:var(--bg-card); }
+.classkru-ai-launcher__mark { background:#242421; color:#fff; }
+.classkru-ai-launcher__spark-small { fill:#ff8a3d !important; }
+.classkru-ai-launcher__label, .classkru-ai-launcher__label strong { color:var(--text-main); }
+.classkru-ai-launcher:focus-visible { outline-color:#c45c19; }

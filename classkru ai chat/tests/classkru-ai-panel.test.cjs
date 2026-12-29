@@ -762,7 +762,7 @@ test('selected attendance date is bound to in-flight interpretation before local
   assert.match(fixture.elements['ck-ai-status'].textContent, /เปลี่ยนระหว่างประมวลผล/);
 });
 
-test('provider timeout stays honest and never falls back to a canned navigation reply', async () => {
+test('provider timeout stays honest and offers only explicit local shortcuts', async () => {
   const fixture = makePanelHarness({ fetch: async () => ({ ok: false, json: async () => ({ error: 'provider_timeout' }) }) });
   fixture.window.openClassKruAi();
   fixture.elements['ck-ai-input'].value = 'ช่วยอธิบายเรื่องที่ยังไม่รองรับ';
@@ -771,7 +771,9 @@ test('provider timeout stays honest and never falls back to a canned navigation 
     await new Promise(resolve => setImmediate(resolve));
   }
   assert.match(fixture.elements['ck-ai-status'].textContent, /เวลานานเกินไป/);
-  assert.equal(fixture.elements['ck-ai-history'].children.length, 2);
+  const fallback = fixture.elements['ck-ai-history'].children.at(-1);
+  assert.match(fallback.children[0].textContent, /ยังติดต่อ AI ไม่ได้/);
+  assert.equal(fallback.children[1].children.length, 2);
 });
 
 test('account changes clear visible history and never restore another account preference', async () => {
@@ -886,4 +888,77 @@ test('delete all memory refuses to delete the previous owner after a storage acc
   assert.equal(fixture.store.get('classkru_ai_memory_v1:teacher-a'), original);
   assert.equal(fixture.store.has('classkru_ai_memory_v1:teacher-b'), false);
   assert.match(fixture.elements['ck-ai-memory-status'].textContent, /จึงไม่ได้ลบความจำ/);
+});
+
+test('guided choices retain the metric, require navigation confirmation and accept typed options', async () => {
+  let screen = 'dashboard';
+  let selected = null;
+  let navigations = 0;
+  const actions = {
+    context: () => ({ screen }), currentClassId: () => selected, sanitizeForProvider: value => value, hideGuide() {},
+    guidedRooms: () => ({ ok: true, rooms: [{ id: 'thai', label: 'ภาษาไทย · ป.3/1' }] }),
+    guidedOverview: (metric, _user, id) => ({ ok: true, metric, label: id || 'ทุกห้อง', total: 7, rooms: 1 }),
+    executeModelAction: async (_action, options) => {
+      navigations++;
+      screen = 'checkin';
+      selected = options.classId;
+      return { navigation: { ok: true, screen, classId: selected } };
+    }
+  };
+  const fixture = makePanelHarness({ actions });
+  fixture.window.openClassKruAi();
+  await new Promise(resolve => setImmediate(resolve));
+  async function type(value) {
+    fixture.elements['ck-ai-input'].value = value;
+    fixture.elements['ck-ai-form'].fire('submit', { preventDefault() {} });
+    await waitForIdle(fixture);
+  }
+  await type('ดูข้อมูลห้องเรียน');
+  await type('จำนวนนักเรียน');
+  await type('ทุกห้อง');
+  assert.match(fixture.elements['ck-ai-history'].children.at(-1).children[0].textContent, /7 รายการ/);
+  await type('เช็คชื่อ');
+  await type('เช็กชื่อด้วย QR');
+  await type('ภาษาไทย · ป.3/1');
+  assert.equal(navigations, 0);
+  await type('เปิดหน้าเช็กชื่อ · ยืนยัน');
+  assert.equal(navigations, 1);
+  assert.equal(selected, 'thai');
+  assert.equal(fixture.elements['ck-ai-panel'].hidden, true);
+  assert.equal(fixture.fetchCalls(), 0);
+});
+
+test('model-requested check-in asks for mode and room before any navigation', async () => {
+  let navigations = 0;
+  let screen = 'dashboard';
+  let selected = null;
+  const actions = {
+    context: () => ({ screen }), currentClassId: () => selected, sanitizeForProvider: value => value,
+    guidedRooms: (_user, query) => ({ ok: true, rooms: query.includes('ภาษาไทย') ? [{ id: 'thai', label: 'ภาษาไทย · ป.3/1' }] : [] }),
+    executeModelAction: async (_action, options) => {
+      navigations++;
+      selected = options.classId;
+      screen = 'checkin';
+      return { navigation: { ok: true, screen, classId: selected } };
+    },
+    hideGuide() {}
+  };
+  const fixture = makePanelHarness({ actions, fetch: async () => ({ ok: true, json: async () => ({
+    reply: 'กำลังตรวจค่ะ', action: { type: 'navigate', target: 'checkin', highlight: true }, readIntent: null,
+    conversationId: '00000000-0000-4000-8000-000000000001', continuationToken: 'signed'
+  }) }) });
+  fixture.window.openClassKruAi();
+  await new Promise(resolve => setImmediate(resolve));
+  async function type(value) {
+    fixture.elements['ck-ai-input'].value = value;
+    fixture.elements['ck-ai-form'].fire('submit', { preventDefault() {} });
+    await waitForIdle(fixture);
+  }
+  await type('พาไปเช็กชื่อ ภาษาไทย');
+  await type('เช็กชื่อปกติ');
+  await type('ภาษาไทย · ป.3/1');
+  assert.equal(navigations, 0);
+  await type('เปิดหน้าเช็กชื่อ · ยืนยัน');
+  assert.equal(navigations, 1);
+  assert.equal(selected, 'thai');
 });

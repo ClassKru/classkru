@@ -123,3 +123,26 @@
   .ck-ai-panel-head > div:first-child { padding-left:36px; }
   .ck-ai-head-mark { width:29px; height:29px; }
 }
+
+/* Phase 3: white surfaces, ink actions, and restrained orange accents. */
+.ck-ai-panel, .ck-ai-memory-dialog {
+  --primary:#242421;
+  --primary-deep:#242421;
+  --primary-light:#f5f4f1;
+  --primary-light-border:#e3e0d9;
+  --ai-accent:#bd5419;
+}
+.ck-ai-panel { background:var(--bg-card); border-color:var(--border-color); }
+.ck-ai-head-mark { background:#242421; color:#fff; }
+.ck-ai-welcome-mark { color:var(--ai-accent); background:#fff5e9; border-color:#f1d7bd; }
+.ck-ai-form button { background:#242421; color:#fff; border-radius:999px; }
+.ck-ai-form:focus-within { border-color:#bd5419; box-shadow:0 0 0 3px #f6dfcb; }
+.ck-ai-suggestions button, .ck-ai-message-choices button { border-color:var(--border-color); }
+.ck-ai-message-choices button { border-radius:999px; color:var(--text-main); }
+.ck-ai-message-choices button:hover, .ck-ai-suggestions button:hover { background:#fff5e9; border-color:#e6bf9c; }
+.ck-ai-message.assistant { background:var(--bg-light); color:var(--text-main); }
+.ck-ai-message.user { background:#f5f4f1; color:#242421; border-color:#e3e0d9; }
+.ck-ai-panel button:focus-visible { outline-color:#bd5419; }
+.ck-ai-guide-ring { border-color:#bd5419; box-shadow:0 0 0 5px #f6dfcb; }
+
+.ck-ai-message-choices[hidden], .ck-ai-choice-search[hidden] { display:none !important; }
