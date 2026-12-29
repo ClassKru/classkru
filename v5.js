@@ -259,6 +259,7 @@ async function refreshMonthlyQuota() {
     if (loadedUserId !== userId) return;
     const reset = Date.parse(quota?.reset_at);
     if (!Number.isFinite(quota?.percent_remaining) || !Number.isFinite(reset)) throw new Error('monthly_quota_unavailable');
+    if (quota.unavailable_calls > 0) throw new Error('monthly_quota_unavailable');
     const percent = Math.max(0, Math.min(100, Math.round(quota.percent_remaining)));
     monthlyQuotaExhausted = quota.is_exhausted === true;
     const meter = $('#ai-usage-meter');
