@@ -361,7 +361,7 @@ test('collapsing during an API request preserves the draft, history, and in-flig
   assert.match(fixture.elements['ck-ai-history'].children.at(-1).children[0].textContent, /คำตอบมาถึงหลังย่อ/);
 });
 
-test('API guided add-student asks the model to clarify room, then composes after verified navigation', async () => {
+test('guided add-student asks for a room locally, then composes after verified navigation', async () => {
   let currentScreen = 'dashboard';
   let currentClassId = null;
   const actions = {
@@ -399,19 +399,17 @@ test('API guided add-student asks the model to clarify room, then composes after
   fixture.window.openClassKruAi();
   fixture.elements['ck-ai-input'].value = 'เพิ่มนักเรียนยังไง?';
   fixture.elements['ck-ai-form'].fire('submit', { preventDefault() {} });
-  for (let index = 0; index < 10 && fixture.fetchBodies.length < 2; index++) await new Promise(resolve => setImmediate(resolve));
-  assert.equal(fixture.fetchBodies.length, 2);
-  assert.equal(fixture.fetchBodies[1].toolResult.status, 'blocked');
-  assert.equal(fixture.fetchBodies[1].continuationToken, 'signed-test-continuation');
+  for (let index = 0; index < 10 && !fixture.elements['ck-ai-history'].children.at(-1)?.children[1]; index++) await new Promise(resolve => setImmediate(resolve));
+  assert.equal(fixture.fetchBodies.length, 1);
   const choiceButton = fixture.elements['ck-ai-history'].children.at(-1).children[1].children[0];
   choiceButton.fire('click');
-  for (let index = 0; index < 20 && fixture.fetchBodies.length < 3; index++) await new Promise(resolve => setImmediate(resolve));
+  for (let index = 0; index < 20 && fixture.fetchBodies.length < 2; index++) await new Promise(resolve => setImmediate(resolve));
   for (let index = 0; index < 20 && !fixture.elements['ck-ai-panel'].hidden; index++) await new Promise(resolve => setImmediate(resolve));
-  assert.equal(fixture.fetchBodies.length, 3);
-  assert.equal(fixture.fetchBodies[2].mode, 'compose');
-  assert.equal(fixture.fetchBodies[2].toolResult.status, 'verified');
-  assert.equal(fixture.fetchBodies[2].toolResult.target, 'add_student');
-  assert.equal(fixture.fetchBodies[2].continuationToken, 'signed-test-continuation');
+  assert.equal(fixture.fetchBodies.length, 2);
+  assert.equal(fixture.fetchBodies[1].mode, 'compose');
+  assert.equal(fixture.fetchBodies[1].toolResult.status, 'verified');
+  assert.equal(fixture.fetchBodies[1].toolResult.target, 'add_student');
+  assert.equal(fixture.fetchBodies[1].continuationToken, 'signed-test-continuation');
   assert.equal(fixture.elements['ck-ai-panel'].hidden, true);
   assert.equal(currentScreen, 'students');
   assert.equal(currentClassId, 'class-math');
@@ -564,10 +562,10 @@ test('a stalled room choice is bounded and cannot compose after its late result'
   await delay(60);
   assert.match(fixture.elements['ck-ai-status'].textContent, /หยุดรอ กดถาม/);
   assert.equal(fixture.elements['ck-ai-send'].textContent, 'ส่ง');
-  assert.equal(calls, 2);
+  assert.equal(calls, 1);
   releaseChoice({ reply: 'ผลเลือกห้องมาช้า', toolResult: {} });
   await delay(10);
-  assert.equal(calls, 2);
+  assert.equal(calls, 1);
   assert.doesNotMatch(fixture.elements['ck-ai-history'].children.map(item => item.children[0]?.textContent || '').join(' '), /ผลเลือกห้องมาช้า/);
 });
 

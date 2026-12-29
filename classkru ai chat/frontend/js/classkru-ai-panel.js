@@ -24,6 +24,74 @@
   const memoryStatus = document.getElementById('ck-ai-memory-status');
   const launcher = document.getElementById('classkru-ai-launcher');
 
+  const icons = {
+    spark: '<path d="m12 3 1.8 6.2L20 11l-6.2 1.8L12 19l-1.8-6.2L4 11l6.2-1.8z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>',
+    new: '<path d="M12 5v14M5 12h14"/>',
+    memory: '<path d="M5 6h14v12H5zM8 9h8M8 12h6M8 15h4"/>',
+    expand: '<path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>',
+    minimize: '<path d="M5 15h14"/>',
+    close: '<path d="m6 6 12 12M18 6 6 18"/>',
+    calendar: '<path d="M4 7h16v13H4zM8 3v5m8-5v5M4 11h16"/>',
+    students: '<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m1-15a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v1"/>',
+    scores: '<path d="M5 20V10m7 10V4m7 16v-7"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 5m0 3h.01"/>'
+  };
+  function iconMarkup(name) {
+    return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (icons[name] || icons.spark) + '</svg>';
+  }
+  const starterSets = {
+    dashboard: [['help', 'ClassKru ทำอะไรได้บ้าง?'], ['calendar', 'พาไปหน้าตารางสอน'], ['students', 'เพิ่มนักเรียนยังไง?'], ['scores', 'พาไปหน้ารายงาน']],
+    classrooms: [['help', 'ClassKru ทำอะไรได้บ้าง?'], ['calendar', 'พาไปหน้าเช็กชื่อ'], ['students', 'อยากสร้างรายวิชา'], ['students', 'เพิ่มนักเรียนยังไง?']],
+    students: [['students', 'เพิ่มนักเรียนยังไง?'], ['scores', 'ห้องนี้มีกี่คน'], ['calendar', 'พาไปหน้าเช็กชื่อ']],
+    checkin: [['calendar', 'วันนี้ห้องนี้ขาดกี่คน'], ['students', 'ห้องนี้มีกี่คน'], ['scores', 'พาไปหน้าคะแนน']],
+    scores: [['scores', 'ห้องนี้ได้เกรด 4 กี่คน'], ['students', 'ห้องนี้มีกี่คน'], ['calendar', 'พาไปหน้าเช็กชื่อ']],
+    reports: [['scores', 'สรุปคะแนนห้องนี้'], ['students', 'ห้องนี้มีกี่คน'], ['help', 'ClassKru ทำอะไรได้บ้าง?']]
+  };
+  let starterScreen = null;
+  function refreshStarters() {
+    if (!starters) return;
+    const screen = ClassKruAiActions.context?.().screen || 'dashboard';
+    if (screen === starterScreen) return;
+    starterScreen = screen;
+    const intro = document.createElement('div');
+    intro.className = 'ck-ai-welcome';
+    const mark = document.createElement('span');
+    mark.className = 'ck-ai-welcome-mark';
+    mark.innerHTML = iconMarkup('spark');
+    const title = document.createElement('strong');
+    title.textContent = 'วันนี้ให้ช่วยอะไรดีคะ';
+    const description = document.createElement('small');
+    description.textContent = 'ถามข้อมูลหรือให้ช่วยเปิดหน้าที่ต้องการใน ClassKru';
+    intro.append(mark, title, description);
+    const suggestions = document.createElement('div');
+    suggestions.className = 'ck-ai-suggestions';
+    for (const [icon, prompt] of starterSets[screen] || starterSets.dashboard) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('data-prompt', prompt);
+      const symbol = document.createElement('span');
+      symbol.innerHTML = iconMarkup(icon);
+      const label = document.createElement('span');
+      label.textContent = prompt;
+      button.append(symbol, label);
+      suggestions.appendChild(button);
+    }
+    starters.replaceChildren(intro, suggestions);
+  }
+  function decorateControls() {
+    const heading = panel.querySelector?.('.ck-ai-panel-head > div:first-child');
+    if (heading) {
+      const mark = document.createElement('span');
+      mark.className = 'ck-ai-head-mark';
+      mark.innerHTML = iconMarkup('spark');
+      heading.prepend(mark);
+    }
+    for (const [id, icon] of [['ck-ai-new-chat','new'], ['ck-ai-memory-open','memory'], ['ck-ai-expand','expand'], ['ck-ai-minimize','minimize'], ['ck-ai-close','close']]) {
+      const button = document.getElementById(id);
+      if (button) button.innerHTML = iconMarkup(icon);
+    }
+  }
+
   const OWNER_KEY = 'classkru_state_owner_v1';
   const MEMORY_PREFIX = 'classkru_ai_memory_v1:';
   const MEMORY_TTL = 7 * 24 * 60 * 60 * 1000;
@@ -128,8 +196,7 @@
 
   function updateTurnProgress(turn) {
     if (!isCurrentTurn(turn)) return;
-    const elapsed = Math.floor((Date.now() - turn.startedAt) / 1000);
-    status(`${turn.stage} · ${elapsed} วินาที`);
+    status(turn.stage);
   }
 
   function setTurnStage(turn, stage) {
@@ -155,7 +222,7 @@
       sendButton.setAttribute('title', 'ยกเลิกการประมวลผล');
     }
     updateTurnProgress(turn);
-    turn.progressTimer = setInterval(() => updateTurnProgress(turn), 1000);
+
     return turn;
   }
 
@@ -303,13 +370,26 @@
   function renderBubble(role, content, choices = []) {
     const bubble = document.createElement('div');
     bubble.className = `ck-ai-message ${role}`;
+    if (content === 'สวัสดีค่ะ บอกได้เลยว่าอยากทำอะไรใน ClassKru ฉันจะช่วยพาไปและชี้ตำแหน่งให้') bubble.className += ' ck-ai-welcome-placeholder';
     const text = document.createElement('p');
     text.textContent = content;
     bubble.appendChild(text);
     if (choices.length) {
       const group = document.createElement('div');
       group.className = 'ck-ai-message-choices';
-      choices.slice(0, 13).forEach(choice => {
+      if (choices.length > 8) {
+        const search = document.createElement('input');
+        search.type = 'search';
+        search.className = 'ck-ai-choice-search';
+        search.placeholder = 'ค้นหาห้องหรือรายวิชา';
+        search.setAttribute('aria-label', 'ค้นหาตัวเลือกห้องเรียน');
+        search.addEventListener('input', () => {
+          const query = search.value.trim().toLocaleLowerCase('th');
+          Array.from(group.children).forEach(button => { button.hidden = !button.textContent.toLocaleLowerCase('th').includes(query); });
+        });
+        bubble.appendChild(search);
+      }
+      choices.forEach(choice => {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = choice.label;
@@ -330,6 +410,7 @@
 
   function addMessage(role, content, options = {}) {
     const value = String(content || '').slice(0, 1500);
+    if (starters && role === 'user') starters.hidden = true;
     renderBubble(role, value, options.choices || []);
     history.push({ role, content: value, kind: options.kind || 'conversation', at: Date.now() });
     trimHistory();
@@ -345,6 +426,7 @@
 
   function restoreConversation() {
     history = [];
+    if (starters) starters.hidden = false;
     historyElement.replaceChildren();
     conversationId = null;
     continuationToken = null;
@@ -369,6 +451,7 @@
     conversationEpoch++;
     identityEpoch++;
     history = [];
+    if (starters) starters.hidden = false;
     historyElement.replaceChildren();
     conversationTokenTotal = 0;
     providerDiagnostic = null;
@@ -382,6 +465,7 @@
     memory = identityUserId && observedStorageOwner === identityUserId ? loadMemory(identityUserId) : emptyMemory();
     if (identityUserId && observedStorageOwner === identityUserId) restoreConversation();
     if (!panel.hidden && history.length === 0) addMessage('assistant', 'สวัสดีค่ะ บอกได้เลยว่าอยากทำอะไรใน ClassKru ฉันจะช่วยพาไปและชี้ตำแหน่งให้', { kind: 'system', persist: false });
+
     if (!memoryDialog.hidden) renderMemoryDialog();
   }
 
@@ -458,9 +542,19 @@
   function setPanelOpen(open, { focus = true, restoreLauncherFocus = false } = {}) {
     const next = Boolean(open);
     panel.hidden = !next;
+    const dock = document.getElementById('classkru-ai-dock');
+    const header = panel.querySelector?.('.ck-ai-panel-controls');
+    const destination = next ? header : dock;
+    if (destination) {
+      for (const id of ['ck-ai-brief-controls', 'ck-ai-model-controls', 'ck-ai-token-total']) {
+        const control = document.getElementById(id);
+        if (control) destination.appendChild(control);
+      }
+    }
     launcher?.setAttribute('aria-expanded', String(next));
     launcher?.setAttribute('aria-label', next ? 'ย่อ ClassKru AI' : 'เปิด ClassKru AI');
     launcher?.setAttribute('title', next ? 'ย่อ ClassKru AI' : 'เปิด ClassKru AI');
+    if (next) refreshStarters();
     if (next && focus) input.focus();
     else if (!next && (focus || restoreLauncherFocus)) launcher?.focus();
   }
@@ -589,6 +683,7 @@
     conversationResetGeneration++;
     memory = emptyMemory();
     history = [];
+    if (starters) starters.hidden = false;
     historyElement.replaceChildren();
     conversationId = newConversationId();
     continuationToken = null;
@@ -823,6 +918,14 @@
           return;
         }
         const needsRoomChoice = Array.isArray(read.choices) && read.choices.length > 0;
+        if (needsRoomChoice) {
+          addMessage('assistant', 'พบหลายห้องค่ะ เลือกห้องที่ต้องการเพื่ออ่านข้อมูลต่อได้เลย', {
+            kind: 'live-data', persist: false,
+            choices: read.choices.map(option => ({ label: option.label, classId: option.classId, kind: option.kind, run: option.run, turnId: turn.id }))
+          });
+          status('เลือกห้องเรียนเพื่อดำเนินการต่อ');
+          return;
+        }
         const composed = await requestAi({ identity, message: providerMessage, history: previousHistory, mode: 'compose', toolResult: read.toolResult, expectedContext: contextAtRequest, turn });
         if (!await identityStillCurrent(identity, contextAtRequest, sendConversationEpoch, turn)) {
           pendingToolTurn = null;
@@ -876,6 +979,14 @@
           return;
         }
         const navigationFingerprint = contextFingerprint();
+        if (hasChoices) {
+          addMessage('assistant', 'เลือกห้องเรียนที่ต้องการเปิดได้เลยค่ะ', {
+            kind: 'live-data', persist: false,
+            choices: outcome.choices.map(option => ({ label: option.label, classId: option.classId, kind: option.kind, run: option.run, turnId: turn.id }))
+          });
+          status('เลือกห้องเรียนเพื่อดำเนินการต่อ');
+          return;
+        }
         const composed = await requestAi({ identity, message: providerMessage, history: previousHistory, mode: 'compose', toolResult: navigationResult, expectedContext: navigationFingerprint, turn });
         if (!await identityStillCurrent(identity, navigationFingerprint, sendConversationEpoch, turn) || actionNavigation?.ok && !await verifyNavigation(actionNavigation)) {
           pendingToolTurn = null;
@@ -929,6 +1040,7 @@
     } else if (activeVersion) window.setClassKruAiBriefVersion(activeVersion);
   };
 
+  decorateControls();
   input.addEventListener('input', () => { composerRevision += 1; });
   sendButton.addEventListener('click', event => {
     if (!activeTurn) return;
@@ -957,6 +1069,7 @@
   expand.addEventListener('click', () => {
     const expanded = panel.classList.toggle('is-expanded');
     expand.setAttribute('aria-label', expanded ? 'ลดขนาดแผงสนทนา' : 'ขยายแผงสนทนา');
+    expand.setAttribute('aria-pressed', String(expanded));
   });
   newChat.addEventListener('click', () => {
     resetConversation(window.classKruAiDeveloper ? activeBriefVersion : null);
