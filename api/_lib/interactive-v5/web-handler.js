@@ -5,6 +5,7 @@ const pathModule = require('node:path');
 const { authenticatedUser } = require('../supabase-user');
 const { isClassKruMediaDeveloper } = require('../classkru-developers');
 const { requestOriginIsValid, sendJson } = require('../http');
+const { createQuota } = require('./cloud/monthly-quota');
 const db = require('../supabase-admin');
 const storage = require('../media-db');
 const { createTaskStore } = require('./cloud/task-store');
@@ -124,17 +125,17 @@ function createServices(teacherId, env = process.env) {
     const artifactStore = artifactStoreForTeacher(teacherId);
     const runtime = createRuntimePreviewService({ artifactStore, runtimeBasePath: '/api/v5/runtime' });
     const conversationClient = conversation.createConversationService({
-      provider: providerForRole(conversationProvider.createOpenRouterProvider(), 'conversation', models.conversation, env),
+      provider: providerForRole(conversationProvider.createOpenRouterProvider({ fetchImpl: createQuota(db, teacherId).forRole('conversation') }), 'conversation', models.conversation, env),
       config: withFallback(conversationConfig.fromEnvironment(env), env, ['CONVERSATION_OPENROUTER_API_KEY', 'OPENROUTER_MEDIA_PLANNER_API_KEY', 'OPENROUTER_API_KEY']),
       buildRequest: briefVersions.builder(version, 'conversation')
     });
     const architectClient = architect.createPromptArchitectService({
-      provider: providerForRole(architectProvider.createOpenRouterProvider(), 'architect', models.architect, env),
+      provider: providerForRole(architectProvider.createOpenRouterProvider({ fetchImpl: createQuota(db, teacherId).forRole('architect') }), 'architect', models.architect, env),
       config: withCloudTimeout(withFallback(architectConfig.fromEnvironment(env), env, ['ARCHITECT_OPENROUTER_API_KEY', 'OPENROUTER_MEDIA_PLANNER_API_KEY', 'OPENROUTER_API_KEY']), 60000),
       buildRequest: briefVersions.builder(version, 'architect')
     });
     const builderClient = builder.createHtmlMediaBuilderService({
-      provider: providerForRole(builderProvider.createOpenRouterProvider(), 'builder', models.builder, env),
+      provider: providerForRole(builderProvider.createOpenRouterProvider({ fetchImpl: createQuota(db, teacherId).forRole('builder') }), 'builder', models.builder, env),
       config: withCloudTimeout(withFallback(builderConfig.fromEnvironment(env), env, ['BUILDER_OPENROUTER_API_KEY', 'OPENROUTER_MEDIA_PLANNER_API_KEY', 'OPENROUTER_API_KEY']), 75000, 1),
       artifactStore,
       runtimePreview: runtime,
@@ -155,7 +156,7 @@ function createServices(teacherId, env = process.env) {
   });
 }
 
-function createInteractiveV5Handler({ authenticate = authenticatedUser, originIsValid = requestOriginIsValid, respond = sendJson, env = process.env, checkDatabase = checkTeacherDatabase, storageIsReady = () => storage.checkBucket(), servicesForTeacher = createServices } = {}) {
+function createInteractiveV5Handler({ authenticate = authenticatedUser, originIsValid = requestOriginIsValid, respond = sendJson, env = process.env, checkDatabase = checkTeacherDatabase, storageIsReady = () => storage.checkBucket(), quotaForTeacher = id => createQuota(db, id), servicesForTeacher = createServices } = {}) {
   return async function handle(req, res) {
     if (env.INTERACTIVE_V5_WEB_ENABLED !== 'true') return respond(res, 503, { error: 'interactive_v5_not_enabled' });
     const parts = pathParts(req);
@@ -222,6 +223,10 @@ function createInteractiveV5Handler({ authenticate = authenticatedUser, originIs
       if (req.method === 'GET' && parts.length === 1 && parts[0] === 'developer-access') {
         res.setHeader('Cache-Control', 'private, no-store');
         return respond(res, 200, { developer: isDeveloperAccount });
+      }
+      if (req.method === 'GET' && parts.length === 1 && parts[0] === 'usage') {
+        res.setHeader('Cache-Control', 'private, no-store');
+        return respond(res, 200, { monthly_quota: await quotaForTeacher(user.id).read() });
       }
       const developerOnlyRoute = parts.length === 1 && ['models', 'model-settings', 'brief-versions', 'benchmark-mode'].includes(parts[0]);
       if (developerOnlyRoute) res.setHeader('Cache-Control', 'private, no-store');

@@ -30,6 +30,8 @@ let authClient = null;
 let loadedUserId = null;
 let initialization = null;
 let serviceReady = false;
+let monthlyQuotaExhausted = false;
+let monthlyQuotaTimer = null;
 let linkedLessonContext = readLinkedLessonContext();
 
 function getAuthClient() {
@@ -88,6 +90,14 @@ function setAccountStorageKeys(userId) {
 
 function clearAccountView() {
   serviceReady = false;
+  monthlyQuotaExhausted = false;
+  clearTimeout(monthlyQuotaTimer);
+  $('#ai-usage-percent').textContent = '—';
+  $('#ai-usage-status').textContent = 'รอข้อมูล';
+  $('#ai-usage-reset').hidden = true;
+  $('#ai-usage-warning').hidden = true;
+  $('#ai-usage-meter').removeAttribute('aria-valuenow');
+  $('#ai-usage-meter').style.removeProperty('--quota-percent');
   setDeveloperControls(false);
   state.conversation = null; state.job = null; state.previewJob = null; state.busy = false; pendingStart = null; savedDraft = '';
   $('#chat-log').replaceChildren();
@@ -236,8 +246,46 @@ async function api(path, options = {}) {
   if (!session?.access_token) throw Object.assign(new Error('authentication_required'), { code:'authentication_required' });
   const response = await fetch(path.replace(/^\/api\/local\/v5(?=\/|$)/, '/api/v5'), { ...options, headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(options.headers || {}), Authorization:`Bearer ${session.access_token}` } });
   const payload = await response.json().catch(() => ({}));
+  if (options.method === 'POST' && !path.endsWith('/usage')) void refreshMonthlyQuota();
   if (!response.ok) throw Object.assign(new Error(payload.error || 'local_request_failed'), { code: payload.error || 'local_request_failed', payload, status: response.status });
   return payload;
+}
+
+async function refreshMonthlyQuota() {
+  if (!loadedUserId) return;
+  const userId = loadedUserId;
+  try {
+    const { monthly_quota: quota } = await api('/api/local/v5/usage');
+    if (loadedUserId !== userId) return;
+    const reset = Date.parse(quota?.reset_at);
+    if (!Number.isFinite(quota?.percent_remaining) || !Number.isFinite(reset)) throw new Error('monthly_quota_unavailable');
+    if (quota.unavailable_calls > 0) throw new Error('monthly_quota_unavailable');
+    const percent = Math.max(0, Math.min(100, Math.round(quota.percent_remaining)));
+    monthlyQuotaExhausted = quota.is_exhausted === true;
+    const meter = $('#ai-usage-meter');
+    meter.style.setProperty('--quota-percent', `${percent}%`);
+    meter.setAttribute('aria-valuenow', String(percent));
+    meter.setAttribute('aria-valuetext', `คงเหลือ ${percent} เปอร์เซ็นต์`);
+    $('#ai-usage-percent').textContent = `${percent}%`;
+    $('#ai-usage-status').textContent = monthlyQuotaExhausted ? 'ครบแล้ว' : '';
+    $('#ai-usage-reset').textContent = `รีเซ็ต ${new Intl.DateTimeFormat('th-TH-u-ca-buddhist', { timeZone:'Asia/Bangkok', day:'numeric', month:'short', year:'numeric' }).format(reset)}`;
+    $('#ai-usage-reset').hidden = false;
+    $('#ai-usage-warning').hidden = !(quota.unavailable_calls > 0);
+    $('#send-button').disabled = !serviceReady || state.busy || monthlyQuotaExhausted;
+    $('#think-button').disabled = !serviceReady || state.busy || monthlyQuotaExhausted;
+    clearTimeout(monthlyQuotaTimer);
+    monthlyQuotaTimer = setTimeout(() => void refreshMonthlyQuota(), Math.min(Math.max(1000, reset - Date.now() + 100), 2147000000));
+  } catch (_) {
+    if (loadedUserId !== userId) return;
+    monthlyQuotaExhausted = false;
+    $('#ai-usage-percent').textContent = '—';
+    $('#ai-usage-status').textContent = 'ยังไม่มีข้อมูล';
+    $('#ai-usage-reset').hidden = true;
+    $('#ai-usage-meter').removeAttribute('aria-valuenow');
+    $('#ai-usage-meter').setAttribute('aria-valuetext', 'ยังตรวจสอบโควตาไม่ได้');
+    $('#ai-usage-meter').style.removeProperty('--quota-percent');
+    $('#ai-usage-warning').hidden = true;
+  }
 }
 
 function setDeveloperControls(enabled) {
@@ -432,10 +480,11 @@ async function waitForJob(jobId, initialJob, onUpdate = () => {}) {
 
 function setBusy(busy, status = '') {
   state.busy = busy;
+  $('#logout-button').disabled = busy;
   $('.app-shell').dataset.busy = busy ? 'true' : 'false';
   updateMessageCount();
-  $('#think-button').disabled = busy;
-  $('#send-button').disabled = busy;
+  $('#think-button').disabled = busy || monthlyQuotaExhausted;
+  $('#send-button').disabled = busy || monthlyQuotaExhausted;
   $('#message-input').disabled = busy;
   $('#home-button').disabled = busy;
   $('#library-open').disabled = busy;
@@ -1349,7 +1398,7 @@ async function initialize() {
         setAccountStorageKeys(null);
         $('#app-shell').hidden = true;
         $('#auth-gate').hidden = false;
-        $('#auth-message').textContent = 'กรุณาเข้าสู่ระบบ ClassKru ก่อนใช้ Mini Lab V5';
+        $('#auth-message').textContent = '';
         $('#auth-status').textContent = '';
         return;
       }
@@ -1376,6 +1425,7 @@ async function initialize() {
       serviceReady = status.ready === true;
       $('#send-button').disabled = !serviceReady;
       $('#think-button').disabled = !serviceReady;
+      void refreshMonthlyQuota();
       taskUsageEnabled = status.show_task_usage === true;
       await refreshLibrary();
       updateContinueButton();
@@ -1412,10 +1462,32 @@ async function initialize() {
     $('#app-shell').hidden = true;
     $('#auth-message').textContent = 'ตรวจสอบบัญชีไม่สำเร็จ';
     $('#auth-status').textContent = error.code || 'authentication_unavailable';
+    $('#auth-retry').hidden = false;
   }).finally(() => { initialization = null; });
   return initialization;
 }
 $('#auth-google').addEventListener('click', () => { void signInWithGoogle(); });
+$('#logout-button').addEventListener('click', async () => {
+  if (state.busy) return;
+  const button = $('#logout-button');
+  button.disabled = true;
+  try {
+    const { error } = await getAuthClient().auth.signOut({ scope: 'local' });
+    if (error) throw error;
+    const { data, error: sessionError } = await getAuthClient().auth.getSession();
+    if (sessionError || data?.session) throw sessionError || new Error('sign_out_failed');
+    clearAccountView();
+    loadedUserId = null;
+    setAccountStorageKeys(null);
+    $('#app-shell').hidden = true;
+    $('#auth-gate').hidden = false;
+    $('#auth-message').textContent = '';
+    $('#auth-status').textContent = 'ออกจากระบบ Studio แล้ว';
+  } catch (_) {
+    $('#service-notice').textContent = 'ออกจากระบบไม่สำเร็จ กรุณาลองอีกครั้ง';
+    $('#service-notice').hidden = false;
+  } finally { button.disabled = false; }
+});
 $('#auth-retry')?.addEventListener('click', () => { $('#auth-status').textContent = 'กำลังตรวจสอบบัญชี…'; void initialize(); });
 window.addEventListener('focus', () => { if (loadedUserId) void refreshDeveloperAccess(); });
 try {
@@ -1426,7 +1498,7 @@ try {
       setAccountStorageKeys(null);
       $('#app-shell').hidden = true;
       $('#auth-gate').hidden = false;
-      $('#auth-message').textContent = 'เซสชัน ClassKru สิ้นสุดแล้ว กรุณาเข้าสู่ระบบอีกครั้ง';
+      $('#auth-message').textContent = _event === 'SIGNED_OUT' ? 'เซสชันสิ้นสุดแล้ว กรุณาเข้าสู่ระบบอีกครั้ง' : '';
     } else {
       setTimeout(() => { void initialize(); }, 0);
     }

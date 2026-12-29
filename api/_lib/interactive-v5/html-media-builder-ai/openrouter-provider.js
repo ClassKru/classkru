@@ -23,6 +23,7 @@ function createOpenRouterProvider({ fetchImpl = globalThis.fetch } = {}) {
             body: JSON.stringify(requestBody)
           });
         } catch (error) {
+          if (String(error?.code).startsWith('monthly_')) throw error;
           const code=error?.name === 'TimeoutError' || error?.name === 'AbortError' ? 'html_builder_timeout' : 'html_builder_provider_unavailable';
           await finishCall?.({errorCode:code}); throw codedError(code);
         }

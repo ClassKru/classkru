@@ -31,6 +31,7 @@ function createOpenRouterProvider({ fetchImpl = globalThis.fetch } = {}) {
           body: JSON.stringify(requestBody)
         });
       } catch (error) {
+        if (String(error?.code).startsWith('monthly_')) throw error;
         const code=error?.name === 'TimeoutError' || error?.name === 'AbortError' ? 'conversation_ai_timeout' : 'conversation_ai_provider_unavailable';
         await finishCall?.({errorCode:code});
         throw codedError(code);
