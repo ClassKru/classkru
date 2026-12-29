@@ -367,3 +367,163 @@ html[data-theme=dark] #app-shell{--ink:#edf5ff;--paper:#101c37;--rule:#38547b}
 .flying-card{position:fixed;z-index:9999;filter:contrast(1.1) drop-shadow(0 4px 6px #ffcb5177)}
 #app-shell[data-view=landing] .composer-input-wrap:has(#card-symbols button) #message-input{min-height:clamp(48px,calc(11vh - 55px),95px)}
 @media(max-width:800px){#card-symbols{gap:8px}#card-symbols button{width:44px;height:42px}#card-symbols i{font-size:28px;max-width:36px}}
+
+/* Passwordless Studio entry uses the same ClassKru Google identity. */
+.studio-login-gate{background:radial-gradient(ellipse at 15% 15%,#e9f8ff 0,transparent 32%),radial-gradient(ellipse at 88% 82%,#fff2e8 0,transparent 34%),linear-gradient(145deg,#f8fbff,#fff)}
+.studio-login-card{width:min(100%,440px);padding:36px clamp(24px,6vw,44px) 30px;border:1px solid #e0e9f6;border-radius:26px;background:#ffffffed;box-shadow:0 24px 70px #18386418;text-align:center}
+.studio-login-brand{display:inline-flex;align-items:center;gap:10px;color:#193972;font-size:1.2rem;font-weight:800;text-decoration:none}
+.studio-login-brand img{width:42px;height:42px;object-fit:contain}
+.studio-login-brand b{font-weight:900}
+.studio-login-kicker{display:block;margin:24px 0 8px;color:#68809d;font-size:.76rem;font-weight:750;letter-spacing:.04em}
+.studio-login-card h1{margin:0 0 7px;color:#193972;font-size:1.65rem}
+.studio-login-card #auth-message{margin:0;color:#62748a;font-size:.91rem}
+.google-login-button{display:flex;width:100%;min-height:52px;align-items:center;justify-content:center;gap:12px;margin:24px 0 14px;padding:0 18px;border:1px solid #d7e0ed;border-radius:14px;background:#fff;color:#26364d;font:700 .96rem/1.3 "Studio Thai",sans-serif;box-shadow:0 5px 14px #1c46700c;cursor:pointer;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.google-login-button:hover{transform:translateY(-1px);border-color:#a9c4e8;box-shadow:0 8px 20px #1c467016}
+.google-login-button:focus-visible{outline:3px solid #75aaff;outline-offset:3px}
+.google-login-button:disabled{cursor:wait;opacity:.72;transform:none}
+.google-login-mark{display:grid;width:24px;height:24px;place-items:center;border-radius:50%;color:#4285f4;font:800 1.23rem/1 Arial,sans-serif;text-shadow:1px 0 #34a853,-1px 0 #fbbc05,0 1px #ea4335}
+.studio-login-card .auth-status{min-height:2.8em;margin:0;color:#697d95;font-size:.78rem;line-height:1.5}
+.studio-login-note{margin:12px 0 0;color:#8a97a9;font-size:.72rem;line-height:1.5}
+.studio-login-home{display:inline-flex;margin-top:21px;color:#315f9f;font-size:.78rem;font-weight:750;text-decoration:none}
+.studio-login-home:hover{text-decoration:underline}
+:root[data-theme=dark] .studio-login-gate{background:radial-gradient(ellipse at 15% 15%,#1c2b43 0,transparent 32%),radial-gradient(ellipse at 88% 82%,#30241f 0,transparent 34%),#101827}
+:root[data-theme=dark] .studio-login-card{border-color:#34445d;background:#172236ed;box-shadow:0 24px 70px #0003}
+:root[data-theme=dark] .studio-login-brand,:root[data-theme=dark] .studio-login-card h1{color:#dceaff}
+:root[data-theme=dark] .studio-login-card #auth-message,:root[data-theme=dark] .studio-login-card .auth-status,:root[data-theme=dark] .studio-login-note{color:#a4b3c8}
+:root[data-theme=dark] .studio-login-card #auth-retry{color:#b2c2d8}
+:root[data-theme=dark] .google-login-button{border-color:#3b4d67;background:#202c40;color:#e2edff}
+@media(max-width:520px){.studio-login-gate{padding:18px}.studio-login-card{padding:29px 22px 24px;border-radius:21px}.studio-login-kicker{margin-top:20px}.studio-login-card h1{font-size:1.45rem}.google-login-button{min-height:50px}}
+
+/* Studio welcome screen */
+.studio-login-gate{
+  min-height:100svh;
+  padding:clamp(18px,4vw,48px);
+  background:
+    radial-gradient(ellipse at 10% 10%,#e8f5ff 0,transparent 34%),
+    radial-gradient(ellipse at 90% 90%,#fff0e3 0,transparent 30%),
+    #fbfcff;
+}
+.studio-login-card{
+  display:grid;
+  grid-template-columns:minmax(0,1.05fr) minmax(300px,.95fr);
+  grid-template-rows:auto 1fr;
+  align-items:center;
+  column-gap:clamp(26px,5vw,68px);
+  row-gap:12px;
+  width:min(100%,960px);
+  min-height:540px;
+  padding:25px clamp(28px,5vw,62px) 38px;
+  border:1px solid #e1e9f5;
+  border-radius:30px;
+  background:rgba(255,255,255,.96);
+  box-shadow:0 28px 90px rgba(30,63,106,.11);
+  text-align:left;
+}
+.studio-login-brand{
+  grid-column:1/-1;
+  justify-self:center;
+  gap:12px;
+  color:#123879;
+  font-size:1.25rem;
+  letter-spacing:-.025em;
+}
+.studio-login-brand svg{width:62px;height:44px;overflow:visible}
+.studio-login-brand b{font-weight:900}
+.login-art{
+  grid-column:1;
+  grid-row:2;
+  width:100%;
+  aspect-ratio:616/453;
+  align-self:center;
+  background:url("/assets/v5-landing/welcome-teacher.png") left 30.98%/182.14% auto no-repeat;
+}
+.login-actions{
+  grid-column:2;
+  grid-row:2;
+  width:100%;
+  max-width:370px;
+  justify-self:center;
+  padding:12px 0;
+}
+.studio-login-kicker{
+  margin:0 0 13px;
+  color:#526e98;
+  font-size:.83rem;
+  letter-spacing:.01em;
+}
+.studio-login-card h1{
+  position:relative;
+  display:table;
+  margin:0 0 19px;
+  color:#123879;
+  font-size:clamp(1.8rem,3vw,2.25rem);
+  letter-spacing:-.035em;
+}
+.studio-login-card h1::after{
+  position:absolute;
+  right:-5px;
+  bottom:-6px;
+  left:-2px;
+  height:7px;
+  border-radius:60% 35% 50% 30%;
+  background:#ffd75e;
+  content:"";
+  transform:rotate(-1deg);
+  z-index:0;
+}
+.studio-login-card h1{isolation:isolate}
+.studio-login-card h1::after{z-index:-1}
+.studio-login-card #auth-message{
+  max-width:32ch;
+  margin:0;
+  color:#65758b;
+  font-size:.98rem;
+  line-height:1.7;
+}
+.google-login-button{
+  min-height:58px;
+  margin:28px 0 8px;
+  border-color:#d6e0ee;
+  border-radius:16px;
+  color:#18345c;
+  font-size:.98rem;
+  box-shadow:0 8px 22px rgba(27,59,98,.06);
+}
+.google-login-button:hover{
+  border-color:#a9c5e9;
+  background:#fcfdff;
+  box-shadow:0 12px 26px rgba(27,59,98,.11);
+}
+.studio-login-card .auth-status{min-height:1.5em;margin-top:7px}
+.studio-login-card #auth-retry{display:block;margin:4px auto 0;padding:5px 10px;border:0;background:transparent;color:#526e98;font:inherit;font-size:.8rem;font-weight:600;line-height:1.4;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.studio-login-note,.studio-login-home{display:none}
+:root[data-theme=dark] .studio-login-gate{
+  background:radial-gradient(ellipse at 10% 10%,#1c2d46 0,transparent 34%),radial-gradient(ellipse at 90% 90%,#30251f 0,transparent 30%),#101827;
+}
+:root[data-theme=dark] .studio-login-card{border-color:#34445d;background:rgba(23,34,54,.97);box-shadow:0 28px 90px #0005}
+:root[data-theme=dark] .studio-login-kicker,:root[data-theme=dark] .studio-login-card #auth-message{color:#b2c2d8}
+:root[data-theme=dark] .studio-login-card h1{color:#e1eaff}
+:root[data-theme=dark] .google-login-button{border-color:#3b4d67;background:#202c40;color:#e2edff}
+@media(max-width:680px){
+  .studio-login-gate{padding:18px}
+  .studio-login-card{
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto auto auto;
+    row-gap:0;
+    width:min(100%,500px);
+    min-height:0;
+    padding:19px clamp(21px,6vw,36px) 28px;
+    border-radius:24px;
+  }
+  .studio-login-brand{grid-column:1;grid-row:1;font-size:1.12rem}
+  .login-art{grid-column:1;grid-row:2;width:min(100%,330px);justify-self:center;margin:0 auto -1px}
+  .login-actions{grid-column:1;grid-row:3;max-width:370px;padding:0}
+  .studio-login-kicker{margin-bottom:8px}
+  .studio-login-card h1{font-size:1.75rem;margin-bottom:14px}
+  .google-login-button{margin-top:20px}
+}
+@media(max-width:390px){
+  .studio-login-gate{padding:12px}
+  .studio-login-card{padding:17px 20px 24px}
+  .login-art{width:min(100%,285px)}
+}

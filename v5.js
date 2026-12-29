@@ -39,6 +39,23 @@ function getAuthClient() {
   return authClient;
 }
 
+async function signInWithGoogle() {
+  const button = $('#auth-google');
+  button.disabled = true;
+  $('#auth-status').textContent = 'กำลังเปิดหน้าลงชื่อเข้าใช้ Google…';
+  try {
+    const redirectTo = window.location.origin + window.location.pathname + window.location.search;
+    const { error } = await getAuthClient().auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo }
+    });
+    if (error) throw error;
+  } catch (_) {
+    button.disabled = false;
+    $('#auth-status').textContent = 'เข้าสู่ระบบด้วย Google ไม่สำเร็จ กรุณาลองอีกครั้ง';
+  }
+}
+
 function readLinkedLessonContext() {
   const token = new URLSearchParams(window.location.search).get('lessonContext');
   if (!token || !/^[a-zA-Z0-9_-]{8,100}$/.test(token)) return null;
@@ -1333,7 +1350,7 @@ async function initialize() {
         $('#app-shell').hidden = true;
         $('#auth-gate').hidden = false;
         $('#auth-message').textContent = 'กรุณาเข้าสู่ระบบ ClassKru ก่อนใช้ Mini Lab V5';
-        $('#auth-status').textContent = 'เมื่อเข้าสู่ระบบแล้ว กลับมาหน้านี้และกดตรวจสอบอีกครั้ง';
+        $('#auth-status').textContent = '';
         return;
       }
       if (loadedUserId === session.user.id) return;
@@ -1398,7 +1415,8 @@ async function initialize() {
   }).finally(() => { initialization = null; });
   return initialization;
 }
-$('#auth-retry').addEventListener('click', () => { $('#auth-status').textContent = 'กำลังตรวจสอบบัญชี…'; void initialize(); });
+$('#auth-google').addEventListener('click', () => { void signInWithGoogle(); });
+$('#auth-retry')?.addEventListener('click', () => { $('#auth-status').textContent = 'กำลังตรวจสอบบัญชี…'; void initialize(); });
 window.addEventListener('focus', () => { if (loadedUserId) void refreshDeveloperAccess(); });
 try {
   getAuthClient().auth.onAuthStateChange((_event, session) => {
