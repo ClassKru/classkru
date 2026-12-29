@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
-const output = path.join(root, 'public', 'vendor', 'engines');
+const output = path.join(root, 'vendor', 'engines');
 const source = process.env.V5_ENGINE_NODE_MODULES ? path.resolve(process.env.V5_ENGINE_NODE_MODULES) : null;
 
 function copy(from, to) {

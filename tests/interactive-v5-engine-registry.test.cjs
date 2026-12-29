@@ -57,7 +57,7 @@ test('committed vendor bundle includes all local runtime entry files and license
     'tone/tslib/tslib.es6.mjs','turf/turf-browser-entry.js','turf/@turf/distance/dist/esm/index.js',
     'satellite/dist/index.js'
   ];
-  for (const file of required) assert.equal(fs.existsSync(path.join(root, 'public/vendor/engines', file)), true, `missing ${file}`);
-  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'public/vendor/engines/engine-manifest.json'), 'utf8'));
+  for (const file of required) assert.equal(fs.existsSync(path.join(root, 'vendor/engines', file)), true, `missing ${file}`);
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'vendor/engines/engine-manifest.json'), 'utf8'));
   assert.deepEqual(manifest.engines, ids);
 });

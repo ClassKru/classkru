@@ -7,7 +7,7 @@ const http = require('node:http');
 const { launchBrowser } = require('../api/_lib/media-check');
 
 const root = path.resolve(__dirname, '..');
-const vendorRoot = path.join(root, 'public', 'vendor', 'engines');
+const vendorRoot = path.join(root, 'vendor', 'engines');
 const importMap = {
   imports: {
     '@kurkle/color':'/vendor/engines/chartjs/@kurkle/color/dist/color.esm.js',
