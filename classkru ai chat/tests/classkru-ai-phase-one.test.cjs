@@ -575,3 +575,26 @@ test('read and navigation choices include every room and select the chosen ID af
   const chosen = await navigation.choices[15].run();
   assert.equal(chosen.localClassId, 'room-0');
 });
+
+test('guided overview uses authenticated aggregates and distinguishes missing records and overlapping memberships', () => {
+  const rooms = [
+    gradedRoom('math', 'คณิตศาสตร์'),
+    gradedRoom('thai', 'ภาษาไทย', 2568)
+  ];
+  const fixture = makeActions({ classes: rooms, ...gradeHelpers(), attendanceReader: {
+    summarize: (room, date) => ({ ok: true, recorded: room.id === 'math', total: 4, present: 2, absent: 1, late: 0, leave: 0, unmarked: 1 })
+  } });
+  assert.equal(fixture.actions.guidedRooms('teacher-a', 'ภาษาไทย').rooms[0].id, 'thai');
+  const roster = fixture.actions.guidedOverview('roster_count', 'teacher-a');
+  assert.equal(roster.total, 8);
+  assert.equal(roster.rooms, 2);
+  assert.equal(roster.years.length, 2);
+  const attendance = fixture.actions.guidedOverview('attendance_count', 'teacher-a');
+  assert.equal(attendance.included, 1);
+  assert.equal(attendance.noRecords, 1);
+  assert.equal(attendance.absent, 1);
+  assert.equal(fixture.actions.guidedOverview('roster_count', 'teacher-a', 'missing').ok, false);
+  const unavailable = makeActions({ classes: rooms, readiness: { ready: false, reason: 'owner_mismatch' } });
+  assert.equal(unavailable.actions.guidedRooms('other').ok, false);
+  assert.equal(unavailable.actions.guidedOverview('roster_count', 'other').ok, false);
+});
