@@ -194,6 +194,10 @@
     const classId = options.classId !== undefined ? options.classId : currentClassId();
     if (entry.requiresClass && !classId) return { ok: false, reason: 'class_required' };
     if (classId && !classExists(classId)) return { ok: false, reason: 'class_unavailable' };
+    if (options.expectedRoomIdentity && entry.requiresClass) {
+      const selected = classrooms().find(item => String(item.id) === String(classId));
+      if (!selected || roomIdentity(selected) !== options.expectedRoomIdentity) return { ok: false, reason: 'class_unavailable' };
+    }
     if (options.signal?.aborted) return { ok: false, reason: 'cancelled' };
     hideGuide();
     navigateToWebScreen(entry.screen, entry.requiresClass ? classId : undefined);
@@ -289,13 +293,6 @@
 
   function requestedRoom(text) { return roomToken(text); }
 
-  function requestedSubject(text, list) {
-    const value = normalizeCompact(text);
-    const subjects = [...new Set(list.map(item => String(item?.subject || '').trim()).filter(Boolean))]
-      .sort((a, b) => normalizeCompact(b).length - normalizeCompact(a).length);
-    return subjects.find(subject => normalizeCompact(subject).length > 1 && value.includes(normalizeCompact(subject))) || null;
-  }
-
   function requestedGrade(text) {
     const match = normalizeText(text).match(/(?:เกรด|grade)\s*(4(?:\.0)?|3\.5|3|2\.5|2|1\.5|1|0)(?![\d.])/u);
     if (!match) return null;
@@ -387,10 +384,8 @@
   }
 
   function matchingRooms(intent, classes) {
-    const scopedRooms = intent.yearExplicit ? classes.filter(item => academicYear(item) === intent.year) : classes;
-    if (!intent.room) return classes.filter(item => academicYear(item) === intent.year);
-    const subject = requestedSubject(intent.text, scopedRooms);
-    return scopedRooms.filter(item => matchesRoom(item, intent.room, academicYear(item), subject));
+    return explicitRoomCandidates(intent.text || '', classes)
+      || classes.filter(item => academicYear(item) === intent.year);
   }
 
   function currentClass(classes) {
@@ -406,20 +401,12 @@
         run: () => completeIntent(intent, null, userId, true)
       });
     }
-    const choices = intent.room ? matchingRooms(intent, classes) : classes.filter(item => academicYear(item) === intent.year);
-    const duplicateLabels = new Map();
-    choices.forEach(item => {
-      const label = roomLabel(item);
-      duplicateLabels.set(label, (duplicateLabels.get(label) || 0) + 1);
-    });
-    const seen = new Map();
-    choices.slice(0, 12).forEach(item => {
-      const base = roomLabel(item);
-      const index = seen.get(base) || 0;
-      seen.set(base, index + 1);
+    const choices = matchingRooms(intent, classes);
+    roomChoicesWithLabels(choices).forEach(({ item, label }) => {
+      const expectedRoomIdentity = roomIdentity(item);
       options.push({
-        label: duplicateLabels.get(base) > 1 ? roomLabel(item, index) : base,
-        run: () => completeIntent(intent, item.id, userId, true)
+        label,
+        run: () => completeIntent(intent, item.id, userId, true, null, expectedRoomIdentity)
       });
     });
     return options;
@@ -617,17 +604,53 @@
     const text = normalizeText(message);
     const roomText = text.replace(/\b\d{4}-\d{2}-\d{2}\b|\d{1,2}\s*[/.-]\s*\d{1,2}\s*[/.-]\s*\d{2,4}/gu, ' ');
     const room = requestedRoom(roomText);
-    const subject = requestedSubject(text, classes);
+    const compact = normalizeCompact(text);
+    // Match complete loaded labels. Prefer the longer label when one course
+    // name contains another, but retain separate mentions as a choice.
+    const labels = [...new Set(classes.map(item => String(item?.subject || '').trim()).filter(Boolean))]
+      .map(label => ({ label, key: normalizeCompact(label) })).filter(item => item.key.length > 1);
+    const mentions = labels.flatMap(item => {
+      const index = compact.indexOf(item.key);
+      return index < 0 ? [] : [{ ...item, start: index, end: index + item.key.length }];
+    });
+    const subjects = mentions.filter(item => !mentions.some(other =>
+      other !== item && other.start <= item.start && other.end >= item.end && other.key.length > item.key.length));
+    const customNames = [...new Set(classes.map(item => String(item?.className || '').trim()).filter(Boolean))]
+      .filter(name => !roomToken(name) && normalizeCompact(name).length >= 3)
+      .filter(name => compact.includes(normalizeCompact(name)));
+    const customKeys = new Set(customNames.map(normalizeCompact));
+    const roomWords = [...text.matchAll(/ห้อง\s*([\p{L}\p{M}\p{N}]+)/gu)].map(match => match[1]);
+    const unknownRoomName = !room && !customKeys.size && roomWords.some(word =>
+      !/^(?:นี้|นั้น|เรียน|ของ|ไหน|อะไร|ทั้งหมด|ปัจจุบัน|ที่|ละ|มี|ได้|ขาด|เช็ก|เช็ค|[ปม]\d|\d)/u.test(word));
     const year = hasRequestedYear(text) ? requestedYear(text) : null;
     // An explicitly named subject that is not in the loaded classes must not
     // fall back to a previously selected room.
     const subjectCue = /(?:รายวิชา|วิชา)\s*(?!ที่|อะไร|ไหน|นี้|ทั้งหมด|ของ|มี|เรียน)[\p{L}]+|ภาษา(?:ไทย|อังกฤษ|จีน|ญี่ปุ่น|เกาหลี|ฝรั่งเศส|เยอรมัน|มลายู)/u.test(text);
-    if (!subject && subjectCue) return [];
-    if (!room && !subject && year == null) return null;
+    if (unknownRoomName || !subjects.length && subjectCue) return [];
+    if (!room && !subjects.length && !customKeys.size && year == null) return null;
     return classes.filter(item => {
       if (year != null && academicYear(item) !== year) return false;
-      if (subject && normalizeCompact(item.subject) !== normalizeCompact(subject)) return false;
-      return !room || matchesRoom(item, room, academicYear(item), subject);
+      if (subjects.length && !subjects.some(subject => normalizeCompact(item.subject) === subject.key)) return false;
+      if (customKeys.size && !customKeys.has(normalizeCompact(item.className))) return false;
+      return !room || matchesRoom(item, room, academicYear(item), null);
+    });
+  }
+
+  function roomIdentity(item) {
+    return JSON.stringify([String(item?.id ?? ''), String(item?.subject ?? ''), String(item?.className ?? ''), academicYear(item)]);
+  }
+
+  function roomChoicesWithLabels(rooms) {
+    const groups = new Map();
+    for (const item of rooms) {
+      const label = roomLabel(item);
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label).push(item);
+    }
+    for (const group of groups.values()) group.sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    return rooms.map(item => {
+      const group = groups.get(roomLabel(item));
+      return { item, label: group.length > 1 ? roomLabel(item, group.indexOf(item)) : roomLabel(item) };
     });
   }
 
@@ -637,18 +660,13 @@
 
   function readClassChoices(intent, classes, userId, message, expectedContext) {
     const candidates = explicitRoomCandidates(message, classes) || classes.slice();
-    const counts = new Map();
-    candidates.forEach(item => counts.set(roomLabel(item), (counts.get(roomLabel(item)) || 0) + 1));
-    const seen = new Map();
-    return candidates.map(item => {
-      const base = roomLabel(item);
-      const duplicate = seen.get(base) || 0;
-      seen.set(base, duplicate + 1);
+    return roomChoicesWithLabels(candidates).map(({ item, label }) => {
+      const expectedRoomIdentity = roomIdentity(item);
       return {
-        label: counts.get(base) > 1 ? roomLabel(item, duplicate) : base,
+        label,
         classId: item.id,
         kind: 'read',
-        run: signal => executeReadIntent(intent, { userId, message, classId: item.id, selectedByUser: true, expectedContext, signal })
+        run: signal => executeReadIntent(intent, { userId, message, classId: item.id, selectedByUser: true, expectedRoomIdentity, expectedContext, signal })
       };
     });
   }
@@ -732,7 +750,8 @@
     const candidates = explicitCandidates || (intent.scope === 'requested_class' ? [] : classes);
     if (options.selectedByUser && options.classId != null) {
       classroom = candidates.find(item => String(item.id) === String(options.classId)) || null;
-      if (!classroom) return { ...makeReadResult(intent, 'clarification_required', 'none', source, { reason: 'class_unavailable' }), localClassId: null };
+      if (!classroom || options.expectedRoomIdentity && roomIdentity(classroom) !== options.expectedRoomIdentity)
+        return { ...makeReadResult(intent, 'clarification_required', 'none', source, { reason: 'class_unavailable' }), localClassId: null };
     } else if (explicitCandidates) {
       if (!candidates.length) return { ...makeReadResult(intent, 'room_not_found', 'requested_class', source, { reason: 'class_not_found' }), localClassId: null };
       if (candidates.length === 1) classroom = candidates[0];
@@ -806,28 +825,24 @@
     if (!candidates.length) return { toolResult: navigationToolResult(action, 'blocked', screenNow(), { reason: explicitCandidates ? 'class_not_found' : 'no_classes' }), localClassId: null };
     if (options.selectedByUser) {
       const selected = candidates.find(item => String(item.id) === String(options.classId));
-      if (!selected) return { toolResult: navigationToolResult(action, 'blocked', screenNow(), { reason: 'class_not_found' }), localClassId: null };
+      if (!selected || options.expectedRoomIdentity && roomIdentity(selected) !== options.expectedRoomIdentity)
+        return { toolResult: navigationToolResult(action, 'blocked', screenNow(), { reason: 'class_not_found' }), localClassId: null };
       candidates = [selected];
     }
     if (candidates.length > 1) {
-      const counts = new Map();
-      candidates.forEach(item => counts.set(roomLabel(item), (counts.get(roomLabel(item)) || 0) + 1));
-      const seen = new Map();
-      const choices = candidates.map(classroom => {
-        const base = roomLabel(classroom);
-        const duplicate = seen.get(base) || 0;
-        seen.set(base, duplicate + 1);
+      const choices = roomChoicesWithLabels(candidates).map(({ item: classroom, label }) => {
+        const expectedRoomIdentity = roomIdentity(classroom);
         return {
-          label: counts.get(base) > 1 ? roomLabel(classroom, duplicate) : base,
+          label,
           classId: classroom.id,
           kind: 'navigation',
-          run: signal => executeModelAction(action, { ...options, signal, classId: classroom.id, selectedByUser: true, expectedContext })
+          run: signal => executeModelAction(action, { ...options, signal, classId: classroom.id, selectedByUser: true, expectedRoomIdentity, expectedContext })
         };
       });
       return { toolResult: navigationToolResult(action, 'blocked', screenNow(), { reason: 'class_selection_required' }), choices, localClassId: null };
     }
     const classroom = candidates[0];
-    const outcome = await execute(action, { userId, classId: classroom.id, expectedContext, signal: options.signal });
+    const outcome = await execute(action, { userId, classId: classroom.id, expectedContext, expectedRoomIdentity: roomIdentity(classroom), signal: options.signal });
     return {
       toolResult: navigationToolResult(action, outcome.ok ? 'verified' : 'blocked', outcome.screen || screenNow(), {
         classroom, guided: outcome.guided, guidance: outcome.guidance, reason: outcome.reason
@@ -887,7 +902,7 @@
     }
     let selected = null;
     let expectedContext = null;
-    if (intent.explicitRoom) {
+    if (intent.explicitRoom || explicitRoomCandidates(intent.text || '', classes)) {
       const matches = matchingRooms(intent, classes);
       if (!matches.length) return { handled: true, reply: `ไม่พบห้องที่ตรงกับ ${intent.room.stage ? (intent.room.stage === 'p' ? 'ป.' : 'ม.') : ''}${intent.room.grade}/${intent.room.section}${intent.yearExplicit ? ` ในปีการศึกษา ${intent.year}` : ''} ค่ะ ลองระบุวิชาหรือปีการศึกษาเพิ่มได้` };
       if (matches.length > 1) {
@@ -912,7 +927,7 @@
     return { handled: true, pending: { intent, classId: selected.id, userId, expectedContext } };
   }
 
-  async function completeIntent(intent, classId, userId, selectedByUser = false, expectedContext = null) {
+  async function completeIntent(intent, classId, userId, selectedByUser = false, expectedContext = null, expectedRoomIdentity = null) {
     if (intent.type === 'navigate' && !classDetailTargets.has(intent.target)) {
       const result = await execute({ type: 'navigate', target: intent.target, highlight: true }, { userId });
       if (!result.ok) return { reply: 'เปิดหน้าที่ขอไม่ได้ค่ะ ลองเลือกจากเมนู ClassKru ได้อีกครั้ง', kind: 'live-data' };
@@ -930,7 +945,8 @@
     if (!snapshot.ready) return { reply: localFailure(snapshot.reason), kind: 'live-data' };
     const classes = snapshot.classes;
     const classroom = classId == null ? null : classes.find(item => String(item?.id) === String(classId));
-    if (classId != null && !classroom) return { reply: 'ห้องที่เลือกไม่อยู่ในข้อมูลปัจจุบันแล้วค่ะ กรุณาเลือกห้องอีกครั้ง', kind: 'live-data' };
+    if (classId != null && (!classroom || expectedRoomIdentity && roomIdentity(classroom) !== expectedRoomIdentity))
+      return { reply: 'ห้องที่เลือกเปลี่ยนไปแล้วค่ะ กรุณาเลือกห้องอีกครั้ง', kind: 'live-data' };
     if (classId != null && !intent.explicitRoom && !selectedByUser && !expectedContext && currentClassId() !== String(classId)) {
       return { reply: 'ห้องที่เปิดอยู่เปลี่ยนไประหว่างประมวลผลค่ะ ตรวจสอบห้องปัจจุบันแล้วถามอีกครั้งได้เลย', kind: 'live-data' };
     }
@@ -951,7 +967,7 @@
     }
     if (intent.type === 'score-summary') return { reply: scoreSummaryReply(classroom, snapshot.source), kind: 'live-data' };
     if (intent.type === 'navigate') {
-      const options = { classId: classroom?.id };
+      const options = { classId: classroom?.id, expectedRoomIdentity: classroom ? roomIdentity(classroom) : null };
       if (expectedContext) options.expectedContext = expectedContext;
       options.userId = userId;
       const result = await execute({ type: 'navigate', target: intent.target, highlight: true }, options);
@@ -1033,17 +1049,19 @@
     const snapshot = dataSnapshot(userId);
     if (!snapshot.ready) return { ok: false, reason: snapshot.reason || 'not_ready', rooms: [] };
     const rooms = explicitRoomCandidates(message, snapshot.classes) || snapshot.classes;
-    return { ok: true, source: snapshot.source, rooms: rooms.map(item => ({
-      id: item.id, label: roomLabel(item), year: academicYear(item)
+    return { ok: true, source: snapshot.source, rooms: roomChoicesWithLabels(rooms).map(({ item, label }) => ({
+      id: item.id, label, year: academicYear(item), identity: roomIdentity(item)
     })) };
   }
 
-  function guidedOverview(metric, userId, classId = null) {
+  function guidedOverview(metric, userId, classId = null, expectedRoomIdentity = null) {
     if (!['roster_count', 'score_summary', 'attendance_count'].includes(metric)) return { ok: false, reason: 'unsupported' };
     const available = guidedRooms(userId);
     if (!available.ok) return available;
     const rooms = classId == null ? available.rooms : available.rooms.filter(room => String(room.id) === String(classId));
     if (!rooms.length) return { ok: false, reason: classId == null ? 'no_classes' : 'class_unavailable' };
+    if (classId != null && expectedRoomIdentity && rooms[0].identity !== expectedRoomIdentity)
+      return { ok: false, reason: 'class_unavailable' };
     const fields = { count: 0, total: 0, complete: 0, incomplete: 0, items: 0, recorded: 0, missing: 0,
       present: 0, absent: 0, late: 0, leave: 0, unmarked: 0 };
     let included = 0;

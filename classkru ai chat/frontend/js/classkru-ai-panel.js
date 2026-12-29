@@ -12,6 +12,10 @@
   const minimize = document.getElementById('ck-ai-minimize');
   const expand = document.getElementById('ck-ai-expand');
   const newChat = document.getElementById('ck-ai-new-chat');
+  const clearChat = document.getElementById('ck-ai-clear-chat');
+  const clearDialog = document.getElementById('ck-ai-clear-dialog');
+  const clearCancel = document.getElementById('ck-ai-clear-cancel');
+  const clearConfirm = document.getElementById('ck-ai-clear-confirm');
   const memoryOpen = document.getElementById('ck-ai-memory-open');
   const memoryDialog = document.getElementById('ck-ai-memory-dialog');
   const memoryClose = document.getElementById('ck-ai-memory-close');
@@ -23,6 +27,32 @@
   const memoryEmpty = document.getElementById('ck-ai-memory-empty');
   const memoryStatus = document.getElementById('ck-ai-memory-status');
   const launcher = document.getElementById('classkru-ai-launcher');
+
+  // Only the attendance overlay needs a separate stacking layer. Restore the
+  // original nodes when it closes so screen CSS and logout still apply.
+  const mainApp = document.getElementById('main-app');
+  const swipeOverlay = document.getElementById('swipe-overlay');
+  const layerEntries = [];
+  if (mainApp && swipeOverlay && document.body && typeof MutationObserver !== 'undefined') {
+    for (const surface of [document.getElementById('classkru-ai-dock'), panel, clearDialog, memoryDialog]) {
+      if (!surface?.parentNode) continue;
+      const anchor = document.createComment('ClassKru AI surface');
+      surface.parentNode.insertBefore(anchor, surface);
+      layerEntries.push({ surface, anchor });
+    }
+    const syncSurfaceLayer = () => {
+      const useOverlayLayer = swipeOverlay.classList.contains('show') && !mainApp.hidden && mainApp.style.display !== 'none';
+      for (const { surface, anchor } of layerEntries) {
+        if (useOverlayLayer && surface.parentNode !== document.body) document.body.appendChild(surface);
+        else if (!useOverlayLayer && anchor.parentNode && surface.parentNode !== anchor.parentNode)
+          anchor.parentNode.insertBefore(surface, anchor.nextSibling);
+      }
+    };
+    const observer = new MutationObserver(syncSurfaceLayer);
+    observer.observe(swipeOverlay, { attributes: true, attributeFilter: ['class'] });
+    observer.observe(mainApp, { attributes: true, attributeFilter: ['style', 'hidden'] });
+    syncSurfaceLayer();
+  }
 
   const icons = {
     spark: '<path d="m12 3 1.8 6.2L20 11l-6.2 1.8L12 19l-1.8-6.2L4 11l6.2-1.8z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>',
@@ -89,7 +119,8 @@
       mark.innerHTML = iconMarkup('spark');
       heading.prepend(mark);
     }
-    for (const [id, icon] of [['ck-ai-new-chat','new'], ['ck-ai-memory-open','memory'], ['ck-ai-expand','expand'], ['ck-ai-minimize','minimize'], ['ck-ai-close','close']]) {
+    icons.trash = '<path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 10v7m4-7v7"/>';
+    for (const [id, icon] of [['ck-ai-new-chat','new'], ['ck-ai-clear-chat','trash'], ['ck-ai-memory-open','memory'], ['ck-ai-expand','expand'], ['ck-ai-minimize','minimize'], ['ck-ai-close','close']]) {
       const button = document.getElementById(id);
       if (button) button.innerHTML = iconMarkup(icon);
     }
@@ -751,7 +782,9 @@
       status('บัญชีเปลี่ยนแล้ว กรุณาเริ่มใหม่ค่ะ', true);
       return;
     }
-    const state = initial ? { stage: choice.start, query: choice.query || '' } : { ...menu.state, value: choice.value };
+    const selectedOption = initial ? null : menu.options.find(item => item.value === choice.value);
+    const state = initial ? { stage: choice.start, query: choice.query || '' }
+      : { ...menu.state, value: choice.value, roomIdentity: selectedOption?.identity || menu.state.roomIdentity || null };
     clearGuidedOptions();
     guidedMenu = null;
     pendingToolTurn = null;
@@ -784,11 +817,11 @@
           return;
         }
         const next = state.stage === 'metric' ? { stage: 'room', metric: state.value } : { stage: 'confirm_room', mode: state.value, query: state.query };
-        const options = available.map(room => ({ label: room.label, value: String(room.id) }));
+        const options = available.map(room => ({ label: room.label, value: String(room.id), identity: room.identity }));
         if (state.stage === 'metric') options.unshift({ label: 'ทุกห้อง', value: 'all' });
         show('เลือกห้องเรียนที่ต้องการค่ะ', options, next);
       } else if (state.stage === 'room') {
-        const result = ClassKruAiActions.guidedOverview(state.metric, identity.userId, state.value === 'all' ? null : state.value);
+        const result = ClassKruAiActions.guidedOverview(state.metric, identity.userId, state.value === 'all' ? null : state.value, state.roomIdentity);
         if (result.ok || result.reason === 'no_records') {
           transientRoomContext = state.value === 'all' ? null : { classId: state.value, fingerprint: contextFingerprint() };
           lastReadIntent = state.value === 'all' && state.metric !== 'roster_count' ? null : {
@@ -802,19 +835,19 @@
           { stage: 'restart' });
       } else if (state.stage === 'confirm_room') {
         const room = rooms().find(item => String(item.id) === state.value);
-        if (!room) throw new Error('ไม่พบห้องที่เลือกแล้ว กรุณาเริ่มใหม่ค่ะ');
+        if (!room || room.identity !== state.roomIdentity) throw new Error('ห้องที่เลือกเปลี่ยนแล้ว กรุณาเริ่มใหม่ค่ะ');
         const current = ClassKruAiActions.currentClassId?.();
         const verb = current && String(current) !== state.value ? 'เปลี่ยนห้อง' : 'เปิดหน้าเช็กชื่อ';
         show(`ยืนยัน${verb} ${room.label} แบบ${state.mode === 'qr' ? ' QR' : 'ปกติ'} ไหมคะ`, [
           { label: `${verb} · ยืนยัน`, value: 'confirm' }, { label: 'ยกเลิก', value: 'cancel' }
-        ], { stage: 'confirm', mode: state.mode, roomId: state.value, roomLabel: room.label, query: state.query, from: contextFingerprint() });
+        ], { stage: 'confirm', mode: state.mode, roomId: state.value, roomLabel: room.label, roomIdentity: room.identity, query: state.query, from: contextFingerprint() });
       } else if (state.stage === 'confirm') {
         if (state.value !== 'confirm') {
           addMessage('assistant', 'ยกเลิกการเปิดหน้าแล้วค่ะ', { kind: 'live-data', persist: false });
           status('');
           return;
         }
-        const room = rooms().find(item => String(item.id) === state.roomId && item.label === state.roomLabel);
+        const room = rooms().find(item => String(item.id) === state.roomId && item.identity === state.roomIdentity);
         if (!room || state.from !== contextFingerprint()) throw new Error('ห้องหรือหน้าจอเปลี่ยนแล้ว กรุณาเลือกใหม่ค่ะ');
         const expectedContext = { screen: ClassKruAiActions.context().screen, classId: ClassKruAiActions.currentClassId?.() || null };
         const outcome = await awaitTurn(ClassKruAiActions.executeModelAction({ type: 'navigate', target: 'checkin', highlight: true }, {
@@ -1246,6 +1279,44 @@
     addMessage('assistant', 'เริ่มบทสนทนาใหม่ได้เลยค่ะ ความชอบที่บันทึกไว้ยังใช้ได้', { kind: 'system', persist: false });
     input.focus();
   });
+  clearChat?.addEventListener('click', () => {
+    if (!clearDialog) return;
+    clearDialog.hidden = false;
+    clearCancel?.focus();
+  });
+  function closeClearDialog() {
+    if (clearDialog) clearDialog.hidden = true;
+    clearChat?.focus();
+  }
+  clearCancel?.addEventListener('click', closeClearDialog);
+  clearConfirm?.addEventListener('click', () => {
+    // Abort first so a late response or navigation cannot repopulate this chat.
+    cancelActiveTurn('reset');
+    conversationEpoch++;
+    conversationResetGeneration++;
+    history = [];
+    historyElement.replaceChildren();
+    if (starters) starters.hidden = false;
+    conversationId = newConversationId();
+    continuationToken = null;
+    lastReadIntent = null;
+    transientRoomContext = null;
+    pendingToolTurn = null;
+    guidedMenu = null;
+    conversationTokenTotal = 0;
+    providerDiagnostic = null;
+    renderTokenTotal();
+    // The saved recent transcript is the current chat; preferences stay intact.
+    const previousRecent = memory.recent;
+    memory.recent = [];
+    const saved = persistMemory();
+    if (!saved) memory.recent = previousRecent;
+    ClassKruAiActions.hideGuide();
+    status(saved ? 'ล้างแชตปัจจุบันแล้วค่ะ ความชอบที่บันทึกไว้ยังอยู่'
+      : 'ล้างแชตบนหน้าจอแล้วค่ะ แต่ยังลบประวัติที่บันทึกไว้ไม่ได้', !saved);
+    closeClearDialog();
+    input.focus();
+  });
   memoryOpen.addEventListener('click', async () => {
     memoryDialog.hidden = false;
     await readIdentity();
@@ -1263,6 +1334,16 @@
     setPanelOpen(false);
   });
   document.addEventListener('keydown', event => {
+    if (event.key === 'Tab' && clearDialog && !clearDialog.hidden) {
+      if (event.shiftKey && document.activeElement === clearCancel) { event.preventDefault(); clearConfirm?.focus(); }
+      else if (!event.shiftKey && document.activeElement === clearConfirm) { event.preventDefault(); clearCancel?.focus(); }
+      return;
+    }
+    if (event.key === 'Escape' && clearDialog && !clearDialog.hidden) {
+      event.preventDefault?.();
+      closeClearDialog();
+      return;
+    }
     if (event.key === 'Escape' && !memoryDialog.hidden) {
       memoryDialog.hidden = true;
       memoryOpen.focus();

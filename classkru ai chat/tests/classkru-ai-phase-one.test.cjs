@@ -576,6 +576,65 @@ test('read and navigation choices include every room and select the chosen ID af
   assert.equal(chosen.localClassId, 'room-0');
 });
 
+test('custom room labels, subjects and years resolve by ID and reject a renamed choice', async () => {
+  const rooms = [
+    room('custom-math', 'คณิตคิดสนุก', 'ห้องสายรุ้ง', 2569, [{ id: 'a' }, { id: 'b' }]),
+    room('custom-thai', 'ภาษาไทยสร้างสรรค์', 'ห้องสายรุ้ง', 2569, [{ id: 'c' }]),
+    room('custom-old', 'คณิตคิดสนุก', 'ห้องสายรุ้ง', 2568, [{ id: 'd' }])
+  ];
+  const fixture = makeActions({ classes: rooms, screen: 'students', hash: '#students:custom-thai' });
+  const intent = { metric: 'roster_count', scope: 'requested_class', grade: '', attendanceStatus: '', date: '', granularity: 'unspecified', academicYear: null };
+  const named = fixture.actions.executeReadIntent(intent, { userId: 'teacher-a', message: 'ห้องสายรุ้ง วิชาคณิตคิดสนุก ปีการศึกษา 2569 มีกี่คน' });
+  assert.equal(named.localClassId, 'custom-math');
+  assert.equal(named.toolResult.count, 2);
+  const ambiguous = fixture.actions.executeReadIntent(intent, { userId: 'teacher-a', message: 'ห้องสายรุ้ง มีกี่คน' });
+  assert.equal(ambiguous.toolResult.status, 'room_ambiguous');
+  const choice = ambiguous.choices.find(item => item.classId === 'custom-math');
+  rooms[0].className = 'ห้องใหม่';
+  assert.equal(choice.run().toolResult.status, 'clarification_required');
+  fixture.appState.activeWebScreen = 'students';
+  fixture.location.hash = '#students:custom-math';
+  rooms[2].className = 'ห้องเก่า';
+  const stale = fixture.actions.executeReadIntent({ ...intent, scope: 'selected_class' }, {
+    userId: 'teacher-a', message: 'ห้องสายรุ้ง มีกี่คน'
+  });
+  assert.equal(stale.localClassId, 'custom-thai');
+  rooms[1].className = 'ห้องใหม่อีกห้อง';
+  const missing = fixture.actions.executeReadIntent({ ...intent, scope: 'selected_class' }, {
+    userId: 'teacher-a', message: 'ห้องสายรุ้ง มีกี่คน'
+  });
+  assert.equal(missing.localClassId, null);
+  assert.equal(missing.toolResult.count, null);
+  rooms[1].className = 'ห้องสายรุ้ง';
+  rooms[2].className = 'ห้องสายรุ้ง';
+  assert.equal(fixture.actions.guidedOverview('roster_count', 'teacher-a', 'custom-math',
+    fixture.actions.guidedRooms('teacher-a').rooms.find(item => item.id === 'custom-thai').identity).ok, false);
+  const nav = await fixture.actions.executeModelAction({ type: 'navigate', target: 'checkin', highlight: false }, {
+    userId: 'teacher-a', message: 'พาไปเช็กชื่อ ห้องสายรุ้ง'
+  });
+  const navChoice = nav.choices.find(item => item.classId === 'custom-thai');
+  rooms[1].subject = 'ภาษาไทยใหม่';
+  assert.equal((await navChoice.run()).toolResult.status, 'blocked');
+  assert.equal(fixture.navigationCalls.length, 0);
+});
+
+test('custom labels scope score and attendance to the requested subject and year', () => {
+  const math = gradedRoom('math', 'คณิตคิดสนุก', 2569);
+  const thai = gradedRoom('thai', 'ภาษาไทยสร้างสรรค์', 2568);
+  math.className = thai.className = 'ห้องสายรุ้ง';
+  const fixture = makeActions({ classes: [math, thai], ...gradeHelpers(), attendanceReader: {
+    summarize: classroom => ({ ok: true, recorded: true, total: 4, present: 4, absent: classroom.id === 'thai' ? 2 : 1 })
+  } });
+  const grade = { metric: 'grade_count', scope: 'requested_class', grade: '4', attendanceStatus: '', date: '', granularity: 'unspecified', academicYear: null };
+  const scores = fixture.actions.executeReadIntent(grade, { userId: 'teacher-a', message: 'ห้องสายรุ้ง วิชาคณิตคิดสนุก ปีการศึกษา 2569 ได้เกรด 4 กี่คน' });
+  assert.equal(scores.localClassId, 'math');
+  assert.equal(scores.toolResult.count, 2);
+  const attendance = { metric: 'attendance_count', scope: 'requested_class', grade: '', attendanceStatus: 'absent', date: 'today', granularity: 'day', academicYear: null };
+  const read = fixture.actions.executeReadIntent(attendance, { userId: 'teacher-a', message: 'วันนี้ห้องสายรุ้ง วิชาภาษาไทยสร้างสรรค์ ปีการศึกษา 2568 ขาดกี่คน' });
+  assert.equal(read.localClassId, 'thai');
+  assert.equal(read.toolResult.count, 2);
+});
+
 test('guided overview uses authenticated aggregates and distinguishes missing records and overlapping memberships', () => {
   const rooms = [
     gradedRoom('math', 'คณิตศาสตร์'),

@@ -33,13 +33,14 @@ function fakeElement() {
 function makePanelHarness(options = {}) {
   const ids = [
     'ck-ai-panel','ck-ai-history','ck-ai-input','ck-ai-form','ck-ai-send','ck-ai-status','ck-ai-starters',
-    'ck-ai-minimize','ck-ai-expand','ck-ai-new-chat','ck-ai-memory-open','ck-ai-memory-dialog','ck-ai-memory-close',
+    'ck-ai-minimize','ck-ai-expand','ck-ai-new-chat','ck-ai-clear-chat','ck-ai-clear-dialog','ck-ai-clear-cancel','ck-ai-clear-confirm','ck-ai-memory-open','ck-ai-memory-dialog','ck-ai-memory-close',
     'ck-ai-memory-preferences','ck-ai-memory-save','ck-ai-memory-clear-recent','ck-ai-memory-delete',
     'ck-ai-memory-recent','ck-ai-memory-empty','ck-ai-memory-status','ck-ai-close','ck-ai-token-total','classkru-ai-launcher'
   ];
   const elements = Object.fromEntries(ids.map(id => [id, fakeElement()]));
   elements['ck-ai-panel'].hidden = true;
   elements['ck-ai-memory-dialog'].hidden = true;
+  elements['ck-ai-clear-dialog'].hidden = true;
   const store = new Map([['classkru_state_owner_v1', 'teacher-a']]);
   elements['ck-ai-send'].textContent = 'ส่ง';
   let failSetItem = false;
@@ -205,6 +206,39 @@ test('Enter clears the sent text and preserves a new draft typed while the provi
   }
   assert.match(fixture.elements['ck-ai-history'].children.at(-1).children[0].textContent, /คำตอบเสร็จแล้ว/);
   assert.equal(fixture.elements['ck-ai-input'].value, 'ข้อความใหม่ที่ยังไม่ส่ง');
+});
+
+test('clear current chat requires confirmation, keeps preferences and discards a late response', async () => {
+  let release;
+  const fixture = makePanelHarness({ fetch: () => new Promise(resolve => {
+    release = () => resolve({ ok: true, json: async () => ({ reply: 'คำตอบเก่า', action: null }) });
+  }) });
+  fixture.window.openClassKruAi();
+  fixture.elements['ck-ai-memory-open'].fire('click');
+  await new Promise(resolve => setImmediate(resolve));
+  fixture.elements['ck-ai-memory-preferences'].value = 'ตอบสั้น';
+  fixture.elements['ck-ai-memory-save'].fire('click');
+  await new Promise(resolve => setImmediate(resolve));
+  fixture.elements['ck-ai-input'].value = 'ข้อความที่กำลังส่ง';
+  fixture.elements['ck-ai-form'].fire('submit', { preventDefault() {} });
+  for (let i = 0; i < 20 && !release; i++) await new Promise(resolve => setImmediate(resolve));
+  assert.equal(typeof release, 'function');
+  fixture.elements['ck-ai-clear-chat'].fire('click');
+  assert.equal(fixture.elements['ck-ai-clear-dialog'].hidden, false);
+  fixture.elements['ck-ai-clear-cancel'].fire('click');
+  assert.equal(fixture.elements['ck-ai-clear-dialog'].hidden, true);
+  assert.ok(fixture.elements['ck-ai-history'].children.length);
+  fixture.elements['ck-ai-clear-chat'].fire('click');
+  fixture.elements['ck-ai-clear-confirm'].fire('click');
+  fixture.elements['ck-ai-input'].value = 'ร่างใหม่';
+  fixture.elements['ck-ai-input'].fire('input');
+  release();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(fixture.elements['ck-ai-history'].children.length, 0);
+  assert.equal(fixture.elements['ck-ai-input'].value, 'ร่างใหม่');
+  const saved = JSON.parse(fixture.store.get('classkru_ai_memory_v1:teacher-a'));
+  assert.deepEqual(saved.preferences, ['ตอบสั้น']);
+  assert.deepEqual(saved.recent, []);
 });
 
 test('starting a new chat drops the prior signed continuation before the next request', async () => {
@@ -896,7 +930,7 @@ test('guided choices retain the metric, require navigation confirmation and acce
   let navigations = 0;
   const actions = {
     context: () => ({ screen }), currentClassId: () => selected, sanitizeForProvider: value => value, hideGuide() {},
-    guidedRooms: () => ({ ok: true, rooms: [{ id: 'thai', label: 'ภาษาไทย · ป.3/1' }] }),
+    guidedRooms: () => ({ ok: true, rooms: [{ id: 'thai', label: 'ภาษาไทย · ป.3/1', identity: 'thai-identity' }] }),
     guidedOverview: (metric, _user, id) => ({ ok: true, metric, label: id || 'ทุกห้อง', total: 7, rooms: 1 }),
     executeModelAction: async (_action, options) => {
       navigations++;
@@ -934,7 +968,7 @@ test('model-requested check-in asks for mode and room before any navigation', as
   let selected = null;
   const actions = {
     context: () => ({ screen }), currentClassId: () => selected, sanitizeForProvider: value => value,
-    guidedRooms: (_user, query) => ({ ok: true, rooms: query.includes('ภาษาไทย') ? [{ id: 'thai', label: 'ภาษาไทย · ป.3/1' }] : [] }),
+    guidedRooms: (_user, query) => ({ ok: true, rooms: query.includes('ภาษาไทย') ? [{ id: 'thai', label: 'ภาษาไทย · ป.3/1', identity: 'thai-identity' }] : [] }),
     executeModelAction: async (_action, options) => {
       navigations++;
       selected = options.classId;

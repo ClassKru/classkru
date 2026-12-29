@@ -21,6 +21,8 @@
 }
 .ck-ai-panel-controls button:hover, .ck-ai-panel-controls button:focus-visible { background:var(--primary-light); color:var(--primary-deep); border-color:var(--primary-light-border); }
 .ck-ai-panel-controls svg { width:18px; height:18px; }
+.ck-ai-panel-controls .ck-ai-clear-chat, .ck-ai-memory-actions .ck-ai-clear-chat { color:var(--color-absent); }
+.ck-ai-panel-controls .ck-ai-clear-chat:hover, .ck-ai-panel-controls .ck-ai-clear-chat:focus-visible { color:var(--color-absent); border-color:var(--color-absent); }
 .ck-ai-panel-body { display:flex; flex:1; flex-direction:column; min-height:0; padding:14px 16px 16px; }
 .ck-ai-history { display:flex; flex:1; flex-direction:column; gap:12px; overflow-y:auto; min-height:0; padding:3px 2px 12px; }
 .ck-ai-history:empty { display:none; }
