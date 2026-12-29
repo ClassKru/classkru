@@ -8,3 +8,6 @@ node_modules/
 test-results/
 _worktrees/
 .env*
+
+/vendor/engines/*/
+!/vendor/engines/LICENSES/

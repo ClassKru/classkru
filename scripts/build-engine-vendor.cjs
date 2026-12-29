@@ -88,6 +88,18 @@ if (source) {
   }), 'utf8');
 }
 
+if (!source) {
+  const bundle = fs.readFileSync(path.join(__dirname, 'v5-runtime.gz'));
+  if (require('node:crypto').createHash('sha256').update(bundle).digest('hex') !== 'f295b4e8d687f82e6606cfb80bf2a171c31e7307834a2f788743ef854cac89a2') throw Error('invalid_engine_bundle');
+  const files = JSON.parse(require('node:zlib').gunzipSync(bundle));
+  for (const [name, data] of Object.entries(files)) {
+    const file = path.resolve(output, name);
+    if (!file.startsWith(output + path.sep)) throw Error('invalid_engine_path');
+    fs.mkdirSync(path.dirname(file), {recursive:true});
+    fs.writeFileSync(file, Buffer.from(data,'base64'));
+  }
+}
+
 const required = [
   'engine-manifest.json','three/build/three.module.js','three/build/three.core.js','rapier/dist/rapier.mjs','rapier/dist/rapier_wasm3d_bg.wasm',
   'mathjs/lib/browser/math.js','chartjs/dist/chart.js','chartjs/dist/chunks/helpers.dataset.js','chartjs/@kurkle/color/dist/color.esm.js','maplibre/dist/maplibre-gl.mjs',
