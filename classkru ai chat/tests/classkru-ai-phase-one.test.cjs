@@ -530,3 +530,71 @@ test('grounded classroom reply uses a compact room placeholder without duplicati
   assert.equal(template, 'คณิตศาสตร์ {{room}} ปีการศึกษา {{year}} มีผู้ได้เกรด {{grade}} จำนวน {{count}} คนค่ะ');
   assert.equal(actions.renderToolReply(template, result), 'คณิตศาสตร์ ม.3/1 ปีการศึกษา 2569 มีผู้ได้เกรด 3 จำนวน 2 คนค่ะ');
 });
+
+test('explicit subject and year outrank stale room context; selected navigation is revalidated', async () => {
+  const math = room('math', 'คณิตศาสตร์', 'ป.3/1', 2569, []);
+  const thai = room('thai', 'ภาษาไทย', 'ป.3/1', 2569, []);
+  const oldThai = room('thai-old', 'ภาษาไทย', 'ป.3/1', 2568, []);
+  const fixture = makeActions({ classes: [math, thai, oldThai] });
+  const action = { type: 'navigate', target: 'checkin', highlight: false };
+  const result = await fixture.actions.executeModelAction(action, {
+    userId: 'teacher-a', message: 'พาไปเช็กชื่อ ภาษาไทย ปีการศึกษา 2568', classId: 'math'
+  });
+  assert.equal(result.localClassId, 'thai-old');
+  assert.equal(fixture.navigationCalls[0].classId, 'thai-old');
+
+  const choices = await fixture.actions.executeModelAction(action, {
+    userId: 'teacher-a', message: 'พาไปเช็กชื่อ ป.3/1'
+  });
+  assert.equal(choices.choices.length, 3);
+  const second = choices.choices.find(choice => choice.classId === 'thai');
+  const selected = await second.run();
+  assert.equal(selected.localClassId, 'thai');
+  assert.equal(fixture.navigationCalls.at(-1).classId, 'thai');
+  fixture.appState.classes = [math, oldThai];
+  const removed = await second.run();
+  assert.equal(removed.toolResult.status, 'blocked');
+  assert.equal(removed.localClassId, null);
+});
+
+test('read and navigation choices include every room and select the chosen ID after reordering', async () => {
+  const rooms = Array.from({ length: 16 }, (_, index) =>
+    room('room-' + index, 'วิชา ' + index, 'ป.3/1', 2569, [{ id: 's' + index }]));
+  const fixture = makeActions({ classes: rooms });
+  const intent = { metric: 'roster_count', scope: 'requested_class', grade: '', attendanceStatus: '', date: '', granularity: 'unspecified', academicYear: null };
+  const read = fixture.actions.executeReadIntent(intent, { userId: 'teacher-a', message: 'ป.3/1 มีกี่คน' });
+  assert.equal(read.choices.length, 16);
+  fixture.appState.classes = [...rooms].reverse();
+  const result = read.choices[15].run();
+  assert.equal(result.localClassId, 'room-15');
+  assert.equal(result.toolResult.count, 1);
+  const navigation = await fixture.actions.executeModelAction({ type: 'navigate', target: 'checkin', highlight: false }, {
+    userId: 'teacher-a', message: 'พาไปเช็กชื่อ ป.3/1'
+  });
+  assert.equal(navigation.choices.length, 16);
+  const chosen = await navigation.choices[15].run();
+  assert.equal(chosen.localClassId, 'room-0');
+});
+
+test('guided overview uses authenticated aggregates and distinguishes missing records and overlapping memberships', () => {
+  const rooms = [
+    gradedRoom('math', 'คณิตศาสตร์'),
+    gradedRoom('thai', 'ภาษาไทย', 2568)
+  ];
+  const fixture = makeActions({ classes: rooms, ...gradeHelpers(), attendanceReader: {
+    summarize: (room, date) => ({ ok: true, recorded: room.id === 'math', total: 4, present: 2, absent: 1, late: 0, leave: 0, unmarked: 1 })
+  } });
+  assert.equal(fixture.actions.guidedRooms('teacher-a', 'ภาษาไทย').rooms[0].id, 'thai');
+  const roster = fixture.actions.guidedOverview('roster_count', 'teacher-a');
+  assert.equal(roster.total, 8);
+  assert.equal(roster.rooms, 2);
+  assert.equal(roster.years.length, 2);
+  const attendance = fixture.actions.guidedOverview('attendance_count', 'teacher-a');
+  assert.equal(attendance.included, 1);
+  assert.equal(attendance.noRecords, 1);
+  assert.equal(attendance.absent, 1);
+  assert.equal(fixture.actions.guidedOverview('roster_count', 'teacher-a', 'missing').ok, false);
+  const unavailable = makeActions({ classes: rooms, readiness: { ready: false, reason: 'owner_mismatch' } });
+  assert.equal(unavailable.actions.guidedRooms('other').ok, false);
+  assert.equal(unavailable.actions.guidedOverview('roster_count', 'other').ok, false);
+});

@@ -1,125 +1,66 @@
-/* Native capsule. Reference artwork is never loaded by this component. */
+/* ClassKru AI entry point */
 .classkru-ai-topbar {
   position: fixed;
   right: max(82px, calc(70px + env(safe-area-inset-right, 0px)));
   bottom: calc(24px + env(safe-area-inset-bottom, 0px));
   z-index: 900;
   display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  max-width: calc(100vw - 24px);
-  padding: 0;
   pointer-events: none;
-  background: transparent;
 }
+#main-app:has(.ck-ai-panel:not([hidden])) .classkru-ai-topbar { display: none; }
 #main-app .app-content { padding-bottom: 100px; }
-#main-app:has(.ck-ai-panel:not([hidden])) .classkru-ai-topbar { z-index: 8506; }
 .classkru-ai-launcher {
-  --ck-ai-blue: #608eff;
-  --ck-ai-cyan: #a5f0ff;
-  --ck-ai-violet: #ac8aff;
-  --ck-ai-pink: #f1b9ff;
-  --ck-ai-ink: #111e40;
-  --ck-ai-radius: 999px;
-  --ck-ai-speed: 12s;
-  --ck-ai-height: 2.625rem;
-  position: relative;
   display: inline-flex;
-  flex: 0 0 auto;
-  align-items: stretch;
-  box-sizing: border-box;
-  min-inline-size: 0;
-  min-block-size: var(--ck-ai-height);
-  padding: 2px;
-  border: 0;
-  border-radius: var(--ck-ai-radius);
-  appearance: none;
-  color: var(--ck-ai-ink);
+  align-items: center;
+  min-height: 44px;
+  padding: 3px;
+  border: 1px solid var(--primary-light-border);
+  border-radius: 999px;
+  background: var(--bg-card);
+  color: var(--primary-deep);
+  box-shadow: var(--shadow-md);
   cursor: pointer;
-  font: inherit;
-  text-align: center;
-  isolation: isolate;
   pointer-events: auto;
-  background: linear-gradient(115deg, var(--ck-ai-pink), #efe4ff 20%, var(--ck-ai-cyan) 38%, var(--ck-ai-blue) 58%, var(--ck-ai-pink) 78%, var(--ck-ai-cyan));
-  background-size: 300% 100%;
-  box-shadow: 0 3px 11px #9a6fea26, -4px 0 14px #d78cff24, 4px 2px 14px #66baff24;
-  animation: ckAiBorderSweep var(--ck-ai-speed) ease-in-out infinite;
-  transition: transform 220ms ease, box-shadow 220ms ease;
-  -webkit-tap-highlight-color: transparent;
+  font: inherit;
+  transition: transform .18s ease, box-shadow .18s ease;
 }
 .classkru-ai-launcher__surface {
-  position: relative;
   display: flex;
-  flex: 1;
   align-items: center;
-  justify-content: center;
-  gap: .375rem;
-  padding: .18rem .8rem .18rem .5rem;
-  border: 1px solid #fffffff0;
+  gap: 8px;
+  padding: 2px 13px 2px 3px;
   border-radius: inherit;
-  background: radial-gradient(ellipse at 12% 75%, #cfbdff73, transparent 58%), radial-gradient(ellipse at 88% 90%, #c2ebff94, transparent 66%), linear-gradient(180deg, #ffffffed, #f4edffeb 55%, #eeeaffed);
-  box-shadow: inset 0 2px 3px #fff, inset 0 -2px 4px #b4b3ff52, inset 0 0 9px #fff9;
-}
-.classkru-ai-launcher__surface::before {
-  content: "";
-  position: absolute;
-  inset: 1px 8% 53%;
-  border-radius: 999px 999px 70% 70%;
-  background: linear-gradient(180deg, #fff8, #fff0);
-  pointer-events: none;
+  background: var(--primary-light);
 }
 .classkru-ai-launcher__mark {
-  position: relative;
-  flex: 0 0 auto;
-  inline-size: 1.8rem;
-  block-size: 1.8rem;
-  overflow: visible;
+  width: 32px;
+  height: 32px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--primary-deep);
+  color: var(--bg-card);
 }
-.classkru-ai-launcher__spark-main,
-.classkru-ai-launcher__spark-small { transform-box: fill-box; transform-origin: center; }
-.classkru-ai-launcher__spark-small { animation: ckAiTwinkle 7s ease-in-out infinite; }
-.classkru-ai-launcher__label {
-  position: relative;
-  font-size: .83rem;
+.classkru-ai-launcher__mark path { fill: currentColor; }
+.classkru-ai-launcher__label, .classkru-ai-launcher__label strong {
+  color: var(--primary-deep);
+  font-size: .87rem;
   font-weight: 800;
-  line-height: 1.2;
-  letter-spacing: -.035em;
   white-space: nowrap;
-  color: var(--ck-ai-ink);
 }
-.classkru-ai-launcher__label strong { color: var(--ck-ai-ink); font-weight: inherit; }
-@media (hover: hover) {
-  .classkru-ai-launcher:hover {
-    transform: translateY(-1.5px);
-    box-shadow: 0 5px 15px #9a6fea38, -4px 0 17px #d78cff38, 4px 2px 17px #66baff38;
-  }
-}
-.classkru-ai-launcher:focus-visible { outline: 2px solid #6c48d8; outline-offset: 4px; }
-.classkru-ai-launcher:active { transform: translateY(0) scale(.98); }
-@keyframes ckAiBorderSweep {
-  0%, 15%, 100% { background-position: 0% 50%; }
-  55%, 70% { background-position: 100% 50%; }
-}
-@keyframes ckAiTwinkle {
-  0%, 65%, 100% { opacity: .85; transform: scale(1); }
-  78% { opacity: 1; transform: scale(1.09); }
-}
+.classkru-ai-launcher:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.classkru-ai-launcher:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
 @media (max-width: 768px) {
   .classkru-ai-topbar { right: calc(12px + env(safe-area-inset-right, 0px)); bottom: calc(148px + env(safe-area-inset-bottom, 0px)); }
   #main-app .app-content { padding-bottom: calc(220px + env(safe-area-inset-bottom, 0px)); }
-  .classkru-ai-launcher__surface { padding-inline: .4rem .65rem; gap: .3rem; }
-  .classkru-ai-launcher__mark { inline-size: 1.6rem; block-size: 1.6rem; }
-  .classkru-ai-launcher__label { font-size: .78rem; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .classkru-ai-launcher,
-  .classkru-ai-launcher__spark-small { animation: none; transition: none; }
-  .classkru-ai-launcher:hover,
-  .classkru-ai-launcher:active { transform: none; }
-}
-@media (forced-colors: active) {
-  .classkru-ai-launcher { border: 2px solid ButtonText; }
-  .classkru-ai-launcher__label,
-  .classkru-ai-launcher__label strong { color: ButtonText; }
-}
+@media (prefers-reduced-motion: reduce) { .classkru-ai-launcher { transition: none; transform: none; } }
+@media (forced-colors: active) { .classkru-ai-launcher { border: 2px solid ButtonText; } }
 @media print { .classkru-ai-topbar { display: none !important; } }
+
+/* Ink and a small orange accent match the ClassKru landing controls. */
+.classkru-ai-launcher { border-color:var(--border-color); color:var(--text-main); }
+.classkru-ai-launcher__surface { background:var(--bg-card); }
+.classkru-ai-launcher__mark { background:#242421; color:#fff; }
+.classkru-ai-launcher__spark-small { fill:#ff8a3d !important; }
+.classkru-ai-launcher__label, .classkru-ai-launcher__label strong { color:var(--text-main); }
+.classkru-ai-launcher:focus-visible { outline-color:#c45c19; }

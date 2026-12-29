@@ -24,6 +24,77 @@
   const memoryStatus = document.getElementById('ck-ai-memory-status');
   const launcher = document.getElementById('classkru-ai-launcher');
 
+  const icons = {
+    spark: '<path d="m12 3 1.8 6.2L20 11l-6.2 1.8L12 19l-1.8-6.2L4 11l6.2-1.8z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>',
+    new: '<path d="M12 5v14M5 12h14"/>',
+    memory: '<path d="M5 6h14v12H5zM8 9h8M8 12h6M8 15h4"/>',
+    expand: '<path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>',
+    minimize: '<path d="M5 15h14"/>',
+    close: '<path d="m6 6 12 12M18 6 6 18"/>',
+    calendar: '<path d="M4 7h16v13H4zM8 3v5m8-5v5M4 11h16"/>',
+    students: '<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m1-15a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v1"/>',
+    scores: '<path d="M5 20V10m7 10V4m7 16v-7"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 5m0 3h.01"/>'
+  };
+  function iconMarkup(name) {
+    return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (icons[name] || icons.spark) + '</svg>';
+  }
+  const starterSets = {
+    dashboard: [['help', 'ClassKru ทำอะไรได้บ้าง?'], ['calendar', 'พาไปหน้าตารางสอน'], ['students', 'เพิ่มนักเรียนยังไง?'], ['scores', 'พาไปหน้ารายงาน']],
+    classrooms: [['help', 'ClassKru ทำอะไรได้บ้าง?'], ['calendar', 'พาไปหน้าเช็กชื่อ'], ['students', 'อยากสร้างรายวิชา'], ['students', 'เพิ่มนักเรียนยังไง?']],
+    students: [['students', 'เพิ่มนักเรียนยังไง?'], ['scores', 'ห้องนี้มีกี่คน'], ['calendar', 'พาไปหน้าเช็กชื่อ']],
+    checkin: [['calendar', 'วันนี้ห้องนี้ขาดกี่คน'], ['students', 'ห้องนี้มีกี่คน'], ['scores', 'พาไปหน้าคะแนน']],
+    scores: [['scores', 'ห้องนี้ได้เกรด 4 กี่คน'], ['students', 'ห้องนี้มีกี่คน'], ['calendar', 'พาไปหน้าเช็กชื่อ']],
+    reports: [['scores', 'สรุปคะแนนห้องนี้'], ['students', 'ห้องนี้มีกี่คน'], ['help', 'ClassKru ทำอะไรได้บ้าง?']]
+  };
+  let starterScreen = null;
+  function refreshStarters() {
+    if (!starters) return;
+    const screen = ClassKruAiActions.context?.().screen || 'dashboard';
+    if (screen === starterScreen) return;
+    starterScreen = screen;
+    const intro = document.createElement('div');
+    intro.className = 'ck-ai-welcome';
+    const mark = document.createElement('span');
+    mark.className = 'ck-ai-welcome-mark';
+    mark.innerHTML = iconMarkup('spark');
+    const title = document.createElement('strong');
+    title.textContent = 'วันนี้ให้ช่วยอะไรดีคะ';
+    const description = document.createElement('small');
+    description.textContent = 'ถามข้อมูลหรือให้ช่วยเปิดหน้าที่ต้องการใน ClassKru';
+    intro.append(mark, title, description);
+    const suggestions = document.createElement('div');
+    suggestions.className = 'ck-ai-suggestions';
+    const contextual = starterSets[screen] || starterSets.dashboard;
+    const prompts = [['students', 'ดูข้อมูลห้องเรียน', 'overview'], ['calendar', 'เช็คชื่อ', 'attendance'], ...(screen === 'classrooms' ? contextual : contextual.slice(0, 2))];
+    for (const [icon, prompt, guide] of prompts) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('data-prompt', prompt);
+      if (guide) button.setAttribute('data-guide', guide);
+      const symbol = document.createElement('span');
+      symbol.innerHTML = iconMarkup(icon);
+      const label = document.createElement('span');
+      label.textContent = prompt;
+      button.append(symbol, label);
+      suggestions.appendChild(button);
+    }
+    starters.replaceChildren(intro, suggestions);
+  }
+  function decorateControls() {
+    const heading = panel.querySelector?.('.ck-ai-panel-head > div:first-child');
+    if (heading) {
+      const mark = document.createElement('span');
+      mark.className = 'ck-ai-head-mark';
+      mark.innerHTML = iconMarkup('spark');
+      heading.prepend(mark);
+    }
+    for (const [id, icon] of [['ck-ai-new-chat','new'], ['ck-ai-memory-open','memory'], ['ck-ai-expand','expand'], ['ck-ai-minimize','minimize'], ['ck-ai-close','close']]) {
+      const button = document.getElementById(id);
+      if (button) button.innerHTML = iconMarkup(icon);
+    }
+  }
+
   const OWNER_KEY = 'classkru_state_owner_v1';
   const MEMORY_PREFIX = 'classkru_ai_memory_v1:';
   const MEMORY_TTL = 7 * 24 * 60 * 60 * 1000;
@@ -58,6 +129,8 @@
   let lastReadIntent = null;
   let transientRoomContext = null;
   let pendingToolTurn = null;
+  let guidedMenu = null;
+  let guidedSequence = 0;
 
   function emptyMemory() { return { recent: [], preferences: [] }; }
 
@@ -128,8 +201,7 @@
 
   function updateTurnProgress(turn) {
     if (!isCurrentTurn(turn)) return;
-    const elapsed = Math.floor((Date.now() - turn.startedAt) / 1000);
-    status(`${turn.stage} · ${elapsed} วินาที`);
+    status(turn.stage);
   }
 
   function setTurnStage(turn, stage) {
@@ -155,7 +227,7 @@
       sendButton.setAttribute('title', 'ยกเลิกการประมวลผล');
     }
     updateTurnProgress(turn);
-    turn.progressTimer = setInterval(() => updateTurnProgress(turn), 1000);
+
     return turn;
   }
 
@@ -303,17 +375,34 @@
   function renderBubble(role, content, choices = []) {
     const bubble = document.createElement('div');
     bubble.className = `ck-ai-message ${role}`;
+    if (content === 'สวัสดีค่ะ บอกได้เลยว่าอยากทำอะไรใน ClassKru ฉันจะช่วยพาไปและชี้ตำแหน่งให้') bubble.className += ' ck-ai-welcome-placeholder';
     const text = document.createElement('p');
     text.textContent = content;
     bubble.appendChild(text);
     if (choices.length) {
+      if (choices[0].kind === 'guided') bubble.className += ' ck-ai-has-guided-options';
       const group = document.createElement('div');
       group.className = 'ck-ai-message-choices';
-      choices.slice(0, 13).forEach(choice => {
+      if (choices.length > 8) {
+        const search = document.createElement('input');
+        search.type = 'search';
+        search.className = 'ck-ai-choice-search';
+        search.placeholder = 'ค้นหาห้องหรือรายวิชา';
+        search.setAttribute('aria-label', 'ค้นหาตัวเลือกห้องเรียน');
+        search.addEventListener('input', () => {
+          const query = search.value.trim().toLocaleLowerCase('th');
+          Array.from(group.children).forEach(button => { button.hidden = !button.textContent.toLocaleLowerCase('th').includes(query); });
+        });
+        bubble.appendChild(search);
+      }
+      choices.forEach(choice => {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = choice.label;
-        button.addEventListener('click', () => { void runLocalChoice(choice); });
+        button.addEventListener('click', () => {
+          if (choice.kind === 'guided') void runGuidedChoice(choice);
+          else void runLocalChoice(choice);
+        });
         group.appendChild(button);
       });
       bubble.appendChild(group);
@@ -330,6 +419,7 @@
 
   function addMessage(role, content, options = {}) {
     const value = String(content || '').slice(0, 1500);
+    if (starters && role === 'user') starters.hidden = true;
     renderBubble(role, value, options.choices || []);
     history.push({ role, content: value, kind: options.kind || 'conversation', at: Date.now() });
     trimHistory();
@@ -345,12 +435,14 @@
 
   function restoreConversation() {
     history = [];
+    if (starters) starters.hidden = false;
     historyElement.replaceChildren();
     conversationId = null;
     continuationToken = null;
     lastReadIntent = null;
     transientRoomContext = null;
     pendingToolTurn = null;
+    guidedMenu = null;
     conversationTokenTotal = 0;
     providerDiagnostic = null;
     renderTokenTotal();
@@ -369,6 +461,7 @@
     conversationEpoch++;
     identityEpoch++;
     history = [];
+    if (starters) starters.hidden = false;
     historyElement.replaceChildren();
     conversationTokenTotal = 0;
     providerDiagnostic = null;
@@ -379,9 +472,11 @@
     lastReadIntent = null;
     transientRoomContext = null;
     pendingToolTurn = null;
+    guidedMenu = null;
     memory = identityUserId && observedStorageOwner === identityUserId ? loadMemory(identityUserId) : emptyMemory();
     if (identityUserId && observedStorageOwner === identityUserId) restoreConversation();
     if (!panel.hidden && history.length === 0) addMessage('assistant', 'สวัสดีค่ะ บอกได้เลยว่าอยากทำอะไรใน ClassKru ฉันจะช่วยพาไปและชี้ตำแหน่งให้', { kind: 'system', persist: false });
+
     if (!memoryDialog.hidden) renderMemoryDialog();
   }
 
@@ -458,9 +553,19 @@
   function setPanelOpen(open, { focus = true, restoreLauncherFocus = false } = {}) {
     const next = Boolean(open);
     panel.hidden = !next;
+    const dock = document.getElementById('classkru-ai-dock');
+    const header = panel.querySelector?.('.ck-ai-panel-controls');
+    const destination = next ? header : dock;
+    if (destination) {
+      for (const id of ['ck-ai-brief-controls', 'ck-ai-model-controls', 'ck-ai-token-total']) {
+        const control = document.getElementById(id);
+        if (control) destination.appendChild(control);
+      }
+    }
     launcher?.setAttribute('aria-expanded', String(next));
     launcher?.setAttribute('aria-label', next ? 'ย่อ ClassKru AI' : 'เปิด ClassKru AI');
     launcher?.setAttribute('title', next ? 'ย่อ ClassKru AI' : 'เปิด ClassKru AI');
+    if (next) refreshStarters();
     if (next && focus) input.focus();
     else if (!next && (focus || restoreLauncherFocus)) launcher?.focus();
   }
@@ -589,6 +694,7 @@
     conversationResetGeneration++;
     memory = emptyMemory();
     history = [];
+    if (starters) starters.hidden = false;
     historyElement.replaceChildren();
     conversationId = newConversationId();
     continuationToken = null;
@@ -600,6 +706,138 @@
     renderTokenTotal();
     renderMemoryDialog();
     updateMemoryStatus('ลบความจำของบัญชีนี้แล้ว');
+  }
+
+  function clearGuidedOptions() {
+    document.querySelectorAll?.('.ck-ai-has-guided-options .ck-ai-message-choices, .ck-ai-has-guided-options .ck-ai-choice-search')
+      .forEach(element => { element.hidden = true; });
+  }
+
+  function guidedOptions(text, options, state, ownerId) {
+    const id = ++guidedSequence;
+    guidedMenu = { id, options, state, ownerId };
+    addMessage('assistant', text, { kind: 'live-data', persist: false,
+      choices: options.map(option => ({ label: option.label, kind: 'guided', menuId: id, value: option.value })) });
+    status('');
+  }
+
+  function guidedResultText(result) {
+    if (!result.ok) {
+      if (result.reason === 'no_classes') return 'ยังไม่มีห้องเรียนที่โหลดค่ะ เพิ่มห้องเรียนแล้วลองอีกครั้งได้เลย';
+      if (result.reason === 'no_records') return 'ยังไม่มีรายการสำหรับขอบเขตนี้ค่ะ ลองตรวจข้อมูลในหน้าที่เกี่ยวข้อง';
+      return 'ยังอ่านข้อมูลไม่ได้ค่ะ กรุณาตรวจการเข้าสู่ระบบและการซิงก์ แล้วลองอีกครั้ง';
+    }
+    const partial = result.noRecords || result.unavailable
+      ? ` รวมเฉพาะ ${result.included} จาก ${result.rooms} ห้องที่มีข้อมูลพร้อมใช้` : '';
+    const overlap = result.rooms > 1 ? ' นับตามรายวิชา ผู้เรียนอาจซ้ำกัน' : '';
+    const years = result.years?.length > 1 ? ` รวมปีการศึกษา ${result.years.join(', ')}` : '';
+    const source = result.source === 'browser' ? ' · ข้อมูลในเบราว์เซอร์อาจยังไม่ซิงก์' : '';
+    if (result.metric === 'roster_count') return `${result.label} มีรายชื่อ ${result.total} รายการค่ะ${partial}${overlap}${years}${source}`;
+    if (result.metric === 'score_summary') return `${result.label} มีรายการคะแนน ${result.items} รายการ บันทึกครบ ${result.complete} รายชื่อ และยังไม่ครบ ${result.incomplete} รายชื่อค่ะ${partial}${overlap}${years}${source}`;
+    return `${result.label} วันนี้ มา ${result.present} ขาด ${result.absent} สาย ${result.late} ลา ${result.leave} และยังไม่ระบุ ${result.unmarked} รายชื่อค่ะ${partial}${overlap}${years}${source}`;
+  }
+
+  async function runGuidedChoice(choice) {
+    if (busy) return;
+    const initial = Boolean(choice.start);
+    const menu = guidedMenu;
+    if (!initial && (!menu || choice.menuId !== menu.id || !menu.options.some(item => item.value === choice.value))) {
+      status('ตัวเลือกนี้หมดอายุแล้ว กรุณาเริ่มจากคำถามล่าสุดค่ะ', true);
+      return;
+    }
+    const owner = ownerSnapshot();
+    if (!initial && (!owner.available || owner.ownerId !== menu.ownerId)) {
+      guidedMenu = null;
+      status('บัญชีเปลี่ยนแล้ว กรุณาเริ่มใหม่ค่ะ', true);
+      return;
+    }
+    const state = initial ? { stage: choice.start, query: choice.query || '' } : { ...menu.state, value: choice.value };
+    clearGuidedOptions();
+    guidedMenu = null;
+    pendingToolTurn = null;
+    addMessage('user', choice.label, { kind: 'live-data', persist: false });
+    const turn = beginTurn('กำลังตรวจข้อมูลห้องเรียน');
+    if (!turn) return;
+    try {
+      const identity = await readIdentity(turn);
+      if (!identityIsReady(identity) || !initial && identity.userId !== menu.ownerId) throw new Error('กรุณายืนยันบัญชีและรอข้อมูลซิงก์ก่อนค่ะ');
+      if (!await identityStillCurrent(identity, null, null, turn)) throw new Error('บัญชีเปลี่ยนแล้ว กรุณาเริ่มใหม่ค่ะ');
+      const show = (text, options, next) => guidedOptions(text, options, next, identity.userId);
+      const rooms = () => {
+        const result = ClassKruAiActions.guidedRooms(identity.userId, state.query || '');
+        if (!result.ok) throw new Error('ข้อมูลห้องเรียนยังไม่พร้อม กรุณารอการซิงก์แล้วลองอีกครั้งค่ะ');
+        return result.rooms;
+      };
+      if (state.stage === 'overview') {
+        show('อยากดูข้อมูลส่วนไหนคะ', [
+          { label: 'จำนวนนักเรียน', value: 'roster_count' }, { label: 'สรุปคะแนน', value: 'score_summary' },
+          { label: 'การเข้าเรียนวันนี้', value: 'attendance_count' }
+        ], { stage: 'metric' });
+      } else if (state.stage === 'attendance') {
+        show('ต้องการเช็กชื่อแบบไหนคะ', [{ label: 'เช็กชื่อปกติ', value: 'normal' }, { label: 'เช็กชื่อด้วย QR', value: 'qr' }],
+          { stage: 'mode', query: state.query });
+      } else if (state.stage === 'metric' || state.stage === 'mode') {
+        const available = rooms();
+        if (!available.length) {
+          addMessage('assistant', 'ยังไม่มีห้องเรียนที่โหลดค่ะ เพิ่มห้องเรียนแล้วลองอีกครั้งได้เลย', { kind: 'live-data', persist: false });
+          status('');
+          return;
+        }
+        const next = state.stage === 'metric' ? { stage: 'room', metric: state.value } : { stage: 'confirm_room', mode: state.value, query: state.query };
+        const options = available.map(room => ({ label: room.label, value: String(room.id) }));
+        if (state.stage === 'metric') options.unshift({ label: 'ทุกห้อง', value: 'all' });
+        show('เลือกห้องเรียนที่ต้องการค่ะ', options, next);
+      } else if (state.stage === 'room') {
+        const result = ClassKruAiActions.guidedOverview(state.metric, identity.userId, state.value === 'all' ? null : state.value);
+        if (result.ok || result.reason === 'no_records') {
+          transientRoomContext = state.value === 'all' ? null : { classId: state.value, fingerprint: contextFingerprint() };
+          lastReadIntent = state.value === 'all' && state.metric !== 'roster_count' ? null : {
+            metric: state.metric, scope: state.value === 'all' ? 'all_classes' : 'selected_class',
+            grade: '', attendanceStatus: state.metric === 'attendance_count' ? 'present' : '',
+            date: state.metric === 'attendance_count' ? 'today' : '',
+            granularity: state.metric === 'attendance_count' ? 'day' : 'unspecified', academicYear: null
+          };
+        }
+        show(guidedResultText(result), [{ label: 'ดูข้อมูลห้องเรียนอีกครั้ง', value: 'overview' }, { label: 'เช็กชื่อ', value: 'attendance' }],
+          { stage: 'restart' });
+      } else if (state.stage === 'confirm_room') {
+        const room = rooms().find(item => String(item.id) === state.value);
+        if (!room) throw new Error('ไม่พบห้องที่เลือกแล้ว กรุณาเริ่มใหม่ค่ะ');
+        const current = ClassKruAiActions.currentClassId?.();
+        const verb = current && String(current) !== state.value ? 'เปลี่ยนห้อง' : 'เปิดหน้าเช็กชื่อ';
+        show(`ยืนยัน${verb} ${room.label} แบบ${state.mode === 'qr' ? ' QR' : 'ปกติ'} ไหมคะ`, [
+          { label: `${verb} · ยืนยัน`, value: 'confirm' }, { label: 'ยกเลิก', value: 'cancel' }
+        ], { stage: 'confirm', mode: state.mode, roomId: state.value, roomLabel: room.label, query: state.query, from: contextFingerprint() });
+      } else if (state.stage === 'confirm') {
+        if (state.value !== 'confirm') {
+          addMessage('assistant', 'ยกเลิกการเปิดหน้าแล้วค่ะ', { kind: 'live-data', persist: false });
+          status('');
+          return;
+        }
+        const room = rooms().find(item => String(item.id) === state.roomId && item.label === state.roomLabel);
+        if (!room || state.from !== contextFingerprint()) throw new Error('ห้องหรือหน้าจอเปลี่ยนแล้ว กรุณาเลือกใหม่ค่ะ');
+        const expectedContext = { screen: ClassKruAiActions.context().screen, classId: ClassKruAiActions.currentClassId?.() || null };
+        const outcome = await awaitTurn(ClassKruAiActions.executeModelAction({ type: 'navigate', target: 'checkin', highlight: true }, {
+          userId: identity.userId, classId: room.id, selectedByUser: true, message: state.query || '', expectedContext, signal: turn.controller.signal
+        }), turn, 'กำลังตรวจหน้าเช็กชื่อ');
+        if (!outcome.navigation?.ok || !await verifyNavigation(outcome.navigation)
+          || !await identityStillCurrent(identity, null, null, turn)) throw new Error('เปิดห้องที่เลือกไม่สำเร็จค่ะ กรุณาลองใหม่');
+        addMessage('assistant', state.mode === 'qr' ? 'เปิดหน้าเช็กชื่อแล้วค่ะ กดเช็กชื่อด้วย QR ในหน้านั้นเพื่อเริ่มได้เลย' : 'เปิดหน้าเช็กชื่อห้องที่เลือกแล้วค่ะ',
+          { kind: 'live-data', persist: false });
+        status('');
+        minimizeAfterNavigation();
+      } else if (state.stage === 'restart') {
+        show(state.value === 'overview' ? 'อยากดูข้อมูลส่วนไหนคะ' : 'ต้องการเช็กชื่อแบบไหนคะ',
+          state.value === 'overview' ? [{ label: 'จำนวนนักเรียน', value: 'roster_count' }, { label: 'สรุปคะแนน', value: 'score_summary' }, { label: 'การเข้าเรียนวันนี้', value: 'attendance_count' }]
+            : [{ label: 'เช็กชื่อปกติ', value: 'normal' }, { label: 'เช็กชื่อด้วย QR', value: 'qr' }],
+          { stage: state.value === 'overview' ? 'metric' : 'mode' });
+      }
+    } catch (error) {
+      if (isCurrentTurn(turn)) {
+        addMessage('assistant', error.message || 'ดำเนินการไม่สำเร็จค่ะ กรุณาลองใหม่', { kind: 'live-data', persist: false });
+        status('', false);
+      }
+    } finally { finishTurn(turn); }
   }
 
   async function runLocalChoice(choice) {
@@ -756,6 +994,15 @@
   async function send(message) {
     const text = String(message || '').trim();
     if (busy || !text || text.length > 1000) return;
+    const typedOption = guidedMenu?.options.find(option => option.label === text || option.value === text);
+    const quickStart = ['ดูข้อมูลห้องเรียน', 'เช็คชื่อ', 'เช็กชื่อ'].includes(text) ? (text === 'ดูข้อมูลห้องเรียน' ? 'overview' : 'attendance') : null;
+    if (typedOption || quickStart) {
+      if (input.value.trim() === text) input.value = '';
+      void runGuidedChoice(typedOption ? { ...typedOption, menuId: guidedMenu.id } : { label: text, start: quickStart });
+      return;
+    }
+    clearGuidedOptions();
+    guidedMenu = null;
     const turn = beginTurn('กำลังยืนยันบัญชี');
     if (!turn) return;
     const submittedValue = input.value;
@@ -823,6 +1070,14 @@
           return;
         }
         const needsRoomChoice = Array.isArray(read.choices) && read.choices.length > 0;
+        if (needsRoomChoice) {
+          addMessage('assistant', 'พบหลายห้องค่ะ เลือกห้องที่ต้องการเพื่ออ่านข้อมูลต่อได้เลย', {
+            kind: 'live-data', persist: false,
+            choices: read.choices.map(option => ({ label: option.label, classId: option.classId, kind: option.kind, run: option.run, turnId: turn.id }))
+          });
+          status('เลือกห้องเรียนเพื่อดำเนินการต่อ');
+          return;
+        }
         const composed = await requestAi({ identity, message: providerMessage, history: previousHistory, mode: 'compose', toolResult: read.toolResult, expectedContext: contextAtRequest, turn });
         if (!await identityStillCurrent(identity, contextAtRequest, sendConversationEpoch, turn)) {
           pendingToolTurn = null;
@@ -837,6 +1092,14 @@
         }
         addMessage('assistant', reply, { kind: 'live-data', persist: false, choices });
         status('');
+        return;
+      }
+
+      if (result.action?.target === 'checkin') {
+        setLatestMessageKind('live-data');
+        guidedOptions('ต้องการเช็กชื่อแบบไหนคะ', [
+          { label: 'เช็กชื่อปกติ', value: 'normal' }, { label: 'เช็กชื่อด้วย QR', value: 'qr' }
+        ], { stage: 'mode', query: text }, identity.userId);
         return;
       }
 
@@ -876,6 +1139,14 @@
           return;
         }
         const navigationFingerprint = contextFingerprint();
+        if (hasChoices) {
+          addMessage('assistant', 'เลือกห้องเรียนที่ต้องการเปิดได้เลยค่ะ', {
+            kind: 'live-data', persist: false,
+            choices: outcome.choices.map(option => ({ label: option.label, classId: option.classId, kind: option.kind, run: option.run, turnId: turn.id }))
+          });
+          status('เลือกห้องเรียนเพื่อดำเนินการต่อ');
+          return;
+        }
         const composed = await requestAi({ identity, message: providerMessage, history: previousHistory, mode: 'compose', toolResult: navigationResult, expectedContext: navigationFingerprint, turn });
         if (!await identityStillCurrent(identity, navigationFingerprint, sendConversationEpoch, turn) || actionNavigation?.ok && !await verifyNavigation(actionNavigation)) {
           pendingToolTurn = null;
@@ -908,6 +1179,14 @@
       pendingToolTurn = null;
       restoreSubmittedValue();
       status(error.message || 'เชื่อมต่อผู้ช่วยไม่ได้', true);
+      if (/เชื่อมต่อ|ผู้ช่วยยังตอบไม่ได้|ใช้เวลานาน|OpenRouter/u.test(error.message || '')) {
+        addMessage('assistant', 'ยังติดต่อ AI ไม่ได้ค่ะ หากต้องการใช้ข้อมูลในแอป เลือกทางลัดได้เลย', {
+          kind: 'live-data', persist: false, choices: [
+            { label: 'ดูข้อมูลห้องเรียน', kind: 'guided', start: 'overview' },
+            { label: 'เช็กชื่อ', kind: 'guided', start: 'attendance' }
+          ]
+        });
+      }
     } finally {
       finishTurn(turn);
     }
@@ -929,6 +1208,7 @@
     } else if (activeVersion) window.setClassKruAiBriefVersion(activeVersion);
   };
 
+  decorateControls();
   input.addEventListener('input', () => { composerRevision += 1; });
   sendButton.addEventListener('click', event => {
     if (!activeTurn) return;
@@ -948,8 +1228,10 @@
     }
   });
   starters.addEventListener('click', event => {
-    const prompt = event.target.closest('[data-prompt]')?.dataset.prompt;
-    if (prompt) void send(prompt);
+    const button = event.target.closest('[data-prompt]');
+    const prompt = button?.dataset.prompt;
+    if (button?.dataset.guide) void runGuidedChoice({ label: prompt, start: button.dataset.guide });
+    else if (prompt) void send(prompt);
   });
   minimize.addEventListener('click', () => {
     setPanelOpen(false);
@@ -957,6 +1239,7 @@
   expand.addEventListener('click', () => {
     const expanded = panel.classList.toggle('is-expanded');
     expand.setAttribute('aria-label', expanded ? 'ลดขนาดแผงสนทนา' : 'ขยายแผงสนทนา');
+    expand.setAttribute('aria-pressed', String(expanded));
   });
   newChat.addEventListener('click', () => {
     resetConversation(window.classKruAiDeveloper ? activeBriefVersion : null);
