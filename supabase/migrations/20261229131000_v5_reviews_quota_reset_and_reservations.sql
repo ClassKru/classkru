@@ -58,9 +58,9 @@ create function public.v5_monthly_usage_v2(
   p_tokens bigint default null,
   p_provider_id text default null,
   p_outcome text default null,
-  p_prompt_tokens bigint,
-  p_requested_output bigint,
-  p_request_key text
+  p_prompt_tokens bigint default null,
+  p_requested_output bigint default null,
+  p_request_key text default null
 ) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
