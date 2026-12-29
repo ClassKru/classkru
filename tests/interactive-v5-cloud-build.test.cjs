@@ -94,6 +94,25 @@ test('V5 cloud build exposes a process operation and persists a successful artif
   assert.equal((await build.get(accepted.job.id)).state, 'succeeded');
 });
 
+test('quota operation keys stay stable within a generation and advance for an explicit retry', async () => {
+  const conversation = { id:'quota-operation', status:'draft', draft:{} };
+  const store = createStore({ id:conversation.id, state:{ conversation, jobs:[], active_operation:null } });
+  const architectKeys=[];
+  const builderKeys=[];
+  const build=createCloudBuild({
+    store,
+    conversationClient:{confirm:()=>({brief:{learning:{topic:'สังเคราะห์'}},conversation:{...conversation,status:'confirmed'}})},
+    architectClient:{async createSpecification({quotaKey}){architectKeys.push(quotaKey);return {specification:{media:{title:'ทดลอง'}}};}},
+    builderClient:{async build({quotaKey}){builderKeys.push(quotaKey);if(builderKeys.length===1)throw Object.assign(new Error('busy'),{code:'monthly_quota_busy'});return {artifact_id:'artifact-quota'};}},
+    artifactStore:{deleteValidated:async()=>true},idFactory:()=> 'quota-job'
+  });
+  const accepted=await build.confirm({conversationId:conversation.id,editedDraft:{},idempotencyKey:'quota-retry'});
+  assert.equal((await build.process(accepted.job.id)).state,'retryable_failed');
+  assert.equal((await build.retry(accepted.job.id)).state,'succeeded');
+  assert.deepEqual(architectKeys,['quota-job:generation:1:architect']);
+  assert.deepEqual(builderKeys,['quota-job:generation:1:builder','quota-job:generation:2:builder']);
+});
+
 test('V5 build confirmation reopens a completed conversation benchmark as a queued generation', async () => {
   const experimentId = 'ea99842a-2115-4fc9-a145-1ab15a1f5611';
   const conversation = {
@@ -249,6 +268,7 @@ test('V5 requires a concrete 3D scene brief before a Three.js build can start', 
     schema_version: '1.1', brief_ref: { brief_id: 'brief-3d', revision: 1 },
     media: { title: 'เรียงพยัญชนะไทย', format: 'single-page-html', presentation_type: 'game', rendering_strategy: 'html-css-three-js', presentation_strategy: 'บัตรพยัญชนะลอยในห้องเรียน', design_rationale: 'ให้เห็นลำดับผ่านตำแหน่งในฉาก' },
     three_d_scene: { scene: 'ห้องเรียนที่มีบัตรพยัญชนะลอยตามลำดับ', learning_focus: 'ตำแหน่งซ้ายไปขวาช่วยให้เห็นลำดับ ก–ฮ', objects: ['บัตรพยัญชนะ', 'รางลำดับ'], camera: 'มุมมองด้านหน้าเห็นรางครบ', learner_action: 'เลือกบัตรตามลำดับ', fallback: 'รางบัตรพยัญชนะ 2D ที่เลือกและเรียงได้' },
+    engine_plan: { engines:['three'], reason:'ฉาก 3D ช่วยให้ผู้เรียนเห็นการจัดลำดับเชิงพื้นที่' },
     learning_design: { intent: 'เรียงพยัญชนะไทย', objective_alignment: ['เรียง ก–ฮ ได้'], learner_experience: ['เลือกบัตร', 'ตรวจลำดับ'], academic_rules: ['ใช้ลำดับพยัญชนะไทย'] },
     interaction: { requirement: 'required', primary_action: 'เลือกบัตร', media_response: 'บัตรเลื่อนไปยังราง', states: ['เริ่มต้น'], feedback_rules: ['บอกว่าลำดับถูกหรือผิด'] },
     content: { key_concepts: ['พยัญชนะไทย'], teacher_review_required: [] },

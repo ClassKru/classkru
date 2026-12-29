@@ -6,8 +6,26 @@ const LEGACY_CONTRACT_VERSION = '1.0';
 const MEDIA_TYPES = new Set(['interactive', 'simulation', 'practice', 'game', 'visualization', 'explainer']);
 const INTERACTION_REQUIREMENTS = new Set(['none', 'optional', 'required']);
 const RENDERING_STRATEGIES = new Set(['html-css-js', 'html-css-svg-js', 'html-css-canvas-js', 'html-css-three-js']);
+const { ENGINES } = require('../engine-registry/registry');
+const ENGINE_IDS = new Set(ENGINES.map(engine => engine.id));
 
 const artifactSchema = Object.freeze({ type: 'object', additionalProperties: false, required: ['title', 'summary', 'html'], properties: { title: { type: 'string' }, summary: { type: 'string' }, html: { type: 'string' } } });
+function engineImportMap(engineIds = []) {
+  const imports = {};
+  if (engineIds.includes('chartjs')) imports['@kurkle/color'] = '/vendor/engines/chartjs/@kurkle/color/dist/color.esm.js';
+  if (engineIds.includes('tone')) {
+    imports['standardized-audio-context'] = '/vendor/engines/tone/standardized-audio-context/build/es2019/module.js';
+    imports['automation-events'] = '/vendor/engines/tone/automation-events/build/es2019/module.js';
+  }
+  if (engineIds.includes('tone') || engineIds.includes('turf')) imports.tslib = '/vendor/engines/tone/tslib/tslib.es6.mjs';
+  if (engineIds.includes('turf')) {
+    for (const name of ['distance','area','length','centroid','bbox','helpers','invariant','meta']) {
+      imports[`@turf/${name}`] = `/vendor/engines/turf/@turf/${name}/dist/esm/index.js`;
+    }
+  }
+  return { imports };
+}
+function engineImportMapMarkup(engineIds = []) { return `<script type="importmap" data-v5-approved-engines>${JSON.stringify(engineImportMap(engineIds))}</script>`; }
 function codedError(code) { return Object.assign(new Error(code), { code }); }
 function text(value, max = 500) { return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : ''; }
 function nullableText(value, max = 500) { return typeof value === 'string' ? text(value, max) || null : null; }
@@ -22,6 +40,7 @@ function validateBuildSpecification(value) {
   const normalized = Object.freeze({
     schema_version: CONTRACT_VERSION, brief_ref: { brief_id: text(ref.brief_id, 100), revision: Number(ref.revision) },
     media: { title: text(media.title, 160), format: text(media.format, 50), presentation_type: text(media.presentation_type, 40), rendering_strategy: strategy, presentation_strategy: text(media.presentation_strategy, 500), design_rationale: text(media.design_rationale, 800) },
+    engine_plan: { engines: texts(value.engine_plan?.engines, 5, 50), reason: text(value.engine_plan?.reason, 400) },
     three_d_scene: strategy === 'html-css-three-js' ? { scene: text(scene.scene, 500), learning_focus: text(scene.learning_focus, 500), objects: texts(scene.objects, 8), camera: text(scene.camera, 300), learner_action: nullableText(scene.learner_action, 300), fallback: text(scene.fallback, 300) } : null,
     learning_design: { intent: text(learning.intent, 500), objective_alignment: texts(learning.objective_alignment, 5), learner_experience: texts(learning.learner_experience, 6), academic_rules: texts(learning.academic_rules, 8) },
     interaction: { requirement: text(interaction.requirement, 20), primary_action: nullableText(interaction.primary_action), media_response: nullableText(interaction.media_response), states: texts(interaction.states, 6), feedback_rules: texts(interaction.feedback_rules, 6) },
@@ -38,8 +57,11 @@ function validateBuildSpecification(value) {
     && (normalized.interaction.requirement !== 'none' || (!normalized.interaction.primary_action && !normalized.interaction.media_response))
     && normalized.ui.components.length && normalized.ui.accessibility_requirements.length && normalized.html_requirements.single_page && normalized.html_requirements.document_structure.includes('doctype')
     && Number.isInteger(normalized.html_requirements.max_html_characters) && normalized.html_requirements.max_html_characters > 0 && normalized.html_requirements.max_html_characters <= 45000
+    && normalized.engine_plan.engines.every(id => ENGINE_IDS.has(id)) && normalized.engine_plan.reason
     && normalized.runtime_requirements.network === 'deny' && normalized.runtime_requirements.persistent_storage === 'deny' && normalized.runtime_requirements.external_dependencies === 'deny' && normalized.acceptance_criteria.length
     && (strategy !== 'html-css-three-js' || (normalized.three_d_scene.scene && normalized.three_d_scene.learning_focus && normalized.three_d_scene.objects.length && normalized.three_d_scene.camera && normalized.three_d_scene.fallback));
+  if (strategy === 'html-css-three-js' && !normalized.engine_plan.engines.includes('three')) throw codedError('build_specification_invalid');
+  if (strategy !== 'html-css-three-js' && normalized.engine_plan.engines.includes('three')) throw codedError('build_specification_invalid');
   if (!valid) throw codedError('build_specification_invalid');
   return normalized;
 }
@@ -63,15 +85,20 @@ function validateLegacySpecification(value) {
   return normalized;
 }
 
-function validateArtifact(value, { maxHtmlCharacters, allowThreeJs = false, interactionRequirement = 'required', requireAccessibility = false } = {}) {
+function validateArtifact(value, { maxHtmlCharacters, allowThreeJs = false, engineIds = [], interactionRequirement = 'required', requireAccessibility = false } = {}) {
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(key => !['title', 'summary', 'html'].includes(key))) throw codedError('artifact_response_invalid');
-  const artifact = Object.freeze({ title: text(value.title, 160), summary: text(value.summary, 500), html: typeof value.html === 'string' ? value.html.trim() : '' });
+  let html = typeof value.html === 'string' ? value.html.trim() : '';
+  if (Object.keys(engineImportMap(engineIds).imports).length) {
+    if (/<script\b[^>]*\btype\s*=\s*["']importmap["']/i.test(html)) throw Object.assign(codedError('artifact_validation_failed'), { validationErrors:['engine_import_map_forbidden'] });
+    html = html.replace(/<head\b[^>]*>/i, match => `${match}${engineImportMapMarkup(engineIds)}`);
+  }
+  const artifact = Object.freeze({ title: text(value.title, 160), summary: text(value.summary, 500), html });
   if (!artifact.title || !artifact.html) throw codedError('artifact_response_invalid');
 
   const errors = [
-    ...validateTechnicalHtml(artifact.html, maxHtmlCharacters, allowThreeJs),
-    ...validateJavaScript(artifact.html, allowThreeJs),
-    ...validateSafety(artifact.html),
+    ...validateTechnicalHtml(artifact.html, maxHtmlCharacters, allowThreeJs, engineIds),
+    ...validateJavaScript(artifact.html, allowThreeJs, engineIds),
+    ...validateSafety(artifact.html, engineIds),
     ...validateAccessibility(artifact.html, requireAccessibility),
     ...validateMediaRequirements(artifact.html, allowThreeJs),
     ...validateInteraction(artifact.html, interactionRequirement)
@@ -80,7 +107,7 @@ function validateArtifact(value, { maxHtmlCharacters, allowThreeJs = false, inte
   return artifact;
 }
 
-function validateTechnicalHtml(html, maxHtmlCharacters, allowThreeJs) {
+function validateTechnicalHtml(html, maxHtmlCharacters, allowThreeJs, engineIds = []) {
   const errors = [];
   if (html.length > maxHtmlCharacters) errors.push('html_too_large');
   if (!/^<!doctype\s+html\b/i.test(html) || !/<html\b/i.test(html) || !/<head\b/i.test(html) || !/<body\b/i.test(html) || !/<title\b[^>]*>\s*[^<]+/i.test(html)) errors.push('html_document_incomplete');
@@ -88,39 +115,63 @@ function validateTechnicalHtml(html, maxHtmlCharacters, allowThreeJs) {
   if ([...html.matchAll(/<script\b/gi)].length !== scripts.length) errors.push('script_tag_invalid');
   scripts.forEach((script, index) => {
     const attrs = script[0].match(/^<script\b([^>]*)>/i)?.[1] || '';
+    if (/\btype\s*=\s*["']importmap["']/i.test(attrs)) return;
     if (/\bsrc\s*=/i.test(attrs)) return;
     let source = script[1];
-    if (allowThreeJs && /\btype\s*=\s*["']module["']/i.test(attrs)) source = source.replace(/^\s*import\s+\*\s+as\s+THREE\s+from\s+(["'])\/vendor\/three\.module\.js\1\s*;?\s*$/m, '');
+    const moduleUrls = [...approvedImportUrls(engineIds), ...(allowThreeJs ? ["/vendor/three.module.js"] : [])];
+    for(const url of moduleUrls) source=source.replace(new RegExp(`^[ \\t]*import\\s+(?:\\*\\s+as\\s+\\w+|\\{[^}]+\\}|[\\w$]+)\\s+from\\s+["']${escapeRegExp(url)}["'][ \\t]*;?`,'m'),'');
     try { new vm.Script(source, { filename: `builder-artifact-${index + 1}.js` }); } catch (_) { errors.push('javascript_syntax_invalid'); }
   });
   return errors;
 }
 
-function validateJavaScript(html, allowThreeJs) {
+function approvedImportUrls(engineIds = []) {
+  return [...new Set(engineIds.map(id=>ENGINES.find(engine=>engine.id===id)).filter(engine=>engine?.package&&engine.entry&&!engine.classic).map(engine=>`/vendor/engines/${engine.id}/${engine.entry}`))];
+}
+
+function validateJavaScript(html, allowThreeJs, engineIds = []) {
   const errors = [];
   const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
   let threeImportCount = 0;
+  const counts = new Map();
+  const allowedUrls = approvedImportUrls(engineIds);
   for (const [, attrs, script] of scripts) {
+    if (/\btype\s*=\s*["']importmap["']/i.test(attrs)) continue;
     const isModule = /\btype\s*=\s*["']module["']/i.test(attrs);
     if (isModule) {
-      if (!allowThreeJs) errors.push('three_js_not_in_specification');
-      const approvedImport = /^\s*import\s+\*\s+as\s+THREE\s+from\s+(["'])\/vendor\/three\.module\.js\1\s*;?\s*$/m;
-      const matches = [...script.matchAll(new RegExp(approvedImport.source, 'gm'))];
-      threeImportCount += matches.length;
-      const remaining = script.replace(approvedImport, '');
-      if (!matches.length || /\bimport\b/.test(remaining)) errors.push('module_import_not_allowed');
+      let remaining=script;
+      const imports=[...script.matchAll(/^[ \t]*import\s+(?:\*\s+as\s+\w+|\{[^}]+\}|[\w$]+)\s+from\s+("|')(\/vendor\/[^"']+)\1[ \t]*;?/gm)];
+      for(const match of imports){
+        const url=match[2], isThree=url==='/vendor/three.module.js'||url==='/vendor/engines/three/build/three.module.js';
+        if((isThree&&!allowThreeJs)||(!isThree&&!allowedUrls.includes(url))){errors.push('module_import_not_allowed');continue}
+        const id=isThree?'three':engineIds.find(engineId=>url===`/vendor/engines/${engineId}/${require('../engine-registry/registry').ENGINES.find(item=>item.id===engineId)?.entry}`);
+        counts.set(id,(counts.get(id)||0)+1);
+        if(isThree||id==='three')threeImportCount++;
+        remaining=remaining.replace(match[0],'');
+      }
+      if (/\bimport\b/.test(remaining)) errors.push('module_import_not_allowed');
     } else if (/\bimport\b/.test(script)) errors.push('module_import_not_allowed');
   }
   if (threeImportCount > 1) errors.push('three_js_import_limit_exceeded');
   if (allowThreeJs && threeImportCount !== 1) errors.push('three_js_import_missing');
+  if([...counts.values()].some(count=>count>1))errors.push('engine_import_limit_exceeded');
   return errors;
 }
 
-function validateSafety(html) {
+function validateSafety(html, engineIds = []) {
   const errors = [];
-  const checked = html.replaceAll('http://www.w3.org/2000/svg', '');
+  let checked = html.replaceAll('http://www.w3.org/2000/svg', '');
+  const importMaps = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)].filter(([, attrs]) => /\btype\s*=\s*["']importmap["']/i.test(attrs));
+  const expectedMap = JSON.stringify(engineImportMap(engineIds));
+  if (Object.keys(engineImportMap(engineIds).imports).length) {
+    if (importMaps.length !== 1 || importMaps[0][2].trim() !== expectedMap || !/\bdata-v5-approved-engines\b/i.test(importMaps[0][1])) errors.push('engine_import_map_invalid');
+    else checked = checked.replace(importMaps[0][0], '');
+  } else if (importMaps.length) errors.push('engine_import_map_not_allowed');
+  for(const id of engineIds){const engine=ENGINES.find(item=>item.id===id);if(engine?.classic&&engine.package)checked=checked.replace(new RegExp(`\\bsrc\\s*=\\s*["']\\/vendor\\/engines\\/${id}\\/${escapeRegExp(engine.entry)}["']`,'gi'),'');if(engine?.style)checked=checked.replace(new RegExp(`\\bhref\\s*=\\s*["']\\/vendor\\/engines\\/${id}\\/${escapeRegExp(engine.style)}["']`,'gi'),'');}
   const unsafe = /(?:https?:\/\/|\bsrc\s*=\s*["']?(?!data:)[^"'\s>]+|\bhref\s*=\s*["']?(?!#|data:|mailto:)[^"'\s>]+|url\s*\(\s*["']?(?!#|data:)[^)]+\)|@import\b|javascript\s*:|<script\b[^>]*\bsrc\s*=|\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b|<iframe\b|<object\b|<embed\b|\bimport\s*\(|\beval\s*\()/i;
-  if (unsafe.test(checked)) errors.push('external_or_unsafe_capability');
+  const functionConstructor = /(?:\bnew\s+)?\bFunction\s*\(|\b(?:window|globalThis)\s*\.\s*Function\s*\(/;
+  const withoutNamedFunctionDeclaration = checked.replace(/\bfunction\s+Function\s*\(/g, 'function namedFunction(');
+  if (unsafe.test(checked) || functionConstructor.test(withoutNamedFunctionDeclaration)) errors.push('external_or_unsafe_capability');
   if (/<[a-z][^>]*\son\w+\s*=/i.test(html)) errors.push('inline_event_handler');
   if (/\b(?:localStorage|sessionStorage|indexedDB)\b|\bdocument\.cookie\b|\bnavigator\.serviceWorker\b|\bcaches\.open\s*\(/i.test(html)) errors.push('persistent_storage_forbidden');
   return errors;
@@ -162,5 +213,4 @@ function validateInteraction(html, requirement) {
 }
 
 module.exports = { CONTRACT_VERSION, LEGACY_CONTRACT_VERSION, MEDIA_TYPES, INTERACTION_REQUIREMENTS, RENDERING_STRATEGIES, artifactSchema, validateBuildSpecification, validateArtifact, codedError };
-
 

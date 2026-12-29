@@ -4,7 +4,7 @@ const crypto = require('node:crypto');
 const { resolveCardIds } = require('../studio-cards');
 const { classifyRevisionIntent } = require('../../revision-intent');
 const { createExperimentIdentity, normalizeExperimentInput } = require('../benchmark-analytics/records');
-const RETRYABLE = new Set(['conversation_ai_timeout','conversation_ai_rate_limited','conversation_ai_provider_unavailable','prompt_architect_timeout','prompt_architect_rate_limited','prompt_architect_provider_unavailable','prompt_architect_invalid_response','build_specification_invalid','html_builder_timeout','html_builder_rate_limited','html_builder_provider_unavailable','html_builder_invalid_response','artifact_response_invalid','artifact_validation_failed']);
+const RETRYABLE = new Set(['conversation_ai_timeout','conversation_ai_rate_limited','conversation_ai_provider_unavailable','prompt_architect_timeout','prompt_architect_rate_limited','prompt_architect_provider_unavailable','prompt_architect_invalid_response','build_specification_invalid','html_builder_timeout','html_builder_rate_limited','html_builder_provider_unavailable','html_builder_invalid_response','artifact_response_invalid','artifact_validation_failed','monthly_quota_busy','monthly_quota_duplicate']);
 const ARCHITECT_REASONS = new Set(['missing_content','empty_content','unsupported_content_type','invalid_json','truncated_output','parsed']);
 const FINISH_REASONS = new Set(['stop','length','content_filter','tool_calls','error','unknown']);
 function fail(code) { return Object.assign(new Error(code),{code}); }
@@ -73,7 +73,7 @@ function createCloudBuild({store,conversationClient,architectClient,builderClien
         row=await replaceJob(row,job);
         if(job.benchmark) void updateExperiment(job.benchmark);
         try {
-          const result=await architectClient.reviseSpecification({confirmedBrief:job.brief,previousSpecification:parent.specification,instruction:job.revision.instruction,intent:job.revision.intent,benchmark:benchmarkContext(job.benchmark,'architect',job)});
+          const result=await architectClient.reviseSpecification({confirmedBrief:job.brief,previousSpecification:parent.specification,instruction:job.revision.instruction,intent:job.revision.intent,quotaKey:`${job.id}:generation:${job.generation||1}:architect`,benchmark:benchmarkContext(job.benchmark,'architect',job)});
           job={...job,specification:result.specification,revision:{...job.revision,architecture_completed:true},state:'queued'};
           row=await replaceJob(row,job);
         } catch(error) {
@@ -85,7 +85,7 @@ function createCloudBuild({store,conversationClient,architectClient,builderClien
         job={...job,state:'architecting',error:null,failed_stage:null,...(job.benchmark?{benchmark:{...job.benchmark,experiment_status:'running',current_stage:'architect',stage_started_at:startedAt,generation_started_at:job.benchmark.generation_started_at||startedAt,completed_at:null}}:{})}; row=await replaceJob(row,job);
         if(job.benchmark) void updateExperiment(job.benchmark);
         try {
-          const result=await architectClient.createSpecification({confirmedBrief:job.brief,benchmark:benchmarkContext(job.benchmark,'architect',job)});
+          const result=await architectClient.createSpecification({confirmedBrief:job.brief,quotaKey:`${job.id}:generation:${job.generation||1}:architect`,benchmark:benchmarkContext(job.benchmark,'architect',job)});
           job={...job,specification:result.specification,state:'queued'};
           row=await replaceJob(row,job);
         } catch(error) {
@@ -97,7 +97,7 @@ function createCloudBuild({store,conversationClient,architectClient,builderClien
       job={...job,state:'building',error:null,failed_stage:null,...(job.benchmark?{benchmark:{...job.benchmark,experiment_status:'running',current_stage:'builder',stage_started_at:buildStartedAt,generation_started_at:job.benchmark.generation_started_at||buildStartedAt,completed_at:null}}:{})}; row=await replaceJob(row,job);
       if(job.benchmark) void updateExperiment(job.benchmark);
       try {
-        const result=await builderClient.build({specification:job.specification,revision:job.revision||null,cardIds:job.brief?.design_context?.card_ids||[],benchmark:benchmarkContext(job.benchmark,'builder',job)});
+        const result=await builderClient.build({specification:job.specification,revision:job.revision||null,cardIds:job.brief?.design_context?.card_ids||[],quotaKey:`${job.id}:generation:${job.generation||1}:builder`,benchmark:benchmarkContext(job.benchmark,'builder',job)});
         job={...job,state:'succeeded',artifact_id:result.artifact_id,error:null,failed_stage:null,...(job.benchmark?{benchmark:{...job.benchmark,media_id:result.artifact_id,artifact_metadata:result.artifact_metadata||null,experiment_status:'generation_succeeded',current_stage:null,completed_at:new Date(clock()).toISOString()}}:{})};
         row=await replaceJob(row,job);
         await linkLessonPlanMedia(row,job);
@@ -115,7 +115,7 @@ function createCloudBuild({store,conversationClient,architectClient,builderClien
     const {row,job}=await find(jobId);
     if(!RETRYABLE.has(job.error?.code)&&job.state!=='retryable_failed') throw fail('job_not_retryable');
     if(locked(row)) throw fail('conversation_request_in_progress');
-    const queued={...job,state:'queued',error:null,...(job.benchmark?{benchmark:{...job.benchmark,attempt_number:job.benchmark.attempt_number+1,experiment_status:'queued',current_stage:null,generation_started_at:null,completed_at:null}}:{})};
+    const queued={...job,generation:Number(job.generation||1)+1,state:'queued',error:null,...(job.benchmark?{benchmark:{...job.benchmark,attempt_number:job.benchmark.attempt_number+1,experiment_status:'queued',current_stage:null,generation_started_at:null,completed_at:null}}:{})};
     await replaceJob(row,queued);
     if(queued.benchmark) void updateExperiment(queued.benchmark);
     return queued;
@@ -140,7 +140,7 @@ function createCloudBuild({store,conversationClient,architectClient,builderClien
       let experiment=(benchmarkEnabled===true||Boolean(pending))?(pending||makeExperiment(benchmarkInput||previous,{groupId:previous?.experiment_group_id||parent?.benchmark?.experiment_group_id||conversationId,attemptNumber:siblingJobs.length+1,creationMode:parent?'revision':previous?.job_id?'revision':'new',parentRevisionId:parent?.id||previous?.job_id||null,conversationId,jobId:id,now})):null;
       if(experiment&&parent) experiment={...experiment,creation_mode:'revision',parent_revision_id:parent.id,revision_id:id};
       const benchmark=experiment?{...experiment,job_id:id,conversation_id:conversationId,revision_id:experiment.creation_mode==='revision'?id:null,experiment_status:'queued',completed_at:null,current_stage:null,generation_started_at:null}:null;
-      const job={id,conversation_id:conversationId,brief:confirmed.brief,state:'queued',specification:null,artifact_id:null,revision,idempotency_key:idempotencyKey,created_at:now,...(benchmark?{benchmark}:{})};
+      const job={id,generation:1,conversation_id:conversationId,brief:confirmed.brief,state:'queued',specification:null,artifact_id:null,revision,idempotency_key:idempotencyKey,created_at:now,...(benchmark?{benchmark}:{})};
       const conversation=benchmark?{...confirmed.conversation,benchmark}:confirmed.conversation;
       await store.update(row.id,row.revision,{...row.state,conversation,jobs:[...(row.state.jobs||[]),job]});
       if(benchmark) { if(pending) await updateExperiment(benchmark); else await trackExperiment(benchmark); }
@@ -166,7 +166,7 @@ function createCloudBuild({store,conversationClient,architectClient,builderClien
       const id=idFactory(),now=new Date(clock()).toISOString();
       const experiment=benchmarkEnabled===true?makeExperiment(benchmarkInput||parent.benchmark,{groupId:parent.benchmark?.experiment_group_id||row.id,attemptNumber:siblings.length+1,creationMode:'revision',parentRevisionId:parent.id,conversationId:parent.conversation_id||row.id,jobId:id,now}):null;
       const benchmark=experiment?{...experiment,job_id:id,revision_id:id,conversation_id:parent.conversation_id||row.id}:null;
-      const job={id,conversation_id:parent.conversation_id||row.id,brief:parent.brief,state:'queued',specification:intent.requires_architect?null:parent.specification,artifact_id:null,revision,idempotency_key:idempotencyKey,created_at:now,...(benchmark?{benchmark}:{})};
+      const job={id,generation:1,conversation_id:parent.conversation_id||row.id,brief:parent.brief,state:'queued',specification:intent.requires_architect?null:parent.specification,artifact_id:null,revision,idempotency_key:idempotencyKey,created_at:now,...(benchmark?{benchmark}:{})};
       await store.update(row.id,row.revision,{...row.state,jobs:[...(row.state.jobs||[]),job]});
       if(benchmark) await trackExperiment(benchmark);
       return {job,created:true};

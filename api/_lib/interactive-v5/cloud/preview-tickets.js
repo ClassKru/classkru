@@ -1,7 +1,6 @@
 'use strict';
 const crypto=require('node:crypto');
-const { RUNTIME_CSP }=require('../html-media-builder-ai/runtime-preview');
-const { instrumentRuntimeHtml }=require('../html-media-builder-ai/runtime-preview');
+const { RUNTIME_CSP, instrumentRuntimeHtml, runtimeCspForEngines }=require('../html-media-builder-ai/runtime-preview');
 const { UUID:ID }=require('./task-store');
 function fail(code) { return Object.assign(new Error(code),{code}); }
 function createPreviewTickets({storage,artifactStoreForTeacher,previewAllowed,benchmarkForJob=async()=>null,clock=()=>Date.now(),idFactory=crypto.randomUUID,ttlMs=600000}={}) {
@@ -21,7 +20,7 @@ function createPreviewTickets({storage,artifactStoreForTeacher,previewAllowed,be
       const artifact=await artifactStoreForTeacher(ticket.teacher_id).getValidated(ticket.artifact_id);
       if(!artifact) throw fail('preview_not_found');
       const benchmark=await benchmarkForJob(ticket.teacher_id,ticket.job_id).catch(()=>null);
-      return {html:benchmark?instrumentRuntimeHtml(artifact.html,benchmark):artifact.html,csp:RUNTIME_CSP};
+      return {html:benchmark?instrumentRuntimeHtml(artifact.html,benchmark):artifact.html,csp:runtimeCspForEngines(artifact.engine_ids||[],RUNTIME_CSP)};
     }
   });
 }

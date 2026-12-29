@@ -1,8 +1,7 @@
 'use strict';
 
-// V5 permits exactly one validated same-origin module import: the pinned
-// Three.js runtime at /vendor/three.module.js. Network APIs remain denied.
-const RUNTIME_CSP = "default-src 'none'; script-src 'unsafe-inline' 'self'; style-src 'unsafe-inline'; img-src data:; font-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts";
+// Generated media stays offline. V5 permits only validated same-origin engine assets.
+const RUNTIME_CSP = "default-src 'none'; script-src 'unsafe-inline' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline' 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'none'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts";
 const { createRuntimeInstrumentationScript } = require('../benchmark-analytics/runtime-instrumentation');
 const RUNTIME_DIAGNOSTICS_SCRIPT = `<script data-v5-runtime-diagnostics>
 (() => {
@@ -87,6 +86,14 @@ function runtimeCspForHost(hostHeader, policy = RUNTIME_CSP) {
   if (!isClassKruHost && !isClassKruVercelDeployment) return policy;
   return policy.replace("script-src 'unsafe-inline' 'self'", `script-src 'unsafe-inline' 'self' https://${hostname}`);
 }
+function runtimeCspForEngines(engineIds = [], policy = RUNTIME_CSP) {
+  if (!Array.isArray(engineIds)) return policy;
+  let result = policy;
+  if (engineIds.includes('cesium')) result = result.replace("'wasm-unsafe-eval'", "'wasm-unsafe-eval' 'unsafe-eval'");
+  // Rapier's pinned browser package loads its local WASM sibling with fetch().
+  if (engineIds.includes('rapier')) result = result.replace("connect-src 'none'", "connect-src 'self'");
+  return result;
+}
 function createRuntimePreviewService({ artifactStore, runtimeBasePath = '/runtime/preview' } = {}) {
   if (!artifactStore || typeof artifactStore.getValidated !== 'function') throw new TypeError('validated_artifact_store_required');
   return Object.freeze({
@@ -94,11 +101,11 @@ function createRuntimePreviewService({ artifactStore, runtimeBasePath = '/runtim
     async loadPreview(artifactId, benchmark = null) {
       const artifact = await artifactStore.getValidated(artifactId);
       if (!artifact) return null;
-      return Object.freeze({ artifact_id: artifact.id, html: instrumentRuntimeHtml(artifact.html,benchmark), content_security_policy: RUNTIME_CSP, iframe_sandbox: 'allow-scripts' });
+      return Object.freeze({ artifact_id: artifact.id, html: instrumentRuntimeHtml(artifact.html,benchmark), content_security_policy: runtimeCspForEngines(artifact.engine_ids || []), iframe_sandbox: 'allow-scripts' });
     }
   });
 }
-module.exports = { RUNTIME_CSP, RUNTIME_DIAGNOSTICS_SCRIPT, instrumentRuntimeHtml, runtimeCspForHost, createRuntimePreviewService };
+module.exports = { RUNTIME_CSP, RUNTIME_DIAGNOSTICS_SCRIPT, instrumentRuntimeHtml, runtimeCspForHost, runtimeCspForEngines, createRuntimePreviewService };
 
 
 

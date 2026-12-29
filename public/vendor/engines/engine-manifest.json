@@ -1,0 +1,1 @@
+{"version":1,"engines":["three","rapier","mathjs","chartjs","maplibre","cesium","phaser","tone","turf","satellite"],"versions":{"three":"0.180.0","rapier":"0.21.0","mathjs":"15.3.0","chartjs":"4.6.4","maplibre":"6.23.1","cesium":"1.148.1","phaser":"4.3.0","tone":"15.1.22","turf":"7.5.1","satellite":"7.2.0"}}

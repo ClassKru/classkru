@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/base.css?v=568">
   <link rel="stylesheet" href="/v5.css?v=studio-full-2">
   <link rel="stylesheet" href="/v5-landing.css?v=studio-full-2">
-  <link rel="stylesheet" href="/v5-session.css?v=studio-quota-4">
+  <link rel="stylesheet" href="/v5-session.css?v=studio-review-quota-2">
 
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -72,7 +72,14 @@
         </div>
         <small id="ai-usage-reset" class="ai-usage-reset" hidden></small>
         <small id="ai-usage-warning" class="ai-usage-warning" hidden>ข้อมูลบางส่วนยังไม่ครบ ยอดคงเหลือจริงอาจต่ำกว่าที่แสดง</small>
+        <div id="quota-developer-controls" class="quota-developer-controls" hidden>
+          <button id="quota-reset-account" type="button">รีเซ็ตโควตาบัญชีนี้</button>
+          <button id="quota-reset-all" type="button">รีเซ็ตโควตาทุกบัญชี</button>
+          <small id="quota-reset-feedback" role="status" aria-live="polite"></small>
+        </div>
       </section>
+      <button id="review-open" type="button">รีวิว</button>
+      <button id="reviews-open" type="button" hidden>ดูรีวิวทั้งหมด ›</button>
       <div id="tools"></div>
       <button id="logout-button" type="button">ออกจากระบบ</button>
       <div class="theme-switch">
@@ -202,6 +209,23 @@
     </form>
   </section>
 
+  <dialog id="review-dialog" aria-labelledby="review-title">
+    <form method="dialog"><button class="review-close" aria-label="ปิด">×</button></form>
+    <div class="review-stamp" aria-hidden="true">✦</div>
+    <h2 id="review-title">ขอขอบคุณสำหรับทุกคำแนะนำ</h2>
+    <form id="review-form">
+      <label class="sr-only" for="review-message">คำแนะนำ</label>
+      <textarea id="review-message" placeholder="เขียนความคิดเห็นของคุณครูที่นี่…" required maxlength="6000" rows="5"></textarea>
+      <div class="review-actions"><button type="submit">ส่งรีวิว</button></div>
+      <p id="review-feedback" role="status" aria-live="polite"></p>
+    </form>
+  </dialog>
+  <dialog id="reviews-dialog" aria-labelledby="reviews-title">
+    <form method="dialog"><button class="review-close" aria-label="ปิด">×</button></form>
+    <h2 id="reviews-title">รีวิวจากคุณครู</h2>
+    <div id="reviews-list" role="status" aria-live="polite"></div>
+  </dialog>
+
   <section id="library-dialog" class="settings-overlay" hidden aria-labelledby="library-title">
     <div class="settings-dialog works-dialog" role="dialog" aria-modal="true" aria-labelledby="library-title" tabindex="-1">
       <header><div><small>ผลงานของคุณ</small><h2 id="library-title">ผลงานของฉัน</h2></div><button id="library-close" type="button" aria-label="ปิดหน้าต่าง">×</button></header>
@@ -244,7 +268,7 @@
     </div>
   </dialog>
   <script src="/revision-intent.js?v=568"></script>
-  <script type="module" src="/v5.js?v=studio-quota-4"></script>
+  <script type="module" src="/v5.js?v=studio-review-quota-1"></script>
 </body>
 </html>
 

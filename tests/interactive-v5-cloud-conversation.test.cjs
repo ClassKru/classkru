@@ -32,6 +32,19 @@ test('V5 idea discovery uses its dedicated prompt context and is idempotent', as
   assert.deepEqual(observed[0].idea_discovery_context, { subjects: [] });
 });
 
+test('conversation quota key is bound to the conversation and idempotency key', async () => {
+  const store=memoryStore();
+  let observed;
+  const client={
+    createConversation:()=>({id:'new-id',revision:0,turns:[],draft:{},status:'draft'}),
+    async reply(input){observed=input.quotaKey;return {conversation:{...input.conversation,turns:[{role:'assistant',content:'สังเคราะห์'}]}};}
+  };
+  const service=createCloudConversation({store,conversationClient:client,teacherId:'4fd1ac02-31e2-4e0a-9897-392ad93fa3b2'});
+  const conversation=await service.start(null,'quota-start-1');
+  await service.send(conversation.id,'สวัสดี','quota-message-1');
+  assert.equal(observed,`conversation:${conversation.id}:quota-message-1`);
+});
+
 test('benchmark conversation attempts close with an observed outcome until generation is queued', async () => {
   const store = memoryStore();
   const experimentUpdates = [];

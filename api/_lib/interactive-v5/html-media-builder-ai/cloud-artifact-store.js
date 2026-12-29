@@ -27,7 +27,7 @@ function createCloudArtifactStore({ storage, teacherId, idFactory = crypto.rando
   return Object.freeze({
     async putValidated({ artifact, specification, validationVersion }) {
       const id = idFactory(), name = objectName(id);
-      const row = { id, status:'validated', title:artifact.title, summary:artifact.summary, html:artifact.html, specification_ref:specification.brief_ref, validator_version:validationVersion, created_at:clock().toISOString() };
+      const row = { id, status:'validated', title:artifact.title, summary:artifact.summary, html:artifact.html, engine_ids:Array.isArray(specification.engine_plan?.engines)?[...specification.engine_plan.engines]:[], specification_ref:specification.brief_ref, validator_version:validationVersion, created_at:clock().toISOString() };
       if (!await storage.put(name, row)) throw fail('artifact_id_conflict');
       return row;
     },

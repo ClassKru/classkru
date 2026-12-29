@@ -1,7 +1,7 @@
 'use strict';
 
 const crypto=require('node:crypto');
-const {RUNTIME_CSP}=require('../html-media-builder-ai/runtime-preview');
+const {RUNTIME_CSP,runtimeCspForEngines}=require('../html-media-builder-ai/runtime-preview');
 const {UUID:ID}=require('./task-store');
 const TOKEN=/^[a-f0-9]{64}$/i;
 
@@ -64,7 +64,7 @@ function createShareLinks({storage,artifactStoreForTeacher,previewAllowed,clock=
     if(!await recordIsAvailable(record,teacherId,jobId)) throw fail('share_not_found');
     const artifact=await artifactStoreForTeacher(teacherId).getValidated(record.artifact_id);
     if(!artifact) throw fail('share_not_found');
-    return {html:artifact.html,csp:RUNTIME_CSP};
+    return {html:artifact.html,csp:runtimeCspForEngines(artifact.engine_ids||[],RUNTIME_CSP)};
   }
 
   return Object.freeze({issue,status,revoke,load});

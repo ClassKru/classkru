@@ -264,3 +264,69 @@ test('V5 returns 401 with the default Supabase authenticator and no bearer token
   assert.equal(res.statusCode, 401);
   assert.deepEqual(res.payload, { error: 'authentication_required' });
 });
+
+test('teachers can submit reviews with the server session identity and cannot read all reviews', async () => {
+  let submitted;
+  let listed = false;
+  const handler = createInteractiveV5Handler({
+    env: { INTERACTIVE_V5_WEB_ENABLED: 'true' }, originIsValid: () => true,
+    authenticate: async () => ({ id: 'teacher-id', email: 'Teacher@Example.com' }),
+    reviewStore: {
+      submit: async value => { submitted = value; return { saved: true, id: 'review-id', created_at: '2026-12-29T12:00:00Z' }; },
+      list: async () => { listed = true; return []; }
+    }
+  });
+  const post = { ...request('reviews', 'POST'), body: { message: '  ใช้งานดี  ', teacher_id: 'forged', email: 'forged@example.com', created_at: '2000-01-01' } };
+  const saved = response();
+  await handler(post, saved);
+  assert.equal(saved.statusCode, 201);
+  assert.deepEqual(submitted, { teacherId: 'teacher-id', email: 'Teacher@Example.com', message: '  ใช้งานดี  ' });
+
+  const get = response();
+  await handler(request('reviews'), get);
+  assert.equal(get.statusCode, 403);
+  assert.deepEqual(get.payload, { error: 'developer_access_required' });
+  assert.equal(listed, false);
+});
+
+test('only an authenticated ClassKru developer can read review records', async () => {
+  const reviews = [{ id: 'r1', email: 'teacher@example.com', message: 'ดีมาก', created_at: '2026-12-29T12:00:00Z' }];
+  const handler = createInteractiveV5Handler({
+    env: { INTERACTIVE_V5_WEB_ENABLED: 'true' }, originIsValid: () => true,
+    authenticate: async () => ({ id: 'developer-id', email: 'classkru.dev@gmail.com' }),
+    reviewStore: { list: async () => reviews }
+  });
+  const res = response();
+  await handler(request('reviews'), res);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.payload, { reviews });
+  assert.match(res.headers['cache-control'], /no-store/);
+});
+
+test('quota reset uses the authenticated developer identity and ignores caller-supplied account IDs', async () => {
+  let resetArgs;
+  const handler = createInteractiveV5Handler({
+    env: { INTERACTIVE_V5_WEB_ENABLED: 'true' }, originIsValid: () => true,
+    authenticate: async () => ({ id: 'developer-id', email: 'classkru.dev@gmail.com' }),
+    resetMonthlyQuota: async args => { resetArgs = args; return { ok: true, affected_accounts: 1 }; }
+  });
+  const req = { ...request('quota/reset', 'POST'), body: { scope: 'account', teacher_id: 'forged-id' } };
+  const res = response();
+  await handler(req, res);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(resetArgs, { p_teacher: 'developer-id', p_actor: 'developer-id', p_scope: 'account' });
+  assert.equal(res.payload.reset.affected_accounts, 1);
+});
+
+test('ordinary teachers cannot invoke either quota reset scope', async () => {
+  let resetCalled = false;
+  const handler = createInteractiveV5Handler({
+    env: { INTERACTIVE_V5_WEB_ENABLED: 'true' }, originIsValid: () => true,
+    authenticate: async () => ({ id: 'teacher-id', email: 'teacher@example.com' }),
+    resetMonthlyQuota: async () => { resetCalled = true; return { ok: true }; }
+  });
+  const res = response();
+  await handler({ ...request('quota/reset', 'POST'), body: { scope: 'all' } }, res);
+  assert.equal(res.statusCode, 403);
+  assert.equal(resetCalled, false);
+});
