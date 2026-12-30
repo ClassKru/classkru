@@ -97,6 +97,8 @@
     suggestions.className = 'ck-ai-suggestions';
     const contextual = starterSets[screen] || starterSets.dashboard;
     const prompts = [['students', 'ดูข้อมูลห้องเรียน', 'overview'], ['calendar', 'เช็คชื่อ', 'attendance'], ...(screen === 'classrooms' ? contextual : contextual.slice(0, 2))];
+    if (['scores', 'reports'].includes(screen)) prompts.push(['scores', 'วิเคราะห์คะแนน', 'analytics']);
+    if (screen === 'checkin' || screen === 'attendance') prompts.push(['calendar', 'สรุปการเข้าเรียนย้อนหลัง', 'analytics']);
     for (const [icon, prompt, guide] of prompts) {
       const button = document.createElement('button');
       button.type = 'button';
@@ -783,7 +785,7 @@
       return;
     }
     const selectedOption = initial ? null : menu.options.find(item => item.value === choice.value);
-    const state = initial ? { stage: choice.start, query: choice.query || '' }
+    const state = initial ? { stage: choice.start, query: choice.query || '', plan: choice.plan || null }
       : { ...menu.state, value: choice.value, roomIdentity: selectedOption?.identity || menu.state.roomIdentity || null };
     clearGuidedOptions();
     guidedMenu = null;
@@ -801,11 +803,100 @@
         if (!result.ok) throw new Error('ข้อมูลห้องเรียนยังไม่พร้อม กรุณารอการซิงก์แล้วลองอีกครั้งค่ะ');
         return result.rooms;
       };
-      if (state.stage === 'overview') {
+      const analytics = window.ClassKruAiAnalytics;
+      const today = ClassKruAiActions.context().today;
+      const showReport = (plan, query, selection, page = 0) => {
+        const report = ClassKruAiActions.analyticsReport(identity.userId, query, selection.mode, selection.id, selection.identity, plan, page);
+        if (!report.ok) throw new Error('ห้องหรือข้อมูลเปลี่ยนไปแล้ว กรุณาเลือกขอบเขตใหม่ค่ะ');
+        const options = [];
+        if (report.page > 0) options.push({ label: 'หน้าก่อน', value: 'prev' });
+        if (report.page + 1 < report.pages) options.push({ label: 'หน้าถัดไป', value: 'next' });
+        if (selection.mode === 'single') options.push({ label: 'เปรียบเทียบทุกห้อง', value: 'compare' });
+        options.push({ label: 'เลือกขอบเขตใหม่', value: 'scope' });
+        if (plan.kind === 'attendance') options.push({ label: 'ย้อนหลัง 7 วัน', value: 'week' }, { label: 'ย้อนหลัง 30 วัน', value: 'month' });
+        show(report.text, options, { stage: 'analytics_page', plan, query, selection, page: report.page });
+      };
+      const chooseScope = (plan, query) => {
+        if (plan.scope === 'all') return showReport(plan, analytics.allQuery(query), { mode: 'all' });
+        const result = ClassKruAiActions.analyticsRooms(identity.userId, query, plan.scope === 'current' ? 'current' : 'choose');
+        if (!result.ok) throw new Error('ข้อมูลห้องเรียนยังไม่พร้อม กรุณาลองใหม่ค่ะ');
+        if (!result.rooms.length) throw new Error('ไม่พบห้องที่ตรงกับคำถาม กรุณาระบุชื่อหรือปีใหม่ค่ะ');
+        if (plan.scope === 'current') {
+          const current = ClassKruAiActions.currentClassId?.() || (transientRoomContext?.fingerprint === contextFingerprint() ? transientRoomContext.classId : null);
+          const room = result.rooms.find(item => String(item.id) === String(current));
+          if (room) return showReport(plan, query, { mode: 'single', id: room.id, identity: room.identity });
+        }
+        if (plan.scope !== 'current' && result.explicit && result.rooms.length === 1)
+          return showReport(plan, query, { mode: 'single', id: result.rooms[0].id, identity: result.rooms[0].identity });
+        if (result.explicit) {
+          return show('เลือกห้องที่ต้องการค่ะ', result.rooms.map((room, i) => ({ label: room.label, value: 'room:' + i,
+            identity: room.identity, roomId: room.id })), { stage: 'analytics_room', plan, query });
+        }
+        show('ต้องการดูขอบเขตไหนคะ', [{ label: 'รายห้อง', value: 'room' }, { label: 'ทุกห้อง', value: 'all' },
+          { label: 'เปรียบเทียบห้อง', value: 'compare' }], { stage: 'analytics_scope', plan, query });
+      };
+      if (state.stage === 'analytics') {
+        const plan = state.plan || analytics?.parse(state.query, today);
+        if (!plan) throw new Error('ยังไม่เข้าใจขอบเขตการวิเคราะห์ค่ะ');
+        if (plan.combined) {
+          show('ต้องการดูคะแนนหรือการเข้าเรียนก่อนคะ', [{ label: 'คะแนน', value: 'score' }, { label: 'การเข้าเรียน', value: 'attendance' }],
+            { stage: 'analytics_metric', plan, query: state.query });
+        } else if (plan.dateChoice) {
+          show('ต้องการช่วงวันที่ไหนคะ', [{ label: 'วันนี้', value: 'today' }, { label: 'ย้อนหลัง 7 วัน', value: 'week' },
+            { label: 'ย้อนหลัง 30 วัน', value: 'month' }, { label: 'ระบุวันที่เอง', value: 'custom' }],
+          { stage: 'analytics_date', plan, query: state.query });
+        } else chooseScope(plan, state.query);
+      } else if (state.stage === 'analytics_metric') {
+        const plan = { ...state.plan, kind: state.value, combined: false };
+        if (plan.kind === 'score' && !/ย้อนหลัง|ช่วง|วันที่|วันนี้|เมื่อวาน|\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4}/u.test(state.query)) {
+          plan.range = null;
+          plan.dateChoice = false;
+        }
+        if (plan.dateChoice) show('ต้องการช่วงวันที่ไหนคะ', [{ label: 'วันนี้', value: 'today' }, { label: 'ย้อนหลัง 7 วัน', value: 'week' },
+          { label: 'ย้อนหลัง 30 วัน', value: 'month' }, { label: 'ระบุวันที่เอง', value: 'custom' }], { stage: 'analytics_date', plan, query: state.query });
+        else chooseScope(plan, state.query);
+      } else if (state.stage === 'analytics_date' || state.stage === 'analytics_date_input') {
+        if (state.value === 'custom') {
+          show('พิมพ์วันที่ เช่น 2026-12-01 ถึง 2026-12-07 ค่ะ', [{ label: 'วันนี้', value: 'today' }],
+            { stage: 'analytics_date_input', plan: state.plan, query: state.query });
+        } else {
+          const days = state.value === 'week' ? 7 : state.value === 'month' ? 30 : 1;
+          const range = analytics.parse('สรุปการเข้าเรียนย้อนหลัง ' + days + ' วัน', today).range;
+          chooseScope({ ...state.plan, range, dateChoice: false }, state.query);
+        }
+      } else if (state.stage === 'analytics_scope') {
+        if (state.value === 'room') {
+          const result = ClassKruAiActions.analyticsRooms(identity.userId, state.query, 'choose');
+          if (!result.ok || !result.rooms.length) throw new Error('ไม่พบห้องที่ตรงกับคำถามค่ะ');
+          show('เลือกห้องที่ต้องการค่ะ', result.rooms.map((room, i) => ({ label: room.label, value: 'room:' + i,
+            identity: room.identity, roomId: room.id })), { stage: 'analytics_room', plan: state.plan, query: state.query });
+        } else showReport({ ...state.plan, focus: state.value === 'compare' ? 'compare' : state.plan.focus }, analytics.allQuery(state.query), { mode: 'all' });
+      } else if (state.stage === 'analytics_room') {
+        showReport(state.plan, state.query, { mode: 'single', id: selectedOption.roomId, identity: selectedOption.identity });
+      } else if (state.stage === 'analytics_page') {
+        if (state.value === 'next' || state.value === 'prev') showReport(state.plan, state.query, state.selection, state.page + (state.value === 'next' ? 1 : -1));
+        else if (state.value === 'compare') showReport({ ...state.plan, focus: 'compare' }, analytics.allQuery(state.query), { mode: 'all' });
+        else if (state.value === 'scope') {
+          show('ต้องการดูขอบเขตไหนคะ', [{ label: 'รายห้อง', value: 'room' }, { label: 'ทุกห้อง', value: 'all' },
+            { label: 'เปรียบเทียบห้อง', value: 'compare' }], { stage: 'analytics_scope', plan: state.plan, query: analytics.allQuery(state.query) });
+        } else {
+          const days = state.value === 'week' ? 7 : 30;
+          const range = analytics.parse('สรุปการเข้าเรียนย้อนหลัง ' + days + ' วัน', today).range;
+          showReport({ ...state.plan, range }, state.query, state.selection);
+        }
+      } else if (state.stage === 'overview') {
         show('อยากดูข้อมูลส่วนไหนคะ', [
           { label: 'จำนวนนักเรียน', value: 'roster_count' }, { label: 'สรุปคะแนน', value: 'score_summary' },
-          { label: 'การเข้าเรียนวันนี้', value: 'attendance_count' }
+          { label: 'การเข้าเรียนวันนี้', value: 'attendance_count' },
+          { label: 'วิเคราะห์คะแนน', value: 'analytics_score' }, { label: 'สรุปการเข้าเรียนย้อนหลัง', value: 'analytics_attendance' }
         ], { stage: 'metric' });
+      } else if (state.stage === 'metric' && ['analytics_score', 'analytics_attendance'].includes(state.value)) {
+        const query = state.value === 'analytics_score' ? 'วิเคราะห์คะแนนเฉลี่ย' : 'สรุปการเข้าเรียนย้อนหลัง';
+        const plan = analytics?.parse(query, today);
+        if (!plan) throw new Error('ยังวิเคราะห์ข้อมูลไม่ได้ค่ะ');
+        if (plan.dateChoice) show('ต้องการช่วงวันที่ไหนคะ', [{ label: 'วันนี้', value: 'today' }, { label: 'ย้อนหลัง 7 วัน', value: 'week' },
+          { label: 'ย้อนหลัง 30 วัน', value: 'month' }, { label: 'ระบุวันที่เอง', value: 'custom' }], { stage: 'analytics_date', plan, query });
+        else chooseScope(plan, query);
       } else if (state.stage === 'attendance') {
         show('ต้องการเช็กชื่อแบบไหนคะ', [{ label: 'เช็กชื่อปกติ', value: 'normal' }, { label: 'เช็กชื่อด้วย QR', value: 'qr' }],
           { stage: 'mode', query: state.query });
@@ -1027,11 +1118,25 @@
   async function send(message) {
     const text = String(message || '').trim();
     if (busy || !text || text.length > 1000) return;
+    if (guidedMenu?.state.stage === 'analytics_date_input') {
+      const { plan, query } = guidedMenu.state;
+      const parsed = window.ClassKruAiAnalytics?.parse((plan.kind === 'score' ? 'สรุปคะแนน ' : 'สรุปการเข้าเรียน ') + text, ClassKruAiActions.context().today);
+      if (!parsed?.range || parsed.dateChoice) { status('กรุณาระบุวันที่หรือช่วงวันที่ที่ถูกต้อง ไม่เกิน 366 วันค่ะ', true); return; }
+      if (input.value.trim() === text) input.value = '';
+      void runGuidedChoice({ label: text, start: 'analytics', query, plan: { ...plan, range: parsed.range, dateChoice: false } });
+      return;
+    }
     const typedOption = guidedMenu?.options.find(option => option.label === text || option.value === text);
     const quickStart = ['ดูข้อมูลห้องเรียน', 'เช็คชื่อ', 'เช็กชื่อ'].includes(text) ? (text === 'ดูข้อมูลห้องเรียน' ? 'overview' : 'attendance') : null;
     if (typedOption || quickStart) {
       if (input.value.trim() === text) input.value = '';
       void runGuidedChoice(typedOption ? { ...typedOption, menuId: guidedMenu.id } : { label: text, start: quickStart });
+      return;
+    }
+    const analyticsPlan = window.ClassKruAiAnalytics?.parse(text, ClassKruAiActions.context().today);
+    if (analyticsPlan) {
+      if (input.value.trim() === text) input.value = '';
+      void runGuidedChoice({ label: text, start: 'analytics', query: text, plan: analyticsPlan });
       return;
     }
     clearGuidedOptions();
@@ -1263,7 +1368,7 @@
   starters.addEventListener('click', event => {
     const button = event.target.closest('[data-prompt]');
     const prompt = button?.dataset.prompt;
-    if (button?.dataset.guide) void runGuidedChoice({ label: prompt, start: button.dataset.guide });
+    if (button?.dataset.guide) void runGuidedChoice({ label: prompt, start: button.dataset.guide, query: prompt });
     else if (prompt) void send(prompt);
   });
   minimize.addEventListener('click', () => {
