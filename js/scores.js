@@ -813,7 +813,7 @@ function renderCurriculumCatalog(c) {
     <div id="score-indicator-list" class="score-indicator-list"></div>
     ${scoreIndicatorSearchOpen && subject.available ? `<div class="indicator-search-overlay" onclick="if(event.target===this) closeScoreIndicatorSearch('${c.id}')">
       <section class="indicator-search-panel">
-        <header><div><span>คลังหลักสูตร ClassKru</span><h3>เพิ่มตัวชี้วัด</h3></div><button type="button" onclick="closeScoreIndicatorSearch('${c.id}')" aria-label="ปิด"><i class="hgi-stroke hgi-cancel-01"></i></button></header>
+        <header><div><span>คลังหลักสูตร ClassKru</span><h3>เพิ่มตัวชี้วัด</h3></div><button type="button" onclick="closeScoreIndicatorSearch('${c.id}')" aria-label="ปิด">${ckUiIcon('hgi-cancel-01')}</button></header>
         ${curriculumSubjectRailHtml(catalog, { scoreCompatibleOnly:true })}
           <div class="curriculum-filter-bar">
             <label><span>ระดับชั้น</span><select onchange="setCurriculumCatalogFilter('grade',this.value)">${grades.map(value => `<option value="${value}"${value === grade ? ' selected' : ''}>${curriculumGradeLabel(value)}</option>`).join('')}</select></label>
@@ -1042,12 +1042,12 @@ function scoreIndicatorEditorHtml(c, indicatorId) {
   const selected = new Set(block.itemIds || []);
   const scoreItems = ensureScores(c).items;
   return `<div class="indicator-editor-overlay" onclick="if(event.target===this) closeScoreIndicatorEditor('${c.id}')"><section class="indicator-editor-panel">
-    <header><div><strong>${escapeScore(indicator.code)}</strong><h3>งานที่เชื่อมโยง</h3></div><button type="button" onclick="closeScoreIndicatorEditor('${c.id}')" aria-label="ปิด"><i class="hgi-stroke hgi-cancel-01"></i></button></header>
+    <header><div><strong>${escapeScore(indicator.code)}</strong><h3>งานที่เชื่อมโยง</h3></div><button type="button" onclick="closeScoreIndicatorEditor('${c.id}')" aria-label="ปิด">${ckUiIcon('hgi-cancel-01')}</button></header>
     <p>${escapeScore(indicator.text)}</p>
     <label class="indicator-max-field"><span>คะแนนเต็มของตัวชี้วัด</span><input type="number" min="0.5" step="0.5" value="${escapeScoreAttr(indicatorConfiguredMax(block))}" onchange="setIndicatorMaxScore('${c.id}','${block.indicatorId}',this.value)"></label>
     <div class="indicator-editor-total"><span>เชื่อมโยงแล้ว ${selected.size} งาน</span><strong>ตัวชี้วัดเต็ม ${formatIndicatorScore(indicatorConfiguredMax(block))} คะแนน</strong></div>
     <div class="indicator-linked-items">${scoreItems.length ? scoreItems.map(item => `<label><input type="checkbox"${selected.has(item.id) ? ' checked' : ''} onchange="toggleIndicatorItem('${c.id}','${block.indicatorId}','${item.id}',this.checked)"><span>${escapeScore(item.name)}</span><small>${item.max} คะแนน</small></label>`).join('') : '<div class="indicator-no-items">ยังไม่มีงานในรายวิชานี้ กรุณาเพิ่มงานในแท็บคะแนนก่อน</div>'}</div>
-    <footer><button class="indicator-remove-btn" type="button" onclick="removeScoreIndicatorBlock('${c.id}','${block.indicatorId}')"><i class="hgi-stroke hgi-delete-02"></i> นำตัวชี้วัดออก</button><button class="btn btn-primary" type="button" onclick="closeScoreIndicatorEditor('${c.id}')">เสร็จแล้ว</button></footer>
+    <footer><button class="indicator-remove-btn" type="button" onclick="removeScoreIndicatorBlock('${c.id}','${block.indicatorId}')">${ckUiIcon('hgi-delete-02')} นำตัวชี้วัดออก</button><button class="btn btn-primary" type="button" onclick="closeScoreIndicatorEditor('${c.id}')">เสร็จแล้ว</button></footer>
   </section></div>`;
 }
 
@@ -1310,8 +1310,8 @@ function renderScoreMatrix(c) {
     });
     body += scoreSummaryCells(c, s);
     body += `<td class="sc-c-manage sc-cat-start"><div class="sc-manage-actions">
-      <button class="d-manage-btn" title="แก้ไขข้อมูล" onclick="currentClassId='${c.id}';openStudentDetailModal('${s.id}','${c.id}')"><i class="hgi-stroke hgi-edit-02"></i></button>
-      <button class="d-manage-btn danger" title="ลบรายชื่อ" onclick="deleteStudentFromScores('${c.id}','${s.id}')"><i class="hgi-stroke hgi-delete-02"></i></button>
+      <button type="button" class="d-manage-btn" title="แก้ไขข้อมูล" aria-label="แก้ไขข้อมูลนักเรียน" onclick="currentClassId='${c.id}';openStudentDetailModal('${s.id}','${c.id}')">${ckUiIcon('hgi-edit-02')}</button>
+      <button type="button" class="d-manage-btn danger" title="ลบรายชื่อ" aria-label="ลบรายชื่อ" onclick="deleteStudentFromScores('${c.id}','${s.id}')">${ckUiIcon('hgi-delete-02')}</button>
     </div></td>`;
     body += '</tr>';
   });
@@ -1319,7 +1319,7 @@ function renderScoreMatrix(c) {
 
   wrap.innerHTML = `<div class="score-matrix-scroll">
     <div class="score-focus-context" id="score-focus-context" role="status" aria-live="polite">
-      <span class="sc-focus-kicker"><i class="hgi-stroke hgi-edit-02"></i> กำลังกรอก</span>
+      <span class="sc-focus-kicker">${ckUiIcon('hgi-edit-02')} กำลังกรอก</span>
       <span class="sc-focus-empty">เลือกช่องคะแนนเพื่อเริ่มกรอก</span>
       <span class="sc-focus-detail" hidden><strong class="sc-focus-student"></strong><span class="sc-focus-divider" aria-hidden="true"></span><span class="sc-focus-item"></span></span>
     </div>

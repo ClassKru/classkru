@@ -700,3 +700,16 @@ function deleteAllDataEverywhere() {
 // ==================== OCR SCAN IMPORT ====================
 let ocrTargetClassId = null;
 let ocrExtractedNames = [];
+
+// Core workspace controls remain visible when the external icon font is unavailable.
+function ckUiIcon(name) {
+  const paths = {
+    'hgi-edit-02': '<path d="m14 5 5 5M4 20l4.5-1 12-12a2.1 2.1 0 0 0-3-3l-12 12L4 20Z"/>',
+    'hgi-delete-02': '<path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 10v7m4-7v7"/>',
+    'hgi-tick-02': '<path d="m4 12 5 5L20 6"/>',
+    'hgi-clock-01': '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>',
+    'hgi-cancel-01': '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/>',
+    'hgi-file-02': '<path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6"/>'
+  };
+  return paths[name] ? '<svg class="ck-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + paths[name] + '</svg>' : '';
+}

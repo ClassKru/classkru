@@ -1040,16 +1040,16 @@ function renderDesktopSwipeTable() {
         <div class="d-col-name">${s.name}</div>
         <div class="d-col-status">
           <button class="d-status-btn type-present ${currentStatus === 'present' ? 'present' : ''}"
-            onclick="setDesktopStudentStatus('${s.id}', 'present')"><i class="hgi-stroke hgi-tick-02"></i> มา</button>
+            onclick="setDesktopStudentStatus('${s.id}', 'present')">${ckUiIcon('hgi-tick-02')} มา</button>
 
           <button class="d-status-btn type-late ${currentStatus === 'late' ? 'late' : ''}"
-            onclick="setDesktopStudentStatus('${s.id}', 'late')"><i class="hgi-stroke hgi-clock-01"></i> สาย</button>
+            onclick="setDesktopStudentStatus('${s.id}', 'late')">${ckUiIcon('hgi-clock-01')} สาย</button>
 
           <button class="d-status-btn type-absent ${currentStatus === 'absent' ? 'absent' : ''}"
-            onclick="setDesktopStudentStatus('${s.id}', 'absent')"><i class="hgi-stroke hgi-cancel-01"></i> ขาด</button>
+            onclick="setDesktopStudentStatus('${s.id}', 'absent')">${ckUiIcon('hgi-cancel-01')} ขาด</button>
 
           <button class="d-status-btn type-leave ${currentStatus === 'leave' ? 'leave' : ''}"
-            onclick="setDesktopStudentStatus('${s.id}', 'leave')"><i class="hgi-stroke hgi-file-02"></i> ลา</button>
+            onclick="setDesktopStudentStatus('${s.id}', 'leave')">${ckUiIcon('hgi-file-02')} ลา</button>
         </div>
         <div class="d-col-stats">
           <span style="color:var(--color-present);font-weight:700;">มา ${sPresent}</span>
@@ -1061,8 +1061,8 @@ function renderDesktopSwipeTable() {
           <input type="text" placeholder="หมายเหตุ..." style="width:100%;padding:6px 10px;border:1px solid var(--border-color);border-radius:6px;font-size:0.8rem;background:#fbfbfd;">
         </div>
         <div class="d-col-manage">
-          <button class="d-manage-btn" title="แก้ไขข้อมูล" onclick="currentClassId='${c.id}';openStudentDetailModal('${s.id}','${c.id}')"><i class="hgi-stroke hgi-edit-02"></i></button>
-          <button class="d-manage-btn danger" title="ลบนักเรียน" onclick="currentClassId='${c.id}';deleteStudentFromSwipe('${s.id}')"><i class="hgi-stroke hgi-delete-02"></i></button>
+          <button type="button" class="d-manage-btn" title="แก้ไขข้อมูล" aria-label="แก้ไขข้อมูลนักเรียน" onclick="currentClassId='${c.id}';openStudentDetailModal('${s.id}','${c.id}')">${ckUiIcon('hgi-edit-02')}</button>
+          <button type="button" class="d-manage-btn danger" title="ลบนักเรียน" aria-label="ลบนักเรียน" onclick="currentClassId='${c.id}';deleteStudentFromSwipe('${s.id}')">${ckUiIcon('hgi-delete-02')}</button>
         </div>
       </div>
     `;
@@ -1103,7 +1103,7 @@ function renderSwipeMobileEditList() {
     const buttons = Object.entries(SWIPE_EDIT_STATUS).map(([status, meta]) => `
       <button type="button" class="swipe-edit-status-btn ${status} ${currentStatus === status ? 'active' : ''}"
         onclick="setSwipeMobileEditStatus('${s.id}', '${status}')">
-        <i class="hgi-stroke ${meta.icon}"></i><span>${meta.label}</span>
+        ${ckUiIcon(meta.icon)}<span>${meta.label}</span>
       </button>`).join('');
 
     return `<div class="swipe-edit-student-row ${currentStatus ? '' : 'unchecked'}">

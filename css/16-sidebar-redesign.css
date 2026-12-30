@@ -418,3 +418,64 @@ html.eye-care-mode {
   border-radius: 0;
   filter: none;
 }
+
+/* Local SVGs do not depend on the HugeIcons font or its loading state. */
+.ck-ui-icon { width: 18px; height: 18px; flex: 0 0 auto; display: inline-block; vertical-align: middle; }
+#web-screen-students .student-roster-card {
+  background: var(--studio-paper, var(--bg-card));
+  border: 1px solid var(--studio-line, var(--border-color));
+  border-radius: var(--ds-radius-card, 18px);
+  padding: var(--ds-space-4, 16px);
+  min-width: 0;
+}
+#web-screen-students .student-card-top { border-color: var(--studio-line, var(--border-color)); }
+#web-screen-students .student-card-main { align-items: center; gap: var(--ds-space-3, 12px); }
+#web-screen-students .student-card-avatar { border-radius: var(--ds-radius-control, 14px); flex: 0 0 auto; }
+#web-screen-students .student-card-name :is(.student-card-name-line, .student-card-surname-line) {
+  white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+}
+#web-screen-students .student-card-name strong { font-family: var(--ds-font); font-size: var(--ds-body-size); line-height: 1.4; }
+#web-screen-students .student-card-name > span:not(:empty) {
+  display: inline-block; max-width: 100%; overflow-wrap: anywhere; padding: 2px 8px;
+  border-radius: var(--ds-radius-pill); background: var(--primary-light); color: var(--text-main);
+}
+#web-screen-students .student-card-name > span:empty { display: none; }
+#web-screen-students .student-card-icon-btn, .d-manage-btn { min-width: 36px; min-height: 36px; }
+#web-screen-students .student-card-icon-btn:focus-visible, .d-manage-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+@media (max-width: 768px) {
+  #web-screen-students .student-roster-card { padding: var(--ds-space-3, 12px); }
+  #web-screen-students .student-card-icon-btn { min-width: 40px; min-height: 40px; }
+}
+#web-screen-students .student-roster-card {
+  border-inline-start: 4px solid var(--student-accent, var(--primary));
+}
+#web-screen-students .student-card-no {
+  background: var(--student-accent-bg, var(--primary-light));
+  color: var(--student-accent, var(--primary));
+  font-variant-numeric: tabular-nums;
+  width: auto; min-width: 32px; padding: 0 8px; border-radius: var(--ds-radius-pill); white-space: nowrap;
+}
+#web-screen-students .student-card-icon-btn > span { display: none; }
+@media (max-width: 640px) {
+  #web-screen-students .student-roster-card { align-items: stretch; gap: var(--ds-space-2); }
+  #web-screen-students .student-card-top { display: contents; }
+  #web-screen-students .student-card-no { order: 0; align-self: flex-start; }
+  #web-screen-students .student-card-main {
+    display: flex; flex-direction: column; order: 1; padding: 0; gap: var(--ds-space-2); flex: 1;
+  }
+  #web-screen-students .student-card-avatar { order: 0; border-radius: var(--ds-radius-control); }
+  #web-screen-students .student-card-name { order: 1; }
+  #web-screen-students .student-card-name :is(.student-card-name-line, .student-card-surname-line) { display: block; }
+  #web-screen-students .student-card-surname-line::before { content: none; }
+  #web-screen-students .student-card-actions {
+    display: flex; order: 2; gap: 4px; padding-top: 8px; border-top: 1px solid var(--studio-line); margin-top: auto;
+  }
+  #web-screen-students .student-card-icon-btn {
+    display: inline-flex; align-items: center; justify-content: center; flex: 1 1 0;
+    min-width: 0; min-height: 40px; width: auto; height: auto; gap: 3px; padding: 4px 2px;
+    border-radius: var(--ds-radius-control); color: var(--studio-ink); background: var(--studio-paper);
+  }
+  #web-screen-students .student-card-icon-btn.danger { color: var(--color-absent); background: var(--color-absent-bg); }
+  #web-screen-students .student-card-icon-btn .ck-ui-icon { width: 15px; height: 15px; }
+  #web-screen-students .student-card-icon-btn > span { display: inline; font-size: 12px; font-weight: 600; }
+}
