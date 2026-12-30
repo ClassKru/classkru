@@ -292,11 +292,20 @@ function setDeveloperControls(enabled) {
   state.isDeveloper = enabled === true;
   $('#model-settings-open').hidden = true;
   $('#brief-versions-open').hidden = !state.isDeveloper;
+  $('#quota-developer-controls').hidden = !state.isDeveloper;
   $('#benchmark-mode-settings').hidden = true;
   $('#benchmark-controls').hidden = !(state.isDeveloper && state.benchmarkMode);
   if (!state.isDeveloper) state.benchmarkMode = false;
 }
 
+function showQuotaResetUiPreview(scope) {
+  if (!state.isDeveloper || !['account', 'all'].includes(scope)) return;
+  const target = scope === 'all' ? 'ทุกบัญชี' : 'บัญชีนี้';
+  $('#quota-reset-feedback').textContent = `ปุ่มรีเซ็ต${target}ยังไม่เชื่อมระบบหลังบ้าน ยอดโควตายังไม่เปลี่ยน`;
+}
+
+$('#quota-reset-account').addEventListener('click', () => showQuotaResetUiPreview('account'));
+$('#quota-reset-all').addEventListener('click', () => showQuotaResetUiPreview('all'));
 function benchmarkInput() {
   if (!state.isDeveloper || !state.benchmarkMode) return undefined;
   return {
