@@ -121,6 +121,17 @@
         });
       const first = String(student?.firstName || '').trim();
       const last = String(student?.lastName || '').trim();
+      const name = String(student.name || student.fullName || '').trim()
+        .replace(/^(?:เด็กชาย|เด็กหญิง|ด\.ช\.|ด\.ญ\.|นางสาว|นาย|นาง)\s*/u, '');
+      const parts = [...name.split(/\s+/u), first, last, String(student.nickname || '').trim()].filter(Boolean);
+      for (const part of parts) {
+        const term = part.toLocaleLowerCase('th');
+        if (term.length >= 3 || term.length >= 1 && (lower === term ||
+          ['ชื่อ', 'ของ', 'นักเรียน', 'ชื่อเล่น'].some(cue => lower.includes(cue + term)))) privateTerms.add(term);
+      }
+      const number = String(student.no ?? '').trim();
+      if (number && [...raw.matchAll(/(?:เลขที่|คนที่)\s*([0-9๐-๙]+)/gu)]
+        .some(match => match[1].replace(/[๐-๙]/g, d => String('๐๑๒๓๔๕๖๗๘๙'.indexOf(d))) === number)) privateTerms.add(raw);
       if (first && last) privateTerms.add(`${first} ${last}`);
     });
     const mentionsPrivateTerm = [...privateTerms].some(term => lower.includes(term.toLocaleLowerCase('th')));
@@ -1113,6 +1124,8 @@
       }
     }
     if (mode === 'single') {
+      if (snapshot.classes.filter(room => String(room.id) === String(classId)).length !== 1)
+        return { ok: false, reason: 'class_unavailable', rooms: [] };
       rooms = rooms.filter(room => String(room.id) === String(classId));
       if (!rooms.length || !expectedIdentity || analyticsIdentity(rooms[0]) !== expectedIdentity)
         return { ok: false, reason: 'class_unavailable', rooms: [] };
@@ -1159,5 +1172,54 @@
       rooms: analyticsLabels(scope.rooms).map(({ item, label }) => ({ id: item.id, label, identity: analyticsIdentity(item) })) };
   }
 
-  window.ClassKruAiActions = { guidedRooms, guidedOverview, analyticsRooms, analyticsReport, context, currentClassId, execute, executeModelAction, executeReadIntent, finish, handleLocal, hideGuide, providerContext, renderToolReply, sanitizeForProvider, validateAction, registry };
+  function studentAnalytics(userId, query, roomId, roomIdentity, plan, studentId = null, studentIdentity = null) {
+    const scope = analyticsScope(userId, query, 'single', roomId, roomIdentity);
+    if (!scope.ok || scope.rooms.length !== 1) return { ok: false };
+    const room = scope.rooms[0];
+    const students = room.students;
+    if (!Array.isArray(students) || students.some(s => s?.id == null || !String(s.id).trim())
+      || new Set(students.map(s => String(s.id))).size !== students.length) return { ok: false };
+    const identity = s => JSON.stringify([String(s.id), String(s.name || ''), String(s.no || ''), String(s.nickname || '')]);
+    const label = s => [s.no ? 'เลขที่ ' + s.no : '', s.name || 'ไม่ระบุชื่อ', s.nickname ? '· ' + s.nickname : ''].filter(Boolean).join(' ');
+    const helpers = { view: scoreReadView, items: view => scoreOrderedItems(view),
+      total: (view, id) => computeStudentScore(view, id), attendance: (r, d) => window.ClassKruAttendanceRead?.summarize?.(r, d) };
+    const analytics = window.ClassKruAiAnalytics;
+    let insights;
+    if (!plan || plan.thresholdInvalid || !Number.isFinite(plan.threshold) || plan.threshold < 0 || plan.threshold > 100) return { ok: false };
+    try { insights = analytics.studentInsights(room, plan.range, helpers, plan.scoreRange, plan.threshold); }
+    catch (_) { return { ok: false }; }
+    if (!insights) return { ok: false };
+    if (studentId != null) {
+      const student = students.find(s => String(s.id) === String(studentId));
+      const row = insights.find(r => String(r.id) === String(studentId));
+      if (!student || !row || !studentIdentity || identity(student) !== studentIdentity) return { ok: false };
+      const roomLabelText = analyticsLabels([room])[0].label;
+      const text = label(student) + '\n' + analytics.studentText(row, { label: roomLabelText }, plan.range, {
+        scoreRange: plan.scoreRange,
+        studentTrend: () => analytics.scoreRoom({ ...room, students: [student] }, helpers, plan.scoreRange).trend
+      }, true);
+      return { ok: true, text };
+    }
+    const flag = row => (plan.criteria || ['score', 'attendance', 'missing']).some(key =>
+      key === 'score' ? row.score !== null && row.score < plan.threshold
+        : key === 'attendance' ? row.flags.includes('ขาดถึงเกณฑ์ติดตาม')
+          : key === 'missing' && row.missing > 0);
+    const choices = students.map((student, i) => ({ id: student.id, identity: identity(student), label: label(student), flags: insights[i].flags }));
+    const text = normalizeText(query);
+    const named = plan.ignoreNamed ? [] : choices.filter((_, i) => {
+      const student = students[i];
+      const name = String(student.name || '').replace(/^(?:เด็กชาย|เด็กหญิง|ด\.ช\.|ด\.ญ\.|นางสาว|นาย|นาง)\s*/u, '');
+      return [name, ...name.split(/\s+/u), student.nickname].some(value => {
+        if (typeof value !== 'string' || !value.trim()) return false;
+        const term = normalizeText(value);
+        return term.length >= 3 ? text.includes(term)
+          : ['ชื่อ', 'ของ', 'นักเรียน', 'ชื่อเล่น'].some(cue => text.includes(cue + term));
+      });
+    });
+    const coverage = { roster: insights.length, score: insights.filter(r => r.score !== null).length,
+      attendance: insights.filter(r => r.marked > 0).length, work: insights.filter(r => r.missing !== null).length };
+    return { ok: true, named, coverage, choices: plan.focus === 'follow' ? choices.filter((_, i) => flag(insights[i])) : choices };
+  }
+
+  window.ClassKruAiActions = { guidedRooms, guidedOverview, analyticsRooms, analyticsReport, studentAnalytics, context, currentClassId, execute, executeModelAction, executeReadIntent, finish, handleLocal, hideGuide, providerContext, renderToolReply, sanitizeForProvider, validateAction, registry };
 })();

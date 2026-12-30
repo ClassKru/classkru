@@ -221,5 +221,121 @@
     if (pages > 1) lines.push('หน้า ' + (index + 1) + '/' + pages);
     return lines.join('\n') + ' ค่ะ';
   }
-  return { parse, allQuery, dateRange, scoreRoom, attendanceRoom, analyze, format, pageSize };
+
+  function parseStudent(message, today) {
+    const text = normalize(message);
+    if (!dayKey(today) || /พาไป|เปิดหน้า|เพิ่มนักเรียน|ลบนักเรียน|แก้ไขข้อมูล/u.test(text)) return null;
+    if (/กี่คน/u.test(text) && !/คนไหน|ใคร|ติดตาม/u.test(text)) return null;
+    const student = /นักเรียน|รายบุคคล|รายคน|คนไหน|ใครบ้าง|ใคร/u.test(text);
+    const metric = /คะแนน|เกรด|จุดอ่อน|แนวโน้ม|ขาด(?:เรียน)?บ่อย|เข้าเรียน|มาเรียน|งานไม่ครบ|งานค้าง|ติดตาม|วิเคราะห์นักเรียน|วิเคราะห์รายบุคคล/u.test(text);
+    if (!student || !metric) return null;
+    const datePlan = parse('สรุปการเข้าเรียน ' + text, today);
+    const hasPeriod = /ย้อนหลัง|ช่วง|ระหว่าง|วันที่|วันนี้|เมื่อวาน|\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{2,4}/u.test(text);
+    const thresholdMatch = text.match(/(?:ต่ำกว่า|น้อยกว่า|ไม่ถึง|<)\s*(-?\d+(?:\.\d+)?)/u);
+    const threshold = thresholdMatch ? Number(thresholdMatch[1]) : 60;
+    const thresholdInvalid = /ต่ำกว่า|น้อยกว่า|ไม่ถึง|</u.test(text) && (!thresholdMatch || threshold < 0 || threshold > 100
+      || /เกรด/u.test(text));
+    const criteria = [];
+    if (/คะแนนต่ำ/u.test(text) || thresholdMatch) criteria.push('score');
+    if (/ขาด(?:เรียน)?บ่อย/u.test(text)) criteria.push('attendance');
+    if (/งานไม่ครบ|งานค้าง/u.test(text)) criteria.push('missing');
+    if (!criteria.length) criteria.push('score', 'attendance', 'missing');
+    return { focus: /คนไหน|ใครบ้าง|ใคร|ติดตาม|คะแนนต่ำ|ขาด(?:เรียน)?บ่อย|งานไม่ครบ|งานค้าง/u.test(text) || thresholdMatch ? 'follow' : 'person',
+      threshold, thresholdInvalid: Boolean(thresholdInvalid), criteria, criterion: criteria.length === 1 ? criteria[0] : 'any',
+      range: hasPeriod ? datePlan?.range : dateRange(shift(today, -29), today),
+      scoreRange: hasPeriod ? datePlan?.range : null,
+      dateChoice: hasPeriod && (!datePlan?.range || datePlan.dateChoice) };
+  }
+  // All identities and per-student values stay in this browser. A missing mark
+  // never contributes a zero; absence rates use marked days only.
+  function studentInsights(room, range, helpers, scoreRange = null, threshold = 60) {
+    if (!rosterValid(room?.students) || !dateRange(range?.start, range?.end)) return null;
+    const classScore = scoreRoom(room, helpers, scoreRange);
+    let view = null, items = [], active = [], weight = 0;
+    try {
+      if (['ok', 'no_weight'].includes(classScore.status)) {
+        view = helpers.view(room);
+        items = helpers.items(view).filter(i => i?.id != null && Number.isFinite(Number(i.max)) && Number(i.max) > 0);
+        if (scoreRange) items = items.filter(i => dayKey(i.date) && i.date >= scoreRange.start && i.date <= scoreRange.end);
+        view.scores.items = items;
+        active = classScore.active || [];
+        weight = classScore.weight || 0;
+      }
+    } catch (_) { view = null; }
+    const weighted = items.filter(i => active.includes(i.bucket));
+    const itemMeans = items.map(item => {
+      const max = Number(item.max), marks = view.scores.marks?.[item.id] || {};
+      const values = room.students.map(s => validMark(marks[s.id], max) ? Number(marks[s.id]) / max * 100 : null);
+      return { label: String(item.name || 'งาน').slice(0, 80), max, marks, mean: average(values.filter(v => v !== null)) };
+    });
+    const days = [];
+    let invalidDays = 0;
+    for (const key of Object.keys(room.attendance || {})) {
+      if (!dayKey(key) || key < range.start || key > range.end) continue;
+      const summary = helpers.attendance(room, key);
+      if (!summary?.ok) { invalidDays++; continue; }
+      if (summary.recorded) days.push(room.attendance[key]);
+    }
+    const classMean = classScore.complete ? classScore.sum / classScore.complete : null;
+    return room.students.map(student => {
+      const id = student.id;
+      const missing = view ? items.filter(i => !validMark(view.scores.marks?.[i.id]?.[id], Number(i.max))).length : null;
+      const missingLabels = view ? items.filter(i => !validMark(view.scores.marks?.[i.id]?.[id], Number(i.max)))
+        .slice(0, 2).map(i => String(i.name || 'งาน').slice(0, 80)) : [];
+      const weightedMissing = view ? weighted.some(i => !validMark(view.scores.marks?.[i.id]?.[id], Number(i.max))) : true;
+      let score = null;
+      if (view && weight && !weightedMissing) {
+        const total = helpers.total(view, id);
+        const scaled = active.reduce((n, key) => n + Number(total.cats?.[key]?.scaled), 0);
+        if (Number.isFinite(scaled)) score = Math.round(scaled / weight * 10000) / 100;
+      }
+      const counts = { present: 0, late: 0, absent: 0, leave: 0, unmarked: 0 };
+      for (const day of days) {
+        const status = day[id];
+        if (Object.prototype.hasOwnProperty.call(counts, status) && status !== 'unmarked') counts[status]++;
+        else counts.unmarked++;
+      }
+      const marked = counts.present + counts.late + counts.absent + counts.leave;
+      const frequent = counts.absent >= 3 || marked >= 5 && counts.absent / marked >= 0.2;
+      const flags = [];
+      if (score !== null && score < threshold) flags.push('คะแนนต่ำกว่า ' + threshold + '/100');
+      if (frequent) flags.push('ขาดถึงเกณฑ์ติดตาม');
+      if (missing > 0) flags.push('คะแนนงานยังไม่ครบ');
+      const weak = itemMeans.flatMap(item => validMark(item.marks[id], item.max) && item.mean !== null
+        ? [{ label: item.label, value: Number(item.marks[id]) / item.max * 100, mean: item.mean }] : [])
+        .sort((a, b) => (a.value - a.mean) - (b.value - b.mean) || a.value - b.value).slice(0, 2);
+      return { id, score, classMean, missing, itemCount: items.length, counts, marked, recordedDays: days.length,
+        invalidDays, flags, weak, missingLabels, trend: null, weight, threshold };
+    });
+  }
+  function studentText(row, room, range, helpers, person = false) {
+    const num = n => Number(n).toLocaleString('th-TH', { maximumFractionDigits: 1 });
+    const lines = [room.label, row.score === null ? (row.missing === null ? 'ยังไม่มีข้อมูลคะแนนที่ใช้ได้'
+      : !row.weight ? 'ยังไม่มีหมวดที่มีน้ำหนักสำหรับค่าเฉลี่ย' : 'ยังมีคะแนนไม่ครบสำหรับค่าเฉลี่ย') :
+      'คะแนน ' + num(row.score) + '/100' + (row.classMean === null ? '' : ' · ค่าเฉลี่ยห้อง ' + num(row.classMean) + '/100')
+        + ' (ฐานน้ำหนัก ' + num(row.weight) + ' ปรับเป็น 100)',
+      row.missing === null ? 'ยังไม่มีข้อมูลคะแนนที่ใช้ได้' : 'งานที่ยังไม่ครบ ' + row.missing + '/' + row.itemCount,
+      'เข้าเรียน ' + range.start + ' ถึง ' + range.end + ' · มีบันทึก ' + row.recordedDays + ' วัน'];
+    if (helpers.scoreRange) lines.splice(1, 0, 'ช่วงคะแนน ' + helpers.scoreRange.start + ' ถึง ' + helpers.scoreRange.end);
+    if (row.recordedDays) lines.push('มา ' + row.counts.present + ' สาย ' + row.counts.late + ' ขาด ' + row.counts.absent
+      + ' ลา ' + row.counts.leave + ' ยังไม่เช็ก ' + row.counts.unmarked + ' (จากวันที่มีบันทึก)');
+    else lines.push('ยังไม่มีบันทึกเข้าเรียนในช่วงนี้');
+    if (row.invalidDays) lines.push('อ่านข้อมูลเข้าเรียนไม่ได้ ' + row.invalidDays + ' วัน');
+    for (const w of row.weak) lines.push(w.label + ': ' + num(w.value) + '% · เฉลี่ยห้อง ' + num(w.mean) + '%');
+    const actions = [];
+    if (row.missing > 0) actions.push('ตรวจงาน “' + row.missingLabels.join('”, “') + '” และนัดส่งงาน');
+    const review = row.weak.find(w => w.value < w.mean || row.score !== null && row.score < row.threshold && w.value < row.threshold);
+    if (review) actions.push('ทบทวนงาน “' + review.label + '” ร่วมกัน แล้วตรวจงานถัดไปในหัวข้อเดียวกัน');
+    if (row.flags.includes('ขาดถึงเกณฑ์ติดตาม')) actions.push('ตรวจบันทึกวันที่ขาดและพูดคุยเพื่อวางแผนติดตาม');
+    if (actions.length) lines.push('ลอง ' + actions.join(' · '));
+    if (person && typeof helpers.studentTrend === 'function') {
+      const t = helpers.studentTrend();
+      if (t) lines.push('แนวโน้ม' + (t.basis === 'date' ? 'ตามวันที่' : 'ตามลำดับงาน ไม่ใช่เวลา') + ' ' + t.first + ' → ' + t.last
+        + ': ' + num(t.early) + '% → ' + num(t.late) + '%');
+      else lines.push('ข้อมูลสองช่วงยังไม่พอสำหรับแนวโน้ม');
+    }
+    return lines.join('\n') + ' ค่ะ';
+  }
+  return { parse, parseStudent, allQuery, dateRange, scoreRoom, attendanceRoom, analyze, format, pageSize,
+    studentInsights, studentText };
 });

@@ -142,6 +142,8 @@ function renderWebStudents() {
     // สี avatar ชุดเดียวกับหน้าคะแนน (ไล่ตามลำดับคนในห้อง → คนเดียวกันได้สีตรงกันทั้ง 2 หน้า) — โชว์เป็นวงกลมบนมือถือ
     const realIdx = targetClass.students.indexOf(s);
     const av = (typeof mscAvatar === 'function') ? mscAvatar(s, realIdx < 0 ? 0 : realIdx) : { bg: '', fg: '' };
+    card.style.setProperty('--student-accent', av.fg || 'var(--primary)');
+    card.style.setProperty('--student-accent-bg', av.bg || 'var(--primary-light)');
     const avatarText = nickEsc || escapeStudentCardHtml(String(displayName.first || 'นักเรียน').slice(0, 1));
     const avatarClass = avatarText.length > 5 ? ' is-tiny' : (avatarText.length > 3 ? ' is-small' : '');
     const hasUploadedAvatar = Boolean(s.photoBase64);
@@ -157,10 +159,10 @@ function renderWebStudents() {
     card.setAttribute('onkeydown', `if((event.key==='Enter'||event.key===' ')&&!event.target.closest('input,button')){event.preventDefault();openStudentSummaryModal('${s.id}','${targetClass.id}')}`);
     card.innerHTML = `
       <div class="student-card-top">
-        <span class="student-card-no" style="--av-bg:${av.bg};--av-fg:${av.fg};" title="เลขที่ ${escapeStudentCardHtml(s.no || '-')}" aria-label="เลขที่ ${escapeStudentCardHtml(s.no || '-')}">${escapeStudentCardHtml(s.no || '-')}</span>
+        <span class="student-card-no" style="--av-bg:${av.bg};--av-fg:${av.fg};" title="เลขที่ ${escapeStudentCardHtml(s.no || '-')}" aria-label="เลขที่ ${escapeStudentCardHtml(s.no || '-')}">เลขที่ ${escapeStudentCardHtml(s.no || '-')}</span>
         <div class="student-card-actions">
-          <button class="student-card-icon-btn" title="แก้ไขข้อมูล" onclick="event.stopPropagation();currentClassId='${targetClass.id}';openStudentDetailModal('${s.id}','${targetClass.id}')"><i class="hgi-stroke hgi-edit-02"></i></button>
-          <button class="student-card-icon-btn danger" title="ลบนักเรียน" onclick="event.stopPropagation();currentClassId='${targetClass.id}';deleteStudent('${s.id}')"><i class="hgi-stroke hgi-delete-02"></i></button>
+          <button type="button" class="student-card-icon-btn" title="แก้ไขข้อมูล" aria-label="แก้ไขข้อมูลนักเรียน" onclick="event.stopPropagation();currentClassId='${targetClass.id}';openStudentDetailModal('${s.id}','${targetClass.id}')">${ckUiIcon('hgi-edit-02')}<span>แก้ไข</span></button>
+          <button type="button" class="student-card-icon-btn danger" title="ลบนักเรียน" aria-label="ลบนักเรียน" onclick="event.stopPropagation();currentClassId='${targetClass.id}';deleteStudent('${s.id}')">${ckUiIcon('hgi-delete-02')}<span>ลบ</span></button>
         </div>
       </div>
       <div class="student-card-main">
@@ -194,7 +196,7 @@ function toggleStudentsActionMenu(ev) {
     <button onclick="closeClassMenu();openStudentQrCardsFromRoster()"><i class="hgi-stroke hgi-qr-code"></i><span>พิมพ์ QR นักเรียน</span></button>
     <button class="student-menu-qr" onclick="closeClassMenu();openClassJoinActivity()"><i class="hgi-stroke hgi-user-add-01"></i><span>เพิ่มนักเรียนด้วย QR</span></button>
     <button class="student-menu-import-excel" onclick="closeClassMenu();triggerDirectClassExcelImport(currentClassId)"><i class="hgi-stroke hgi-google-sheet"></i><span>นำเข้ารายชื่อ</span></button>
-    <button class="danger" onclick="closeClassMenu();deleteAllStudentsInClass(currentClassId)"><i class="hgi-stroke hgi-delete-02"></i><span>ลบทั้งหมด</span></button>`;
+    <button class="danger" onclick="closeClassMenu();deleteAllStudentsInClass(currentClassId)">${ckUiIcon('hgi-delete-02')}<span>ลบทั้งหมด</span></button>`;
   document.body.appendChild(menu);
   menu.style.top = (r.bottom + window.scrollY + 6) + 'px';
   menu.style.left = (r.right + window.scrollX - menu.offsetWidth) + 'px';
