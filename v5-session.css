@@ -599,3 +599,11 @@ html[data-theme=dark] #app-shell #ai-usage-widget{color:#edf5ff}
 html[data-theme=dark] #app-shell #ai-usage-widget{background:#192d4b;border-color:#344e72;--meter:#9ac8ff;--track:#374f73;--muted:#c7d9f6}
 html[data-theme=dark] #app-shell #ai-usage-warning{color:#ffd28b}
 #app-shell #ai-usage-widget [hidden]{display:none}
+#app-shell #quota-developer-controls:not([hidden]){display:grid;gap:7px;margin:10px 3px 2px}
+#app-shell #side #quota-developer-controls button{display:flex;align-items:center;justify-content:center;width:100%;min-height:34px;padding:5px 8px;font-family:inherit;font-size:12px;font-weight:700;line-height:1.4;color:#fff;background:#2456c7;border:1px solid #2456c7;border-radius:10px;cursor:pointer;transition:transform .15s ease,filter .15s ease}
+#app-shell #side #quota-developer-controls #quota-reset-all{background:#fff7dc;color:#75430a;border-color:#efcb70}
+#app-shell #side #quota-developer-controls button:hover{filter:brightness(.96);transform:translateY(-1px)}
+#app-shell #quota-developer-controls button:focus-visible{outline:2px solid #468aff;outline-offset:2px}
+#quota-reset-feedback:empty{display:none}
+#quota-reset-feedback{margin:2px 3px 0;color:#31527e;font-size:11px;line-height:1.5;text-align:center}
+html[data-theme=dark] #quota-reset-feedback{color:#d4e2fb}
