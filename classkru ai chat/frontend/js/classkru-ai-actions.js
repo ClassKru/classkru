@@ -1090,5 +1090,74 @@
       date: metric === 'attendance_count' ? todayDateKey() : null, ...fields };
   }
 
-  window.ClassKruAiActions = { guidedRooms, guidedOverview, context, currentClassId, execute, executeModelAction, executeReadIntent, finish, handleLocal, hideGuide, providerContext, renderToolReply, sanitizeForProvider, validateAction, registry };
+  function analyticsScope(userId, message = '', mode = 'choose', classId = null, expectedIdentity = null) {
+    const snapshot = dataSnapshot(userId);
+    if (!snapshot.ready) return { ok: false, reason: snapshot.reason || 'not_ready', rooms: [] };
+    // Expanding to all rooms drops the previous room/subject constraint.
+    // Keep the requested academic year; the date range belongs to the plan.
+    if (mode === 'all') message = window.ClassKruAiAnalytics?.allQuery(message) || 'ทุกห้อง';
+    const query = String(message).replace(/ทุกห้อง(?:เรียน)?|ทุกปีการศึกษา|รายห้อง|แต่ละห้อง|เทียบห้อง|ห้องนี้|วิชานี้/gu, ' ');
+    const explicit = explicitRoomCandidates(query, snapshot.classes);
+    const yearOf = room => {
+      const year = Number(room?.academicYear);
+      return Number.isInteger(year) && year >= 2500 && year <= 3000 ? year : null;
+    };
+    let rooms = explicit || snapshot.classes.slice();
+    if (hasRequestedYear(query)) rooms = rooms.filter(room => yearOf(room) === requestedYear(query));
+    let year = null, unknownYears = 0;
+    if (mode === 'all' || mode === 'choose' && explicit === null) {
+      if (!/ทุกปีการศึกษา/u.test(message)) {
+        year = hasRequestedYear(query) ? requestedYear(query) : activeAcademicYear();
+        unknownYears = rooms.filter(room => yearOf(room) === null).length;
+        rooms = rooms.filter(room => yearOf(room) === year);
+      }
+    }
+    if (mode === 'single') {
+      rooms = rooms.filter(room => String(room.id) === String(classId));
+      if (!rooms.length || !expectedIdentity || analyticsIdentity(rooms[0]) !== expectedIdentity)
+        return { ok: false, reason: 'class_unavailable', rooms: [] };
+    }
+    return { ok: true, source: snapshot.source, explicit: explicit !== null, rooms, year, unknownYears };
+  }
+
+  function analyticsIdentity(room) {
+    return JSON.stringify([String(room.id), String(room.subject || ''), String(room.className || ''), room.academicYear ?? null]);
+  }
+
+  function analyticsLabels(rooms) {
+    return roomChoicesWithLabels(rooms).map(({ item, label }) => {
+      const year = Number(item.academicYear);
+      if (!Number.isInteger(year) || year < 2500 || year > 3000)
+        label = label.replace('ปีการศึกษา ' + academicYear(item), 'ปีการศึกษาไม่ระบุ');
+      return { item, label };
+    });
+  }
+
+  function analyticsReport(userId, message, mode, classId, expectedIdentity, plan, page = 0) {
+    if (!window.ClassKruAiAnalytics) return { ok: false, reason: 'unsupported' };
+    const scope = analyticsScope(userId, message, mode === 'single' ? 'single' : 'all', classId, expectedIdentity);
+    if (!scope.ok) return scope;
+    const rooms = analyticsLabels(scope.rooms).map(({ item, label }) => ({ data: item, label, year: item.academicYear ?? null }));
+    const report = window.ClassKruAiAnalytics.analyze(rooms, plan, {
+      source: scope.source, view: scoreReadView,
+      items: view => scoreOrderedItems(view),
+      total: (view, id) => computeStudentScore(view, id),
+      attendance: (room, date) => window.ClassKruAttendanceRead?.summarize?.(room, date)
+    });
+    if (!report.rows) return report;
+    report.year = scope.year;
+    report.unknownYears = scope.unknownYears;
+    const pages = Math.max(1, Math.ceil(report.rows.length / window.ClassKruAiAnalytics.pageSize(report)));
+    const safePage = Math.max(0, Math.min(pages - 1, Number.isInteger(page) ? page : 0));
+    return { ok: true, text: window.ClassKruAiAnalytics.format(report, safePage), page: safePage, pages };
+  }
+
+  function analyticsRooms(userId, message, mode = 'choose', classId = null, identity = null) {
+    const scope = analyticsScope(userId, message, mode, classId, identity);
+    if (!scope.ok) return scope;
+    return { ok: true, explicit: scope.explicit,
+      rooms: analyticsLabels(scope.rooms).map(({ item, label }) => ({ id: item.id, label, identity: analyticsIdentity(item) })) };
+  }
+
+  window.ClassKruAiActions = { guidedRooms, guidedOverview, analyticsRooms, analyticsReport, context, currentClassId, execute, executeModelAction, executeReadIntent, finish, handleLocal, hideGuide, providerContext, renderToolReply, sanitizeForProvider, validateAction, registry };
 })();
