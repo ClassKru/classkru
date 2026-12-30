@@ -35,8 +35,8 @@
   <link rel="stylesheet" href="css/media-studio.css?v=568">
   <link rel="stylesheet" href="css/13-content-library.css?v=568">
   <link rel="stylesheet" href="css/15-subscription.css?v=568">
-  <link rel="stylesheet" href="classkru%20ai%20chat/frontend/css/16-classkru-ai-launcher.css?v=570">
-  <link rel="stylesheet" href="classkru%20ai%20chat/frontend/css/17-classkru-ai-panel.css?v=570">
+  <link rel="stylesheet" href="classkru%20ai%20chat/frontend/css/16-classkru-ai-launcher.css?v=571">
+  <link rel="stylesheet" href="classkru%20ai%20chat/frontend/css/17-classkru-ai-panel.css?v=571">
   <link rel="stylesheet" href="classkru%20ai%20chat/frontend/css/18-classkru-ai-brief-selector.css?v=568">
   <link rel="stylesheet" href="classkru%20ai%20chat/frontend/css/19-classkru-ai-model-selector.css?v=568">
   <link rel="stylesheet" href="css/login.css?v=568">
@@ -815,6 +815,7 @@
         <div><strong>ClassKru AI</strong><small>ผู้ช่วยนำทางสำหรับคุณครู</small></div>
         <div class="ck-ai-panel-controls">
           <button id="ck-ai-new-chat" type="button" aria-label="เริ่มบทสนทนาใหม่" title="เริ่มใหม่">ใหม่</button>
+          <button id="ck-ai-clear-chat" type="button" class="ck-ai-clear-chat" aria-label="ล้างแชตปัจจุบัน" title="ล้างแชตปัจจุบัน">ล้าง</button>
           <button id="ck-ai-memory-open" type="button" aria-label="ตรวจและแก้ไขความจำของ AI" title="ความจำ">ความจำ</button>
           <button id="ck-ai-expand" type="button" aria-label="ขยายแผงสนทนา" title="ขยาย">⛶</button>
           <button id="ck-ai-minimize" type="button" aria-label="ย่อแผงสนทนาและกลับไปปุ่ม ClassKru AI" title="ย่อ">−</button>
@@ -835,6 +836,17 @@
           <textarea id="ck-ai-input" maxlength="1000" rows="2" placeholder="บอกได้เลยว่าอยากทำอะไรใน ClassKru"></textarea>
           <button id="ck-ai-send" type="submit" aria-label="ส่งข้อความ">ส่ง</button>
         </form>
+      </div>
+    </section>
+
+    <section id="ck-ai-clear-dialog" class="ck-ai-memory-dialog" role="alertdialog" aria-modal="true" aria-labelledby="ck-ai-clear-title" aria-describedby="ck-ai-clear-description" hidden>
+      <div class="ck-ai-memory-card">
+        <header><strong id="ck-ai-clear-title">ล้างแชตปัจจุบัน?</strong></header>
+        <p id="ck-ai-clear-description">ลบข้อความในแชตนี้และประวัติแชตนี้ที่บันทึกไว้ ความชอบและข้อมูลห้องเรียนจะยังอยู่ค่ะ</p>
+        <div class="ck-ai-memory-actions">
+          <button id="ck-ai-clear-cancel" type="button">ยกเลิก</button>
+          <button id="ck-ai-clear-confirm" class="ck-ai-clear-chat" type="button">ล้างแชต</button>
+        </div>
       </div>
     </section>
 
@@ -1599,8 +1611,8 @@
   <script defer src="js/curriculum-catalog.js?v=568"></script>
   <script defer src="js/worksheet-layout.js?v=568"></script>
   <script defer src="js/content-library.js?v=568"></script>
-  <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-actions.js?v=570"></script>
-  <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-panel.js?v=570"></script>
+  <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-actions.js?v=571"></script>
+  <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-panel.js?v=571"></script>
   <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-launcher.js?v=570"></script>
   <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-brief-selector.js?v=568"></script>
   <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-model-selector.js?v=568"></script>

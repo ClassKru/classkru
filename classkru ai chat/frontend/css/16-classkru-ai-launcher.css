@@ -3,11 +3,22 @@
   position: fixed;
   right: max(82px, calc(70px + env(safe-area-inset-right, 0px)));
   bottom: calc(24px + env(safe-area-inset-bottom, 0px));
-  z-index: 900;
+  z-index: 8502;
   display: flex;
   pointer-events: none;
 }
-#main-app:has(.ck-ai-panel:not([hidden])) .classkru-ai-topbar { display: none; }
+body:has(.ck-ai-panel:not([hidden])) .classkru-ai-topbar { display: none; }
+/* Attendance is a full-screen overlay. Reserve a footer for the launcher. */
+body:has(#swipe-overlay.show) #swipe-overlay { padding-bottom:calc(64px + env(safe-area-inset-bottom, 0px)); }
+body:has(#swipe-overlay.show) .classkru-ai-topbar {
+  right:calc(12px + env(safe-area-inset-right, 0px));
+  bottom:calc(8px + env(safe-area-inset-bottom, 0px));
+}
+/* Application dialogs own the foreground, including lower-z legacy dialogs. */
+body:has(.modal-overlay.show) :is(.classkru-ai-topbar, .ck-ai-panel, .ck-ai-memory-dialog) {
+  visibility:hidden;
+  pointer-events:none;
+}
 #main-app .app-content { padding-bottom: 100px; }
 .classkru-ai-launcher {
   display: inline-flex;
