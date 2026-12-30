@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="css/01-base-layout.css?v=568">
   <link rel="stylesheet" href="css/02-dashboard-tables.css?v=568">
   <link rel="stylesheet" href="css/03-reports.css?v=568">
-  <link rel="stylesheet" href="css/04-modal-misc.css?v=568">
+  <link rel="stylesheet" href="css/04-modal-misc.css?v=574">
   <link rel="stylesheet" href="css/05-home.css?v=568">
   <link rel="stylesheet" href="css/06-attendance.css?v=568">
   <link rel="stylesheet" href="css/07-scores.css?v=568">
@@ -40,7 +40,7 @@
   <link rel="stylesheet" href="classkru%20ai%20chat/frontend/css/18-classkru-ai-brief-selector.css?v=568">
   <link rel="stylesheet" href="classkru%20ai%20chat/frontend/css/19-classkru-ai-model-selector.css?v=568">
   <link rel="stylesheet" href="css/login.css?v=568">
-  <link rel="stylesheet" href="css/16-sidebar-redesign.css?v=573">
+  <link rel="stylesheet" href="css/16-sidebar-redesign.css?v=574">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -1415,42 +1415,45 @@
   </div>
 
   <!-- STUDENT SUMMARY MODAL (ดูข้อมูล: เข้าเรียน + คะแนน/เกรด — คนละอันกับหน้าแก้ไข) -->
-  <div class="modal-overlay" id="modal-student-summary" onclick="if(event.target===this) closeStudentSummaryModal()" style="z-index:9000;">
-    <div class="bottom-sheet" style="width:480px;">
+  <div class="modal-overlay" id="modal-student-summary" role="dialog" aria-modal="true" aria-labelledby="student-summary-name" onkeydown="handleStudentSummaryKeydown(event)" onclick="if(event.target===this) closeStudentSummaryModal()" style="z-index:9000;">
+    <div class="bottom-sheet">
       <div class="student-summary-hero">
         <div id="student-summary-avatar" class="student-summary-avatar"></div>
         <div class="student-summary-identity">
-          <div class="modal-header"><h3 id="student-summary-name">นักเรียน</h3><button class="btn btn-text" onclick="closeStudentSummaryModal()"><i class="hgi-stroke hgi-cancel-01"></i></button></div>
+          <h3 id="student-summary-name">นักเรียน</h3>
+          <div id="student-summary-nickname" class="student-summary-nickname" hidden></div>
           <div id="student-summary-class" class="student-summary-class"></div>
           <div id="student-summary-idline" class="student-summary-idline"></div>
         </div>
+        <button type="button" class="btn btn-text student-summary-close" aria-label="ปิดข้อมูลนักเรียน" onclick="closeStudentSummaryModal()"><svg class="ck-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </div>
-
-      <div style="font-size:0.72rem;font-weight:700;color:var(--text-muted);margin-bottom:8px;">การเข้าเรียน</div>
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:6px;">
-        <div style="padding:10px;border-radius:10px;background:var(--color-present-bg);color:var(--color-present);text-align:center;"><strong style="font-size:1.25rem;" id="student-summary-present">0</strong><span style="display:block;font-size:0.65rem;font-weight:700;">มา</span></div>
-        <div style="padding:10px;border-radius:10px;background:var(--color-late-bg);color:var(--color-late-text);text-align:center;"><strong style="font-size:1.25rem;" id="student-summary-late">0</strong><span style="display:block;font-size:0.65rem;font-weight:700;">สาย</span></div>
-        <div style="padding:10px;border-radius:10px;background:var(--color-absent-bg);color:var(--color-absent);text-align:center;"><strong style="font-size:1.25rem;" id="student-summary-absent">0</strong><span style="display:block;font-size:0.65rem;font-weight:700;">ขาด</span></div>
-        <div style="padding:10px;border-radius:10px;background:var(--color-leave-bg);color:var(--color-leave);text-align:center;"><strong style="font-size:1.25rem;" id="student-summary-leave">0</strong><span style="display:block;font-size:0.65rem;font-weight:700;">ลา</span></div>
-      </div>
-      <div id="student-summary-attpct" style="font-size:0.78rem;color:var(--text-muted);text-align:right;margin-bottom:18px;min-height:14px;"></div>
-
-      <div style="font-size:0.72rem;font-weight:700;color:var(--text-muted);margin-bottom:8px;">คะแนนรวม</div>
-      <div style="display:flex;gap:10px;margin-bottom:10px;">
-        <div style="flex:2;background:var(--bg-light);border-radius:12px;padding:12px 16px;display:flex;align-items:baseline;gap:6px;"><span style="font-size:1.6rem;font-weight:800;color:var(--text-main);" id="student-summary-total">0</span><span style="font-size:0.8rem;color:var(--text-muted);">/ 100</span></div>
-        <div style="flex:1;background:var(--primary-light);border-radius:12px;padding:12px;text-align:center;"><div style="font-size:1.6rem;font-weight:800;color:var(--primary);" id="student-summary-grade">-</div><div style="font-size:0.65rem;font-weight:700;color:var(--primary);">เกรด</div></div>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">
-        <div class="ss-sbox"><div><b id="student-summary-collect">0</b><span class="ss-max" id="student-summary-collect-max">/0</span></div><span class="ss-lbl">คะแนนเก็บ</span></div>
-        <div class="ss-sbox"><div><b id="student-summary-mid">0</b><span class="ss-max" id="student-summary-mid-max">/0</span></div><span class="ss-lbl">สอบกลางภาค</span></div>
-        <div class="ss-sbox"><div><b id="student-summary-final">0</b><span class="ss-max" id="student-summary-final-max">/0</span></div><span class="ss-lbl">สอบปลายภาค</span></div>
-      </div>
-      <div id="student-summary-breakdown" style="font-size:0.78rem;color:var(--text-muted);margin-top:8px;min-height:14px;"></div>
-
-      <div style="display:flex;gap:10px;margin-top:22px;">
-        <button class="btn btn-danger" style="flex:0 0 auto;" id="student-summary-delete-btn" title="ลบนักเรียน"><i class="hgi-stroke hgi-delete-02"></i></button>
-        <button class="btn" style="flex:1;" onclick="closeStudentSummaryModal()">ปิด</button>
-        <button class="btn btn-primary" style="flex:1;" id="student-summary-edit-btn"><i class="hgi-stroke hgi-edit-02"></i> แก้ไขข้อมูล</button>
+      <section class="student-summary-section" aria-labelledby="student-summary-attendance-title">
+        <h4 id="student-summary-attendance-title">การเข้าเรียน</h4>
+        <div class="student-summary-attendance">
+          <div class="present"><strong id="student-summary-present">0</strong><span>มา</span></div>
+          <div class="late"><strong id="student-summary-late">0</strong><span>สาย</span></div>
+          <div class="absent"><strong id="student-summary-absent">0</strong><span>ขาด</span></div>
+          <div class="leave"><strong id="student-summary-leave">0</strong><span>ลา</span></div>
+        </div>
+        <div id="student-summary-attpct" class="student-summary-attpct"></div>
+      </section>
+      <section class="student-summary-section" aria-labelledby="student-summary-score-title">
+        <h4 id="student-summary-score-title">คะแนนและเกรด</h4>
+        <div class="student-summary-score-main">
+          <div><span>คะแนนรวม</span><strong id="student-summary-total">—</strong><small>/ 100</small></div>
+          <div><span>เกรด</span><strong id="student-summary-grade">—</strong></div>
+        </div>
+        <div class="student-summary-score-parts">
+          <div class="ss-sbox"><div><b id="student-summary-collect">—</b><span class="ss-max" id="student-summary-collect-max">/0</span></div><span class="ss-lbl">คะแนนเก็บ</span></div>
+          <div class="ss-sbox"><div><b id="student-summary-mid">—</b><span class="ss-max" id="student-summary-mid-max">/0</span></div><span class="ss-lbl">สอบกลางภาค</span></div>
+          <div class="ss-sbox"><div><b id="student-summary-final">—</b><span class="ss-max" id="student-summary-final-max">/0</span></div><span class="ss-lbl">สอบปลายภาค</span></div>
+        </div>
+        <div id="student-summary-breakdown" class="student-summary-breakdown"></div>
+      </section>
+      <div class="student-summary-actions">
+        <button type="button" class="btn" id="student-summary-delete-btn" title="ลบนักเรียน" aria-label="ลบนักเรียน"><svg class="ck-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 10v7m4-7v7"/></svg></button>
+        <button type="button" class="btn" onclick="closeStudentSummaryModal()">ปิด</button>
+        <button type="button" class="btn btn-primary" id="student-summary-edit-btn"><svg class="ck-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 12-12a2.1 2.1 0 0 0-3-3l-12 12L4 20Z"/></svg> แก้ไขข้อมูล</button>
       </div>
     </div>
   </div>
@@ -1624,7 +1627,7 @@
   <script defer src="js/tools.js?v=568"></script>
   <script defer src="js/games.js?v=568"></script>
   <script defer src="js/media-studio.js?v=568"></script>
-  <script defer src="js/shared-utils.js?v=573"></script>
+  <script defer src="js/shared-utils.js?v=574"></script>
   <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-data-bridge.js?v=569"></script>
   <script defer src="js/extras.js?v=568"></script>
   <script defer src="js/help.js?v=568"></script>

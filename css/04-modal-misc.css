@@ -247,3 +247,196 @@ body.modal-open {
  #modal-direct-excel .smart-roster,#modal-direct-excel .smart-roster.smart-review { width:100vw; max-width:100vw; flex-shrink:0; }
  .smart-actions { margin-bottom:0; }
 }
+
+/* Student summary is a read-only profile card. Keep its styles within the dialog. */
+#modal-student-summary .bottom-sheet {
+  box-sizing: border-box;
+  width: min(560px, 100%);
+  max-height: 90vh;
+  padding: 24px;
+  border: 1px solid var(--studio-line, var(--border-color));
+  border-radius: 20px;
+  background: var(--studio-paper, var(--bg-card));
+  color: var(--studio-ink, var(--text-main));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#modal-student-summary .student-summary-hero {
+  grid-template-columns: 88px minmax(0, 1fr) 40px;
+  gap: 16px;
+  align-items: start;
+  margin: 0 0 20px;
+}
+#modal-student-summary .student-summary-avatar {
+  width: 88px;
+  height: 88px;
+  border-radius: 16px;
+  font-size: 1.35rem;
+}
+#modal-student-summary .student-summary-avatar img.is-default-avatar { object-fit: contain; padding: 2px; }
+#modal-student-summary .student-summary-identity h3 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+#modal-student-summary .student-summary-nickname {
+  margin: 3px 0;
+  color: var(--studio-muted, var(--text-muted));
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+#modal-student-summary .student-summary-class {
+  margin: 5px 0 8px;
+  font-size: .9rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#modal-student-summary .student-summary-idline {
+  gap: 6px;
+  font-size: .8rem;
+}
+#modal-student-summary .student-summary-idline span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 4px 8px;
+  background: var(--studio-ground, var(--bg-light));
+}
+#modal-student-summary .student-summary-close {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--studio-line, var(--border-color));
+  border-radius: 12px;
+  color: var(--studio-ink, var(--text-main));
+}
+#modal-student-summary .student-summary-section {
+  padding: 16px 0;
+  border-top: 1px solid var(--studio-line, var(--border-color));
+}
+#modal-student-summary .student-summary-section h4 {
+  margin: 0 0 12px;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+#modal-student-summary .student-summary-attendance {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+#modal-student-summary .student-summary-attendance > div,
+#modal-student-summary .ss-sbox {
+  min-width: 0;
+  padding: 10px 8px;
+  border: 1px solid var(--studio-line, var(--border-color));
+  border-radius: 12px;
+  text-align: center;
+}
+#modal-student-summary .student-summary-attendance > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+#modal-student-summary .student-summary-attendance .present { background: var(--color-present-bg); color: var(--color-present); }
+#modal-student-summary .student-summary-attendance .late { background: var(--color-late-bg); color: var(--color-late-text); }
+#modal-student-summary .student-summary-attendance .absent { background: var(--color-absent-bg); color: var(--color-absent); }
+#modal-student-summary .student-summary-attendance .leave { background: var(--color-leave-bg); color: var(--color-leave); }
+#modal-student-summary .student-summary-attendance strong {
+  font-size: 1.45rem;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+#modal-student-summary .student-summary-attendance span,
+#modal-student-summary .ss-lbl { font-size: .8rem; font-weight: 600; }
+#modal-student-summary .student-summary-attpct,
+#modal-student-summary .student-summary-breakdown {
+  margin-top: 8px;
+  color: var(--studio-muted, var(--text-muted));
+  font-size: .85rem;
+}
+#modal-student-summary .student-summary-attpct:empty,
+#modal-student-summary .student-summary-breakdown:empty { display: none; }
+#modal-student-summary .student-summary-score-main {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+#modal-student-summary .student-summary-score-main > div {
+  min-width: 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--studio-ground, var(--bg-light));
+}
+#modal-student-summary .student-summary-score-main span {
+  display: block;
+  color: var(--studio-muted, var(--text-muted));
+  font-size: .85rem;
+}
+#modal-student-summary .student-summary-score-main strong {
+  font-size: 1.65rem;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+#modal-student-summary .student-summary-score-main small,
+#modal-student-summary .ss-max { color: var(--studio-muted, var(--text-muted)); }
+#modal-student-summary .student-summary-score-parts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+#modal-student-summary .ss-sbox b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+#modal-student-summary .ss-max { font-size: .75rem; }
+#modal-student-summary .student-summary-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--studio-line, var(--border-color));
+}
+#modal-student-summary .student-summary-actions .btn { min-height: 44px; }
+#modal-student-summary #student-summary-delete-btn {
+  margin-right: auto;
+  width: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  color: var(--color-absent);
+  background: var(--color-absent-bg);
+  border-color: var(--studio-line, var(--border-color));
+}
+#modal-student-summary #student-summary-delete-btn svg { margin: 0; }
+#modal-student-summary button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+@media (max-width: 600px) {
+  #modal-student-summary .bottom-sheet {
+    width: 100%;
+    max-width: 100%;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+    border-radius: 20px 20px 0 0;
+  }
+  #modal-student-summary .student-summary-hero {
+    grid-template-columns: 64px minmax(0, 1fr) 36px;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  #modal-student-summary .student-summary-avatar { width: 64px; height: 64px; border-radius: 12px; }
+  #modal-student-summary .student-summary-avatar img.is-default-avatar { object-fit: contain; padding: 2px; }
+#modal-student-summary .student-summary-identity h3 { font-size: 1.125rem; }
+  #modal-student-summary .student-summary-close { width: 36px; height: 36px; }
+  #modal-student-summary .student-summary-section { padding: 12px 0; }
+  #modal-student-summary .student-summary-attendance,
+  #modal-student-summary .student-summary-score-parts { gap: 4px; }
+  #modal-student-summary .student-summary-attendance > div,
+  #modal-student-summary .ss-sbox { padding: 8px 4px; }
+}

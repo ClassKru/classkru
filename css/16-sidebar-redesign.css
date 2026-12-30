@@ -446,9 +446,6 @@ html.eye-care-mode {
   #web-screen-students .student-roster-card { padding: var(--ds-space-3, 12px); }
   #web-screen-students .student-card-icon-btn { min-width: 40px; min-height: 40px; }
 }
-#web-screen-students .student-roster-card {
-  border-inline-start: 4px solid var(--student-accent, var(--primary));
-}
 #web-screen-students .student-card-no {
   background: var(--student-accent-bg, var(--primary-light));
   color: var(--student-accent, var(--primary));
