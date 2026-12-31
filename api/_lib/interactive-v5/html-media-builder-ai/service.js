@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const { isConfigured } = require('./config');
 const { validateBuildSpecification, validateArtifact, codedError } = require('./contracts');
 const { buildRequest } = require('./prompts');
@@ -33,7 +34,7 @@ function createHtmlMediaBuilderService({ provider, artifactStore, runtimePreview
     async getArtifact({ artifactId }) {
       return typeof artifactStore.getValidated === 'function' ? artifactStore.getValidated(artifactId) : null;
     },
-    async build({ specification, revision = null, benchmark = null, cardIds }) {
+    async build({ specification, revision = null, benchmark = null, cardIds, quotaKey = crypto.randomUUID() }) {
       const spec = validateBuildSpecification(specification);
       let revisionInput = null;
       if (revision) {
@@ -47,7 +48,7 @@ function createHtmlMediaBuilderService({ provider, artifactStore, runtimePreview
       let repairInput = null;
       while (true) {
         try {
-          const request = withCardGuidance(selectedBuildRequest(spec, revisionInput, repairInput), 'builder', cardIds);
+          const request = { ...withCardGuidance(selectedBuildRequest(spec, revisionInput, repairInput), 'builder', cardIds), quotaKey: `${quotaKey}:outer:${attempt + 1}` };
           const result = await provider.respond({ config, request, benchmark:benchmark?{...benchmark,call_attempt_number:(benchmark.call_attempt_number||1)+attempt}:null });
           let artifact;
           try {

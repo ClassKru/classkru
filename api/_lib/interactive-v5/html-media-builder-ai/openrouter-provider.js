@@ -18,12 +18,12 @@ function createOpenRouterProvider({ fetchImpl = globalThis.fetch } = {}) {
           finishCall?.markRequestStarted();
           response = await fetchImpl('https://openrouter.ai/api/v1/chat/completions', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.apiKey}`, ...(config.siteUrl ? { 'HTTP-Referer': config.siteUrl } : {}), 'X-Title': 'ClassKru HTML Media Builder AI' },
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.apiKey}`, ...(config.siteUrl ? { 'HTTP-Referer': config.siteUrl } : {}), 'X-Title': 'ClassKru HTML Media Builder AI', ...(request.quotaKey ? { 'X-ClassKru-Quota-Key': `${request.quotaKey}:inner:${attempt + 1}` } : {}) },
             signal: AbortSignal.timeout(config.timeoutMs),
             body: JSON.stringify(requestBody)
           });
         } catch (error) {
-          if (String(error?.code).startsWith('monthly_')) throw error;
+          if (String(error?.code).startsWith('monthly_')) { await finishCall?.({errorCode:error.code}); throw error; }
           const code=error?.name === 'TimeoutError' || error?.name === 'AbortError' ? 'html_builder_timeout' : 'html_builder_provider_unavailable';
           await finishCall?.({errorCode:code}); throw codedError(code);
         }

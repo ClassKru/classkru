@@ -293,19 +293,12 @@ function setDeveloperControls(enabled) {
   $('#model-settings-open').hidden = true;
   $('#brief-versions-open').hidden = !state.isDeveloper;
   $('#quota-developer-controls').hidden = !state.isDeveloper;
+  $('#reviews-open').hidden = !state.isDeveloper;
   $('#benchmark-mode-settings').hidden = true;
   $('#benchmark-controls').hidden = !(state.isDeveloper && state.benchmarkMode);
   if (!state.isDeveloper) state.benchmarkMode = false;
 }
 
-function showQuotaResetUiPreview(scope) {
-  if (!state.isDeveloper || !['account', 'all'].includes(scope)) return;
-  const target = scope === 'all' ? 'ทุกบัญชี' : 'บัญชีนี้';
-  $('#quota-reset-feedback').textContent = `ปุ่มรีเซ็ต${target}ยังไม่เชื่อมระบบหลังบ้าน ยอดโควตายังไม่เปลี่ยน`;
-}
-
-$('#quota-reset-account').addEventListener('click', () => showQuotaResetUiPreview('account'));
-$('#quota-reset-all').addEventListener('click', () => showQuotaResetUiPreview('all'));
 function benchmarkInput() {
   if (!state.isDeveloper || !state.benchmarkMode) return undefined;
   return {
@@ -345,6 +338,7 @@ async function refreshDeveloperAccess() {
 function closeDeveloperDialogs() {
   $('#model-settings-dialog').hidden = true;
   $('#brief-versions-dialog').hidden = true;
+  if ($('#reviews-dialog').open) $('#reviews-dialog').close();
   $('.app-shell').inert = false;
 }
 
@@ -354,6 +348,30 @@ function handleDeveloperAccessFailure(error) {
     closeDeveloperDialogs();
   }
 }
+
+async function resetMonthlyQuota(scope) {
+  if (!state.isDeveloper || !['account', 'all'].includes(scope)) return;
+  const message = scope === 'all'
+    ? 'ยืนยันรีเซ็ตยอดโควตาปัจจุบันของทุกบัญชีในเดือนนี้หรือไม่ งานและบทสนทนาจะไม่ถูกลบ'
+    : 'ยืนยันรีเซ็ตยอดโควตาปัจจุบันของบัญชีนี้ในเดือนนี้หรือไม่ งานและบทสนทนาจะไม่ถูกลบ';
+  if (!window.confirm(message)) return;
+  const feedback = $('#quota-reset-feedback');
+  const buttons = [$('#quota-reset-account'), $('#quota-reset-all')];
+  buttons.forEach(button => { button.disabled = true; });
+  feedback.textContent = 'กำลังรีเซ็ต…';
+  try {
+    await api('/api/local/v5/quota/reset', { method: 'POST', body: JSON.stringify({ scope }) });
+    await refreshMonthlyQuota();
+    feedback.textContent = 'รีเซ็ตยอดโควตาแล้ว ประวัติการใช้งานและงานเดิมยังอยู่';
+  } catch (error) {
+    handleDeveloperAccessFailure(error);
+    feedback.textContent = error.code === 'monthly_quota_reset_unavailable'
+      ? 'ระบบรีเซ็ตโควตายังไม่พร้อม'
+      : 'รีเซ็ตไม่สำเร็จ ลองใหม่อีกครั้ง';
+  } finally { buttons.forEach(button => { button.disabled = false; }); }
+}
+$('#quota-reset-account').addEventListener('click', () => void resetMonthlyQuota('account'));
+$('#quota-reset-all').addEventListener('click', () => void resetMonthlyQuota('all'));
 
 function fillModelSettings(models) {
   for (const role of MODEL_ROLES) {
@@ -1515,6 +1533,59 @@ try {
 } catch (_) { /* initialize() shows the authentication error in the gate */ }
 setupStudio();
 void initialize();
+
+$('#review-open').addEventListener('click', () => {
+  $('#review-feedback').textContent = '';
+  $('#review-dialog').showModal();
+  $('#review-message').focus();
+});
+$('#review-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const submit = $('#review-form button[type="submit"]');
+  submit.disabled = true;
+  $('#review-feedback').textContent = 'กำลังส่งรีวิว…';
+  try {
+    await api('/api/local/v5/reviews', {
+      method: 'POST',
+      body: JSON.stringify({ message: $('#review-message').value })
+    });
+    $('#review-message').value = '';
+    $('#review-feedback').textContent = 'ขอบคุณ ส่งรีวิวเรียบร้อยแล้ว';
+  } catch (error) {
+    handleDeveloperAccessFailure(error);
+    $('#review-feedback').textContent = error.code === 'review_invalid'
+      ? 'กรุณาเขียนรีวิวไม่เกิน 6,000 ตัวอักษร'
+      : 'ส่งไม่สำเร็จ กรุณาลองใหม่';
+  } finally { submit.disabled = false; }
+});
+$('#reviews-open').addEventListener('click', async () => {
+  if (!state.isDeveloper) return;
+  const dialog = $('#reviews-dialog');
+  const list = $('#reviews-list');
+  dialog.showModal();
+  list.textContent = 'กำลังโหลดรีวิว…';
+  try {
+    const data = await api('/api/local/v5/reviews');
+    list.replaceChildren();
+    for (const review of Array.isArray(data.reviews) ? data.reviews : []) {
+      const item = document.createElement('details');
+      const heading = document.createElement('summary');
+      const message = document.createElement('p');
+      const date = new Date(review.created_at);
+      const dateLabel = Number.isFinite(date.getTime())
+        ? new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'medium' }).format(date)
+        : 'วันที่ไม่พร้อมใช้งาน';
+      heading.textContent = `${dateLabel} · ${review.email || 'ไม่ระบุอีเมล'}`;
+      message.textContent = String(review.message || '');
+      item.append(heading, message);
+      list.append(item);
+    }
+    if (!list.children.length) list.textContent = 'ยังไม่มีรีวิว';
+  } catch (error) {
+    handleDeveloperAccessFailure(error);
+    list.textContent = 'โหลดรีวิวไม่สำเร็จ';
+  }
+});
 
 function setupStudio() {
   const shell = $('#app-shell'), input = $('#message-input');

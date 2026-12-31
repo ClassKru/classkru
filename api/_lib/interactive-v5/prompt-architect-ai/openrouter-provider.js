@@ -91,11 +91,11 @@ function createOpenRouterProvider({ fetchImpl = globalThis.fetch, logger = conso
       try {
         finishCall?.markRequestStarted();
         response = await fetchImpl('https://openrouter.ai/api/v1/chat/completions', {
-          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.apiKey}`, ...(config.siteUrl ? { 'HTTP-Referer': config.siteUrl } : {}), 'X-Title': 'ClassKru Prompt Architect AI' }, signal: AbortSignal.timeout(config.timeoutMs),
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.apiKey}`, ...(config.siteUrl ? { 'HTTP-Referer': config.siteUrl } : {}), 'X-Title': 'ClassKru Prompt Architect AI', ...(request.quotaKey ? { 'X-ClassKru-Quota-Key': `${request.quotaKey}:inner:${attempt + 1}` } : {}) }, signal: AbortSignal.timeout(config.timeoutMs),
           body: JSON.stringify(requestBody)
         });
       } catch (error) {
-        if (String(error?.code).startsWith('monthly_')) throw error;
+        if (String(error?.code).startsWith('monthly_')) { await finishCall?.({errorCode:error.code}); throw error; }
         const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
         logProviderFailure(logger, { kind: timedOut ? 'timeout' : 'network' });
         const code=timedOut ? 'prompt_architect_timeout' : 'prompt_architect_provider_unavailable'; await finishCall?.({errorCode:code});
