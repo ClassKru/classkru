@@ -1,0 +1,40 @@
+/* Match the classroom header frame on the three overview pages. */
+#main-app .app-content :is(#web-screen-tools .teaching-tools-head,
+  #web-screen-library .cl-hero, #web-screen-games .games-hero).compact-page-title {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 0;
+  margin: 0 0 20px;
+  padding: 20px 24px;
+  border: 1px solid var(--studio-line);
+  border-radius: var(--ds-radius-card);
+  background: var(--studio-paper) !important;
+  box-shadow: var(--shadow-sm);
+}
+#main-app .app-content .compact-page-title::before,
+#main-app .app-content .compact-page-title::after {
+  content: none !important;
+  display: none !important;
+}
+#main-app .app-content .compact-page-title > .card-title {
+  margin: 0;
+  padding: 0 !important;
+  color: var(--studio-ink);
+  font-family: var(--ds-font);
+  font-size: var(--ds-page-size) !important;
+  font-weight: var(--ds-page-weight) !important;
+  line-height: 1.4;
+  text-align: left;
+}
+@media (max-width: 768px) {
+  #main-app .app-content :is(#web-screen-tools .teaching-tools-head,
+    #web-screen-library .cl-hero, #web-screen-games .games-hero).compact-page-title {
+    min-height: 0;
+    margin-bottom: 10px;
+    padding: 9px 12px;
+  }
+  #main-app .app-content .compact-page-title > .card-title { font-size: 22px !important; }
+}
