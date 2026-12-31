@@ -32,7 +32,6 @@
   <link rel="stylesheet" href="css/10-help.css?v=568">
   <link rel="stylesheet" href="css/11-public-help.css?v=568">
   <link rel="stylesheet" href="css/12-qr-scores.css?v=568">
-  <link rel="stylesheet" href="css/qr-notebook.css?v=1">
   <link rel="stylesheet" href="css/media-studio.css?v=568">
   <link rel="stylesheet" href="css/13-content-library.css?v=568">
   <link rel="stylesheet" href="css/15-subscription.css?v=568">
@@ -442,7 +441,7 @@
               <div class="subtitle" id="web-students-count-label">พบ 0 คน</div>
               <div class="students-action-btns" style="display:flex;gap:8px;flex-wrap:wrap;">
                 <button class="btn" id="btn-add-student-roster" style="background-color:var(--primary-light);color:var(--primary);border:1px solid var(--primary-light-border);" onclick="openStudentModal()"><i class="hgi-stroke hgi-user-add-01"></i> เพิ่มนักเรียน</button>
-                <button class="btn desktop-only-flex" onclick="openQrStickerSheet(document.getElementById('web-student-class-filter')?.value || currentClassId)">พิมพ์สติกเกอร์ QR</button><button class="btn desktop-only-flex" onclick="openStudentQrCardsFromRoster()"><i class="hgi-stroke hgi-qr-code"></i> พิมพ์ QR นักเรียน</button>
+                <button class="btn desktop-only-flex" onclick="openStudentQrCardsFromRoster()"><i class="hgi-stroke hgi-qr-code"></i> พิมพ์ QR นักเรียน</button>
                 <button class="btn ck-checkin-activity-btn desktop-only-flex" id="btn-students-join-activity" type="button" onclick="openClassJoinActivity()" title="เปิดกิจกรรมเพื่อรับข้อมูลนักเรียนผ่าน QR หรือรหัสเข้าร่วม"><i class="hgi-stroke hgi-user-add-01"></i> เพิ่มนักเรียนผ่านกิจกรรม</button>
                 <button class="btn desktop-only-flex" id="btn-students-import-excel" style="background-color:#E8F5E9;color:#2E7D32;border:1px solid #C8E6C9;" onclick="triggerDirectClassExcelImport(currentClassId)"><i class="hgi-stroke hgi-google-sheet"></i> นำเข้า Excel</button>
                 <button class="btn btn-danger desktop-only-flex" onclick="deleteAllStudentsInClass(currentClassId)"><i class="hgi-stroke hgi-delete-02"></i> ลบทั้งหมด</button>
@@ -571,7 +570,7 @@
             <div id="web-scores-class-list" class="class-cards-grid"></div>
           </div>
           <div id="web-scores-detail-view" style="display:none;">
-            <div class="card rep-detail-header-card" style="margin-bottom:16px;padding:16px 20px;"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;"><div style="display:flex;align-items:center;gap:14px;min-width:0;"><button class="btn-back" onclick="goBackToWebScoresSelection()"><i class="hgi-stroke hgi-arrow-left-01"></i> กลับ</button><div style="min-width:0;"><h3 id="web-scores-detail-title" class="ck-class-switch" onclick="openClassSwitcher('scores')" style="font-size:1.25rem;font-weight:800;display:flex;align-items:center;gap:8px;min-width:0;">วิชา</h3></div></div><div style="display:flex;gap:8px;"><button class="btn ck-hdr-action" onclick="openQrNotebook(scoreCurrentClassId)" aria-label="ตรวจสมุดด้วย QR" title="ตรวจสมุดด้วย QR"><svg class="qn-header-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 4h7v16H3zM14 4h7v16h-7zM6 8h2m8 0h3"/></svg><span class="hide-mobile">ตรวจสมุด QR</span></button><button class="btn ck-hdr-action qr-score-header-btn" onclick="openQrScoreScannerFromScores()"><i class="hgi-stroke hgi-qr-code"></i> <span class="hide-mobile">กรอกคะแนนด้วย QR</span></button><button class="btn ck-hdr-action" onclick="openScoreExportMenu()"><i class="hgi-stroke hgi-file-download"></i> <span class="hide-mobile">ส่งออก</span></button><button class="btn ck-hdr-action ck-ic-gray" onclick="openScoreSettingsModal()"><i class="hgi-stroke hgi-settings-01"></i> <span class="hide-mobile">ตั้งค่า</span></button></div></div></div>
+            <div class="card rep-detail-header-card" style="margin-bottom:16px;padding:16px 20px;"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;"><div style="display:flex;align-items:center;gap:14px;min-width:0;"><button class="btn-back" onclick="goBackToWebScoresSelection()"><i class="hgi-stroke hgi-arrow-left-01"></i> กลับ</button><div style="min-width:0;"><h3 id="web-scores-detail-title" class="ck-class-switch" onclick="openClassSwitcher('scores')" style="font-size:1.25rem;font-weight:800;display:flex;align-items:center;gap:8px;min-width:0;">วิชา</h3></div></div><div style="display:flex;gap:8px;"><button class="btn ck-hdr-action qr-score-header-btn" onclick="openQrScoreScannerFromScores()"><i class="hgi-stroke hgi-qr-code"></i> <span class="hide-mobile">กรอกคะแนนด้วย QR</span></button><button class="btn ck-hdr-action" onclick="openScoreExportMenu()"><i class="hgi-stroke hgi-file-download"></i> <span class="hide-mobile">ส่งออก</span></button><button class="btn ck-hdr-action ck-ic-gray" onclick="openScoreSettingsModal()"><i class="hgi-stroke hgi-settings-01"></i> <span class="hide-mobile">ตั้งค่า</span></button></div></div></div>
             <div id="scores-classtab-holder"></div>
             <div id="score-worktab-holder"></div>
             <div class="card" style="padding:12px;"><div id="web-scores-matrix-wrap" style="overflow-x:auto;-webkit-overflow-scrolling:touch;"></div></div>
@@ -1604,7 +1603,7 @@
   <script defer src="js/shell.js?v=576"></script>
   <script defer src="js/dashboard.js?v=568"></script>
   <script defer src="js/classrooms.js?v=568"></script>
-  <script defer src="js/students.js?v=574"></script>
+  <script defer src="js/students.js?v=573"></script>
   <script defer src="js/timetable.js?v=568"></script>
   <script defer src="js/student-import.js?v=568"></script>
   <script defer src="js/reports.js?v=568"></script>
@@ -1629,11 +1628,10 @@
   <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-brief-selector.js?v=568"></script>
   <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-model-selector.js?v=568"></script>
   <script defer src="js/subscription.js?v=568"></script>
-  <script defer src="js/scores.js?v=574"></script>
+  <script defer src="js/scores.js?v=573"></script>
   <script defer src="js/pp5.js?v=568"></script>
-  <script defer src="js/qr-scores.js?v=568"></script>
-  <script defer src="js/qr-notebook.js?v=1"></script>
-  <script defer src="js/tools.js?v=579"></script>
+  <script defer src="js/qr-scores.js?v=569"></script>
+  <script defer src="js/tools.js?v=578"></script>
   <script defer src="js/games.js?v=568"></script>
   <script defer src="js/media-studio.js?v=568"></script>
   <script defer src="js/shared-utils.js?v=576"></script>

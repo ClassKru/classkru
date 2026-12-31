@@ -24,7 +24,7 @@ function fixture() {
 test('all classroom activities and real shortcut categories are available', () => {
   const {run} = fixture();
   assert.equal(run("TEACHING_TOOLS.length"), 5);
-  assert.equal(run("new Set(toolboxItems().map(t=>t.id)).size"), 15);
+  assert.equal(run("new Set(toolboxItems().map(t=>t.id)).size"), 13);
   assert.equal(run("toolboxItems().every(t=>!!toolboxIcon(t.icon))"), true);
 });
 test('shortcuts bind to selected class and refuse missing class', () => {
