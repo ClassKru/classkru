@@ -413,7 +413,7 @@ function scoreReportStudentChart(c) {
     const values = items.map(item => {
       const raw = (sc.marks[item.id] || {})[student.id], has = raw !== null && raw !== undefined && String(raw).trim() !== '' && Number.isFinite(Number(raw));
       const max = Math.max(0, Number(item.max) || 0), value = has ? clampMark(raw, max) : 0;
-      return { item, max, value, has, received:scoreReportHasReceipt(c,item.id,student.id) };
+      return { item, max, value, has };
     });
     const submitted = values.filter(value => value.has).length;
     const complete = values.length > 0 && values.every(value => value.has);
@@ -424,7 +424,7 @@ function scoreReportStudentChart(c) {
   }).sort((a, b) => a.rollNo - b.rollNo || a.index - b.index);
   const headers = items.map((item, index) => `<th scope="col" class="score-report-student-item-head"><span>ชิ้นที่ ${index + 1}</span><button type="button" class="score-report-student-item-open" data-item="${escapeScoreAttr(item.id)}" aria-haspopup="dialog" aria-controls="score-report-missing-dialog" aria-label="ดูผู้ที่ยังไม่มีคะแนนใน ${escapeScoreAttr(item.name)}" title="กดเพื่อดูสถานะคะแนนของ ${escapeScoreAttr(item.name)}">${escapeScore(item.name)}</button></th>`).join('');
   const chartRows = records.map((record, rowIndex) => {
-    const cells = record.values.map(({ item, has, received }) => `<td><span class="score-report-student-dot ${has ? 'is-recorded' : received ? 'is-received' : 'is-empty'}" role="img" aria-label="${escapeScoreAttr(item.name)}: ${has ? 'มีคะแนนแล้ว' : received ? 'ส่งแล้ว รอตรวจ' : 'ยังไม่ส่ง'}" title="${escapeScoreAttr(item.name)}: ${has ? 'มีคะแนนแล้ว' : received ? 'ส่งแล้ว รอตรวจ' : 'ยังไม่ส่ง'}"><span aria-hidden="true">${has ? '✓' : received ? '◷' : '×'}</span></span></td>`).join('');
+    const cells = record.values.map(({ item, has }) => `<td><span class="score-report-student-dot ${has ? 'is-recorded' : 'is-empty'}" role="img" aria-label="${escapeScoreAttr(item.name)}: ${has ? 'มีคะแนนแล้ว' : 'ยังไม่มีคะแนน'}" title="${escapeScoreAttr(item.name)}: ${has ? 'มีคะแนนแล้ว' : 'ยังไม่มีคะแนน'}"><span aria-hidden="true">${has ? '✓' : '×'}</span></span></td>`).join('');
     const name = escapeScore(record.student.name), nameAttr = escapeScoreAttr(record.student.name), studentId = escapeScoreAttr(record.student.id);
     const number = record.student.no || record.index + 1, avatar = mscAvatar(record.student, record.index);
     const totalScore = record.totalScore === null ? '—' : Number(record.totalScore).toLocaleString('th-TH', { maximumFractionDigits: 2 });
@@ -537,9 +537,6 @@ function bindScoreReportGradeDialog(c, wrap) {
   });
 }
 
-function scoreReportHasReceipt(c, itemId, studentId) {
-  return c?.notes?.qrNotebookSubmissionsV1?.[itemId]?.[studentId] != null;
-}
 function scoreReportMissingDetail(c, item) {
   const sc = ensureScores(c), students = c.students || [];
   const missing = students.map((student, index) => ({ student, index }))
@@ -550,11 +547,10 @@ function scoreReportMissingDetail(c, item) {
     .sort((a, b) => (Number(a.student.no) || a.index + 1) - (Number(b.student.no) || b.index + 1) || a.index - b.index);
   const total = students.length, submitted = total - missing.length;
   const number = value => escapeScore(value);
-  const waiting = missing.filter(({student}) => scoreReportHasReceipt(c,item.id,student.id)).length;
   const list = missing.length
-    ? `<div class="score-report-missing-names-title">รายชื่อที่ยังไม่มีคะแนน</div><ol class="score-report-missing-list">${missing.map(({ student, index }) => { const avatar = mscAvatar(student, index); return `<li><span style="--av-bg:${avatar.bg};--av-fg:${avatar.fg};">${number(student.no || index + 1)}</span><strong>${escapeScore(student.name)} · ${scoreReportHasReceipt(c,item.id,student.id) ? 'ส่งแล้ว รอตรวจ' : 'ยังไม่ส่ง'}</strong></li>`; }).join('')}</ol>`
+    ? `<div class="score-report-missing-names-title">รายชื่อที่ยังไม่มีคะแนน</div><ol class="score-report-missing-list">${missing.map(({ student, index }) => { const avatar = mscAvatar(student, index); return `<li><span style="--av-bg:${avatar.bg};--av-fg:${avatar.fg};">${number(student.no || index + 1)}</span><strong>${escapeScore(student.name)}</strong></li>`; }).join('')}</ol>`
     : '<p class="score-report-missing-empty">มีคะแนนครบทุกคนแล้ว</p>';
-  return `<section class="score-report-missing-summary"><div class="score-report-missing-card-title"><span>สถานะคะแนน</span><strong>${escapeScore(item.name)}</strong></div><div class="score-report-missing-stats"><article class="score-report-missing-stat is-recorded"><span>มีคะแนนแล้ว</span><strong>${submitted}<small> / ${total} คน</small></strong></article><article class="score-report-missing-stat"><span>ส่งแล้ว รอตรวจ</span><strong>${waiting}<small> คน</small></strong></article><article class="score-report-missing-stat is-empty"><span>ยังไม่ส่ง</span><strong>${missing.length - waiting}<small> คน</small></strong></article></div><small class="score-report-missing-note">งานที่รับแล้วแต่ยังไม่มีคะแนนไม่นับเป็นศูนย์</small></section>${list}`;
+  return `<section class="score-report-missing-summary"><div class="score-report-missing-card-title"><span>สถานะคะแนน</span><strong>${escapeScore(item.name)}</strong></div><div class="score-report-missing-stats"><article class="score-report-missing-stat is-recorded"><span>มีคะแนนแล้ว</span><strong>${submitted}<small> / ${total} คน</small></strong></article><article class="score-report-missing-stat is-empty"><span>ยังไม่มีคะแนน</span><strong>${missing.length}<small> คน</small></strong></article></div><small class="score-report-missing-note">สถานะนี้อ้างอิงจากการบันทึกคะแนน</small></section>${list}`;
 }
 
 function bindScoreReportMissingDialog(c, wrap) {
@@ -589,7 +585,7 @@ function scoreReportStudentDetail(c, studentId) {
   const items = orderedItems.map(item => {
     const value = (sc.marks[item.id] || {})[student.id], has = value !== null && value !== undefined && String(value).trim() !== '' && Number.isFinite(Number(value));
     if (has) { earned += clampMark(value, item.max); recordedMax += Math.max(0, Number(item.max) || 0); }
-    return `<li><span>${escapeScore(item.name)}</span><strong>${has ? `${clampMark(value, item.max)} / ${item.max}` : scoreReportHasReceipt(c,item.id,student.id) ? 'ส่งแล้ว รอตรวจ' : 'ยังไม่ส่ง'}</strong></li>`;
+    return `<li><span>${escapeScore(item.name)}</span><strong>${has ? `${clampMark(value, item.max)} / ${item.max}` : 'ยังไม่ส่ง'}</strong></li>`;
   }).join('');
   const submitted = orderedItems.filter(item => { const value = (sc.marks[item.id] || {})[student.id]; return value !== null && value !== undefined && String(value).trim() !== '' && Number.isFinite(Number(value)); }).length;
   return `<div class="score-report-student-detail-head"><div><strong>${escapeScore(student.name)}</strong><span>มีคะแนน ${submitted}/${orderedItems.length} งาน · งานที่ยังไม่มีคะแนนไม่นับเป็นศูนย์</span></div><b>${recordedMax ? `${earned} / ${recordedMax}` : '—'} คะแนน</b></div><ul>${items || '<li>ยังไม่มีรายการคะแนน</li>'}</ul>`;
@@ -633,11 +629,9 @@ function scoreReportStudentMatrix(c) {
       const raw = (sc.marks[item.id] || {})[student.id];
       const itemMax = Math.max(0, Number(item.max) || 0), has = raw !== null && raw !== undefined && String(raw).trim() !== '' && Number.isFinite(Number(raw));
       const value = has ? clampMark(raw, itemMax) : 0, percent = itemMax ? value / itemMax * 100 : 0;
-      earned += value; max += itemMax; if (has || scoreReportHasReceipt(c,item.id,student.id)) submitted++;
-      const received = scoreReportHasReceipt(c,item.id,student.id);
-      const label = received ? 'ส่งแล้ว รอตรวจ' : 'ยังไม่ส่ง';
+      earned += value; max += itemMax; if (has) submitted++;
       const level = !has ? 'is-missing' : percent < 50 ? 'is-low' : percent < 80 ? 'is-mid' : 'is-high';
-      return `<td class="score-report-matrix-cell ${level}" data-tooltip="${escapeScoreAttr(item.name)}: ${has ? `${value} / ${itemMax} คะแนน` : label}"><span>${has ? value : '—'}</span><small>${has ? `${Math.round(percent)}%` : label}</small></td>`;
+      return `<td class="score-report-matrix-cell ${level}" data-tooltip="${escapeScoreAttr(item.name)}: ${has ? `${value} / ${itemMax} คะแนน` : 'ยังไม่ส่ง'}"><span>${has ? value : '—'}</span><small>${has ? `${Math.round(percent)}%` : 'ยังไม่ส่ง'}</small></td>`;
     }).join('');
     return `<tr><th scope="row"><span>${student.no || index + 1}. ${escapeScore(student.name)}</span><small>ส่ง ${submitted}/${items.length} งาน</small></th>${cells}<td class="score-report-matrix-total"><strong>${earned} / ${max}</strong><small>${max ? Math.round(earned / max * 100) : 0}%</small></td></tr>`;
   }).join('');

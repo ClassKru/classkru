@@ -128,6 +128,28 @@ assert.equal(run("findQrScoreStudent(parseQrStudentPayload('CKSTU:1001')).studen
 run("appState.classes[0].students.push({ id: 's-duplicate', name: 'รหัสซ้ำ', studentCode: '1001' })");
 assert.equal(run("findQrScoreStudent(parseQrStudentPayload('CKSTU:1001')).ambiguous"), true, 'duplicate codes in the selected class must not choose a student silently');
 run("appState.classes[0].students.pop()");
+// Legacy cards sometimes contained an internal ID when the code was missing
+// or duplicated. A missing code must not fall through to a different student.
+run("appState.classes[0].students.push({id:'missing-code',name:'ทดสอบ'})");
+assert.equal(run("findQrScoreStudent(parseQrStudentPayload('CKSTU:missing-code')).student.id"), 'missing-code');
+assert.equal(run("findQrScoreStudent(parseQrStudentPayload('CKSTU:s-a'))"), null, 'coded student is not a legacy ID fallback');
+assert.equal(run("findQrScoreStudent(parseQrStudentPayload('CKSTU::s-a'))"), null, 'malformed scoped token is rejected');
+assert.equal(run("findQrScoreStudent(parseQrStudentPayload('CKSTU:%ZZ:s-a'))"), null, 'invalid encoding is rejected');
+run("appState.classes[0].students.push({id:'other-id',studentCode:'missing-code'})");
+assert.equal(run("findQrScoreStudent(parseQrStudentPayload('CKSTU:missing-code')).ambiguous"), true, 'code and ID belonging to different students cannot be chosen');
+run("appState.classes[0].students.pop(); appState.classes[0].students.pop()");
+run("appState.classes[0].students.push({id:'1001',studentCode:'0099'})");
+assert.equal(run("findQrScoreStudent(parseQrStudentPayload('CKSTU:1001')).ambiguous"), true, 'code and internal ID collision in the room is rejected');
+run("appState.classes[0].students.pop()");
+run("appState.classes[1].students.push({id:'other-id',studentCode:'1001'})");
+assert.equal(run("findQrScoreStudent(parseQrStudentPayload('CKSTU:1001')).student.id"), 's-a', 'selected room resolves separately imported memberships');
+assert.equal(run("findQrScoreStudent(parseQrStudentPayload('CKSTU:%:s-a'))"), null, 'malformed scoped encoding is rejected');
+run("appState.classes[1].students.pop()");
+run("appState.classes[1].students.push({id:'same-person-other-subject',studentCode:'1001'})");
+assert.equal(run("findQrScoreStudent(parseQrStudentPayload('CKSTU:1001')).student.id"), 's-a');
+run("qrScoreState.classId='c-b'");
+assert.equal(run("findQrScoreStudent(parseQrStudentPayload('CKSTU:1001')).student.id"), 'same-person-other-subject');
+run("qrScoreState.classId='c-a'; appState.classes[1].students.pop()");
 
 run("qrScoreState.blockedCode = 's-a'; qrScoreState.lastSeenAt = Date.now() - 1300; noteQrScoreNoCode()");
 assert.equal(run("qrScoreState.blockedCode"), null, 'same QR unlocks only after it leaves the camera long enough');

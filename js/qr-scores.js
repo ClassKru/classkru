@@ -596,7 +596,7 @@ function noteQrScoreNoCode() {
 
 function decodeQrScorePart(value) {
   try { return decodeURIComponent(value || ''); }
-  catch (_) { return String(value || ''); }
+  catch (_) { return ''; }
 }
 
 function parseQrStudentPayload(decodedText) {
@@ -607,10 +607,14 @@ function parseQrStudentPayload(decodedText) {
     const body = raw.replace(/^CKSTU:/i, '').trim();
     const parts = body.split(':');
     if (parts.length >= 2) {
+      if (!parts[0].trim() || !parts.slice(1).join(':').trim()) return empty;
+      const classId = decodeQrScorePart(parts[0]).trim();
+      const studentId = decodeQrScorePart(parts.slice(1).join(':')).trim();
+      if (!classId || !studentId) return empty;
       return {
         raw,
-        classId: decodeQrScorePart(parts[0]).trim(),
-        studentId: decodeQrScorePart(parts.slice(1).join(':')).trim(),
+        classId,
+        studentId,
         legacyToken: ''
       };
     }
@@ -639,37 +643,39 @@ function parseQrStudentPayload(decodedText) {
 
 function findQrScoreStudent(payload) {
   const classes = qrScoreClasses();
-  const current = classes.find(c => c.id === qrScoreState.classId);
+  const current = classes.find(c => String(c.id) === String(qrScoreState.classId));
   if (!current) return null;
-  if (payload.classId && payload.studentId) {
-    const scopedClass = classes.find(c => String(c.id) === String(payload.classId));
-    const student = scopedClass?.students?.find(s => String(s.id) === String(payload.studentId));
-    return student ? { student, classroom: scopedClass, exact: true, scoped: true } : null;
+  if (payload.classId) {
+    if (!payload.studentId) return null;
+    const classroom = classes.find(c => String(c.id) === String(payload.classId));
+    const matches = (classroom?.students || []).filter(s => String(s.id) === String(payload.studentId));
+    return matches.length === 1 ? {student:matches[0],classroom,exact:true,scoped:true} : null;
   }
-  if (payload.studentCode) {
-    const currentMatches = (current.students || []).filter(s => String(s.studentCode || '').trim() === payload.studentCode);
-    if (currentMatches.length > 1) return { ambiguous: true, studentCode: payload.studentCode, classroom: current };
-    if (currentMatches.length === 1) return { student: currentMatches[0], classroom: current, exact: true, byStudentCode: true };
-    for (const classroom of classes) {
-      const student = classroom.students?.find(s => String(s.studentCode || '').trim() === payload.studentCode);
-      if (student) return { student, classroom, exact: true, byStudentCode: true };
-    }
-  }
-  const token = payload.studentId || payload.legacyToken || '';
+  const token = payload.studentCode || payload.studentId || payload.legacyToken || '';
   if (!token) return null;
-  let student = current.students?.find(s => String(s.id) === token);
-  if (student) return { student, classroom: current, exact: true };
-  for (const classroom of classes) {
-    student = classroom.students?.find(s => String(s.id) === token);
-    if (student) return { student, classroom, exact: true };
-  }
-  student = current.students?.find(s => String(s.studentCode || '') === token);
-  if (student) return { student, classroom: current, exact: false };
-  for (const classroom of classes) {
-    student = classroom.students?.find(s => s.studentCode && String(s.studentCode) === token);
-    if (student) return { student, classroom, exact: false };
-  }
-  return null;
+  const inRoom = classroom => {
+    const students = classroom.students || [];
+    return students.filter(student => {
+      const code = String(student.studentCode ?? '').trim();
+      const id = String(student.id);
+      if (payload.studentId) return id === token;
+      if (!payload.studentCode) return id === token || (code && code === token);
+      // Legacy cards used the internal ID only when the code was absent or
+      // duplicated in that room. Detect collisions with codes in this room.
+      return (code && code === token) || (id === token &&
+        (!code || students.filter(s => String(s.studentCode ?? '').trim() === code).length > 1));
+    });
+  };
+  const local = inRoom(current);
+  const idCollision = payload.studentCode && local.length === 1 &&
+    (current.students || []).some(s => String(s.id) === token && String(s.id) !== String(local[0].id));
+  if (local.length > 1 || idCollision) return {ambiguous:true,studentCode:token,classroom:current};
+  if (local.length === 1) return {student:local[0],classroom:current,exact:true,byStudentCode:Boolean(payload.studentCode)};
+  // Other rooms are only used to explain a wrong-room scan, never to
+  // select a student for the active room.
+  const others = classes.filter(c => c !== current).flatMap(classroom =>
+    inRoom(classroom).map(student => ({student,classroom,exact:true})));
+  return others.length === 1 ? others[0] : null;
 }
 
 function handleQrScoreDecoded(decodedText) {
@@ -783,13 +789,14 @@ function resumeQrScoreScan() {
 }
 
 function validateQrScore(c, item, student, rawScore) {
-  if (!student || !c.students.some(s => s.id === student.id)) return 'ไม่พบนักเรียนหรือถูกนำออกจากระบบแล้ว';
+  if (!c || !student || !c.students?.some(s => s.id === student.id)) return 'ไม่พบนักเรียนหรือถูกนำออกจากระบบแล้ว';
   if (!item || !ensureScores(c).items.some(i => i.id === item.id)) return 'ไม่พบงานนี้ในระบบแล้ว';
   if (!c.academicYear) return 'ไม่พบปีการศึกษาของห้องนี้';
   if (!c.subject || !c.className) return 'ข้อมูลวิชาหรือห้องเรียนไม่สมบูรณ์';
-  if (rawScore === '' || rawScore === null || rawScore === undefined) return 'กรุณากรอกคะแนน';
+  if (rawScore == null || String(rawScore).trim() === '') return 'กรุณากรอกคะแนน';
   const score = Number(rawScore);
   if (!Number.isFinite(score)) return 'คะแนนต้องเป็นตัวเลข';
+  if (!Number.isFinite(Number(item.max)) || Number(item.max) < 0) return 'คะแนนเต็มของงานไม่ถูกต้อง';
   if (score < 0) return 'คะแนนต้องไม่ติดลบ';
   if (score > Number(item.max)) return `คะแนนต้องไม่เกิน ${item.max}`;
   return '';
@@ -826,7 +833,17 @@ async function persistQrScore(classId, itemId, studentId, rawScore) {
     } else {
       throw new Error('ยังตรวจสอบระบบตารางไม่สำเร็จ');
     }
-    appState = nextState;
+    // Other screens may have changed while the cloud write was pending.
+    // Apply only this score to the current account's current state.
+    if (localStorage.getItem('classmanager_email') === email) {
+      const liveClass = qrScoreClasses().find(x => x.id === classId);
+      const liveScores = liveClass && ensureScores(liveClass);
+      if (liveScores && liveScores.items.some(i => i.id === itemId) &&
+          liveClass.students?.some(s => s.id === studentId) &&
+          (liveScores.marks[itemId] || {})[studentId] === oldScore) {
+        (liveScores.marks[itemId] ||= {})[studentId] = score;
+      } else return {success:false,message:'บันทึกออนไลน์แล้ว แต่ข้อมูลในหน้านี้เปลี่ยน กรุณาโหลดข้อมูลใหม่'};
+    } else return {success:false,message:'บัญชีเปลี่ยนแล้ว กรุณาโหลดข้อมูลใหม่เพื่อตรวจสอบผล'};
     saveStateLocalOnly(false);
     updateCloudStatus('online', 'บันทึกแล้ว');
     return { success: true, student_id: studentId, assignment_id: itemId, score, old_score: oldScore ?? null, message: 'บันทึกคะแนนสำเร็จ' };
@@ -846,6 +863,9 @@ async function saveQrScannedScore() {
   const validationError = validateQrScore(c, item, student, input.value);
   const errorEl = document.getElementById('qr-score-save-error');
   if (validationError) { errorEl.textContent = validationError; input.focus(); return; }
+  const oldScore = (ensureScores(c).marks[item.id] || {})[student.id];
+  if (oldScore != null && oldScore !== '' && Number(oldScore) !== Number(input.value) &&
+      !window.confirm('มีคะแนนเดิมอยู่ ต้องการเขียนทับคะแนนนี้หรือไม่?')) return;
 
   qrScoreState.phase = 'saving';
   const button = document.getElementById('qr-score-save-btn');
