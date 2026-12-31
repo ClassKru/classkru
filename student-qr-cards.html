@@ -73,6 +73,11 @@
           tokenOwners.get(token).add(String(student.id));
         });
       });
+      const idCounts = new Map();
+      classroom.students.forEach(student => {
+        const id = String(student.id ?? '');
+        if (id) idCounts.set(id, (idCounts.get(id) || 0) + 1);
+      });
       classroom.students.forEach(student => {
         const code = String(student.studentCode ?? '').trim();
         if (code) codeCounts.set(code, (codeCounts.get(code) || 0) + 1);
@@ -80,7 +85,10 @@
       let validCount = 0;
       classroom.students.forEach((student, index) => {
         const studentCode = String(student.studentCode ?? '').trim();
-        const payload = studentCode ? `CKSTU:${encodeURIComponent(studentCode)}` : '';
+        const studentId = String(student.id ?? '');
+        const useCode = studentCode && codeCounts.get(studentCode) === 1 && tokenOwners.get(studentCode)?.size === 1;
+        const payload = useCode ? `CKSTU:${encodeURIComponent(studentCode)}` :
+          `CKSTU:${encodeURIComponent(classroom.id)}:${encodeURIComponent(studentId)}`;
         const card = document.createElement('article'); card.className = 'student-card';
         const brand = document.createElement('div'); brand.className = 'brand';
         const logo = document.createElement('img'); logo.src = 'logo.png?v=2'; logo.alt = '';
@@ -89,21 +97,17 @@
         const name = document.createElement('strong'); name.className = 'name'; name.textContent = student.name || `นักเรียน ${index + 1}`;
         const meta = document.createElement('span'); meta.className = 'meta'; meta.textContent = `เลขที่ ${student.no || index + 1} • ${classroom.className}${studentCode ? ` • รหัส ${studentCode}` : ''}`;
         card.append(brand, qr, name, meta); cards.appendChild(card);
-        if (!studentCode || !student.id) {
+        if (!studentId || idCounts.get(studentId) !== 1) {
           card.classList.add('is-invalid');
           qr.classList.add('invalid');
           qr.textContent = 'ข้อมูลนักเรียนไม่ครบ\nกรุณาตรวจรหัสก่อนพิมพ์';
-        } else if (codeCounts.get(studentCode) > 1 || tokenOwners.get(studentCode)?.size > 1) {
-          card.classList.add('is-invalid');
-          qr.classList.add('invalid');
-          qr.textContent = `รหัส ${studentCode} ชนกับนักเรียนคนอื่น\nกรุณาตรวจรหัสก่อนพิมพ์`;
         } else {
           validCount += 1;
           new QRCode(qr, { text: payload, width: 180, height: 180, colorDark: '#111827', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
         }
       });
       const invalidCount = classroom.students.length - validCount;
-      if (invalidCount) document.getElementById('page-subtitle').textContent += ` • ไม่พิมพ์ ${invalidCount} คนที่รหัสว่างหรือซ้ำ`;
+      if (invalidCount) document.getElementById('page-subtitle').textContent += ` • ไม่พิมพ์ ${invalidCount} คนที่ข้อมูลประจำตัวไม่สมบูรณ์`;
       document.getElementById('print-btn').disabled = validCount === 0;
     })();
   </script>

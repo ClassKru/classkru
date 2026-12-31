@@ -21,32 +21,46 @@ const server=http.createServer((req,res)=>{
     await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
     await page.addInitScript(()=>{
      localStorage.setItem('classmanager_email','teacher@example.test');
+     const students=Array.from({length:14},(_,i)=>({id:'s'+(i+1),no:i+1,
+       name:'เด็กทดสอบ ชื่อสกุลยาวสำหรับตรวจการแสดงผล '+(i+1),
+       studentCode:i>=3&&i<=5?'':i===1||i===2?'002':i===6?'s8':String(i+1).padStart(3,'0')}));
      localStorage.setItem('classkru_mobile_v4',JSON.stringify({classes:[
-      {id:'a',subject:'คณิตศาสตร์',className:'ป.3/1',academicYear:2569,students:[
-       {id:'s1',studentCode:'001',name:'เด็กชายทดสอบ ชื่อสกุลยาวสำหรับตรวจการแสดงผล',no:1},
-       {id:'s2',studentCode:'002',name:'เด็กหญิงทดสอบ สอง',no:2},
-       {id:'s3',studentCode:'002',name:'เด็กหญิงทดสอบ สาม',no:3},{id:'s4',name:'เด็กทดสอบ ไม่มีรหัส',no:4}]},
-      {id:'b',className:'ป.3/1',subject:'ภาษาไทย',students:[{id:'s5',studentCode:'001'}]}]}));
+       {id:'a',subject:'คณิตศาสตร์',className:'ป.3/1',academicYear:2569,students},
+       {id:'b',className:'ป.3/1',subject:'ภาษาไทย',students:[{id:'other',studentCode:'001'}]}]}));
     });
     await page.goto(origin+'/student-qr-cards.html?classId=a');
-    assert.equal(await page.locator('.student-card').count(),4);
-    assert.equal(await page.locator('.student-card.is-invalid').count(),3);
+    assert.equal(await page.locator('.student-card').count(),14);
+    assert.equal(await page.locator('.student-card.is-invalid').count(),0);
     assert(await page.locator('#print-btn').isEnabled());
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
     await page.addScriptTag({url:origin+'/js/vendor/html5-qrcode.min.js'});
-    const decoded=await page.evaluate(async()=>{
-      const canvas=document.querySelector('.qr canvas'), padded=document.createElement('canvas');
-      padded.width=canvas.width+64;padded.height=canvas.height+64;
-      const ctx=padded.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,padded.width,padded.height);ctx.drawImage(canvas,32,32);
-      const blob=await new Promise(resolve=>padded.toBlob(resolve));
-      const reader=document.createElement('div');reader.id='reader-test';document.body.append(reader);
-      const scanner=new Html5Qrcode('reader-test');
-      try{return await scanner.scanFile(new File([blob],'card.png',{type:'image/png'}),false);}
-      finally{scanner.clear();reader.remove();}
+    await page.addScriptTag({url:origin+'/js/qr-scores.js'});
+    const results=await page.evaluate(async()=>{
+      window.appState=JSON.parse(localStorage.getItem('classkru_mobile_v4'));
+      qrScoreState.classId='a';
+      const results=[];
+      for(const canvas of document.querySelectorAll('.student-card .qr canvas')){
+        const padded=document.createElement('canvas');padded.width=canvas.width+64;padded.height=canvas.height+64;
+        const ctx=padded.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,padded.width,padded.height);ctx.drawImage(canvas,32,32);
+        const blob=await new Promise(resolve=>padded.toBlob(resolve));
+        const reader=document.createElement('div');reader.id='reader-test';document.body.append(reader);
+        const scanner=new Html5Qrcode('reader-test');
+        try{
+          const decoded=await scanner.scanFile(new File([blob],'card.png',{type:'image/png'}),false);
+          const found=findQrScoreStudent(parseQrStudentPayload(decoded));
+          results.push({decoded,id:found?.student?.id,room:found?.classroom?.id});
+        }finally{scanner.clear();reader.remove();}
+      }
+      return {results,wrong:findQrScoreStudent(parseQrStudentPayload('CKSTU:b:other'))?.classroom?.id};
     });
-    assert.equal(decoded,'CKSTU:001');
+    assert.equal(results.results.length,14);
+    results.results.forEach((r,i)=>{assert.equal(r.id,'s'+(i+1));assert.equal(r.room,'a');});
+    assert.equal(results.results[0].decoded,'CKSTU:001');
+    assert.equal(results.results[1].decoded,'CKSTU:a:s2');
+    assert.equal(results.results[3].decoded,'CKSTU:a:s4');
+    assert.equal(results.wrong,'b');
     await page.emulateMedia({media:'print'});
-    assert.equal(await page.locator('.student-card:visible').count(),1);
+    assert.equal(await page.locator('.student-card:visible').count(),14);
     await page.goto(origin+'/student-qr-cards.html?classId=b');
     assert.equal(await page.locator('.student-card:not(.is-invalid)').count(),1);
     assert(await page.locator('#print-btn').isEnabled());
