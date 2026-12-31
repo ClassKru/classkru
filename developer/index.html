@@ -8,6 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'">
   <title>ClassKru Developer Console</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="news.css?v=20261231">
   <link rel="stylesheet" href="roadmap.css">
   <link rel="stylesheet" href="media-models.css">
   <link rel="stylesheet" href="v2-media.css">
@@ -48,6 +49,7 @@
       <nav class="console-nav" aria-label="เมนู Developer Console">
         <button class="nav-button active" type="button" data-view="overview" aria-current="page">ภาพรวม</button>
         <button class="nav-button" type="button" data-view="business">ภาพรวมธุรกิจ</button>
+        <button class="nav-button" type="button" data-view="news">ข่าวสารและอัปเดต</button>
         <button class="nav-button" type="button" data-view="reports">ความคิดเห็น</button>
         <button class="nav-button" type="button" data-view="ideas-biggy">Biggy</button>
         <button class="nav-button" type="button" data-view="ideas-petchpetch">PetchPetch</button>
@@ -63,6 +65,34 @@
 
       <div id="global-status" class="global-status" role="status" aria-live="polite"></div>
 
+      <section id="view-news" class="workspace-view" aria-labelledby="dev-news-title">
+        <div class="section-heading"><div><p class="eyebrow">CLASSKRU JOURNAL</p><h2 id="dev-news-title">จัดการข่าวสาร</h2></div>
+          <button type="button" id="dev-news-new">เพิ่มข่าว</button></div>
+        <p id="dev-news-status" role="status"></p><div id="dev-news-list"></div>
+        <form id="dev-news-form" hidden>
+          <h3>แก้ไขข่าว</h3>
+          <label>ชื่อข่าว<input name="title" maxlength="160" required></label>
+          <label>ลิงก์ข่าว (อังกฤษ ตัวเลข และขีดกลาง)<input name="slug" pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="100" required></label>
+          <label>คำเกริ่น<input name="summary" maxlength="300" required></label>
+          <label>เนื้อหา<textarea name="body" rows="7" maxlength="12000" required></textarea></label>
+          <div class="dev-news-fields">
+            <label>หมวด<select name="category"><option value="updates">มีอะไรใหม่</option><option value="tips">เทคนิคสำหรับครู</option><option value="announcements">ประกาศ</option><option value="teachers">เสียงจากคุณครู</option></select></label>
+            <label>กลุ่มผู้อ่าน<select name="audience"><option value="all">ทุกคน</option><option value="free">บัญชีฟรี</option><option value="premium">พรีเมียม</option></select></label>
+            <label>สถานะ<select name="status"><option value="draft">ฉบับร่าง</option><option value="published">เผยแพร่</option><option value="hidden">ซ่อน</option></select></label>
+            <label>ภาพชุด ClassKru<select name="cover_key"><option value="announce">ประกาศ</option><option value="qr">QR</option><option value="ai">AI</option><option value="help">ช่วยเหลือ</option></select></label>
+            <label>เริ่มเผยแพร่ (เวลาไทย)<input name="starts_at" type="datetime-local"></label>
+            <label>หมดอายุ (เวลาไทย)<input name="ends_at" type="datetime-local"></label>
+          </div>
+          <label><input type="checkbox" name="pinned"> ปักหมุด</label>
+          <label><input type="checkbox" name="popup"> แสดงในป๊อปอัป</label>
+          <label>อัปโหลดภาพปก (PNG/JPEG/WebP ไม่เกิน 1 MB)<input type="file" name="image" accept="image/png,image/jpeg,image/webp"></label>
+          <label><input type="checkbox" name="remove_image"> ลบภาพปกที่อัปโหลด</label>
+          <label>ภาพประกอบเนื้อหา<input type="file" name="body_image" accept="image/png,image/jpeg,image/webp"></label>
+          <label><input type="checkbox" name="remove_body_image"> ลบภาพประกอบ</label>
+          <h4>ตัวอย่างก่อนบันทึก</h4><article id="dev-news-preview"></article>
+          <div class="dev-news-fields"><button type="submit">บันทึกข่าว</button><button type="button" id="dev-news-cancel">ยกเลิก</button></div>
+        </form>
+      </section>
       <section id="view-overview" class="workspace-view active" aria-labelledby="overview-title">
         <div class="section-heading"><div><p class="eyebrow">FEEDBACK MONITOR</p><h2 id="overview-title">ภาพรวมความคิดเห็น</h2></div><p id="last-updated">ยังไม่ได้โหลดข้อมูล</p></div>
         <div id="summary-grid" class="summary-grid" aria-label="สรุปจำนวนรายงาน"></div>
@@ -210,7 +240,8 @@
     <article class="modal-card"><header><div><p class="eyebrow">DETAIL</p><h2 id="detail-title">รายละเอียด</h2><p class="modal-help">คลิกปุ่มด้านหลังเพื่อไปเมนูอื่นได้ หรือกด × เพื่อปิด</p></div><button id="close-modal" type="button" aria-label="ปิดรายละเอียด">×</button></header><div id="detail-content" class="detail-content"></div></article>
   </div>
 
-  <script src="app.js" defer></script>
+  <script src="news.js?v=20261231" defer></script>
+  <script src="app.js?v=20261231" defer></script>
   <script src="roadmap.js" defer></script>
 </body>
 </html>

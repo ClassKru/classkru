@@ -1183,6 +1183,7 @@ function switchView(view) {
     button.classList.toggle('active', active);
     if (active) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
   });
+  if (view === 'news') window.ClassKruDeveloperNews.load();
   if (view === 'overview') loadOverview();
   if (view === 'business' || view === 'usage') loadBusiness();
   if (view === 'reports') loadReports();

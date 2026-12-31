@@ -3,6 +3,9 @@
     {"source":"/","destination":"/home.html","permanent":false}
   ],
   "rewrites": [
+    {"source":"/api/news","destination":"/api/dev/ideas?resource=news"},
+    {"source":"/news","destination":"/news.html"},
+    {"source":"/news/:slug","destination":"/news.html?slug=:slug"},
     {"source":"/api/ai/navigation","destination":"/api/media-studio?action=classkru-ai&path=navigation"},
     {"source":"/api/ai/brief-versions","destination":"/api/media-studio?action=classkru-ai&path=brief-versions"},
     {"source":"/api/ai/model-settings","destination":"/api/media-studio?action=classkru-ai&path=model-settings"},

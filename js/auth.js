@@ -65,6 +65,7 @@ function onLoginSuccess(email, user = null) {
   lo.classList.remove('show');
   lo.style.display = 'none';
   document.getElementById('main-app').style.display = 'flex';
+  if (window.ClassKruNews) void ClassKruNews.refresh();
   prepareLocalStateForTeacher(user?.id);
   initAppState();
   updateUIProfileLabels(resolvedEmail);

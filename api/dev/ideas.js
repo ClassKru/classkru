@@ -53,6 +53,7 @@ async function listIdeas(owner) {
 }
 
 async function handler(req, res) {
+  if (req.query?.resource === 'news') return require('../_lib/news-page').publicNews(req, res);
   if (!verifySession(req).ok) return sendJson(res, 401, { error: 'authentication_required' });
   if (!requestOriginIsValid(req)) return sendJson(res, 403, { error: 'invalid_origin' });
 

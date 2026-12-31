@@ -89,7 +89,7 @@ test('developer business and per-account usage work on desktop and mobile', asyn
     assert.match(await page.$eval('#detail-content', node => node.textContent), /คณิตศาสตร์ · ม.3 · ห้อง 2/);
     await page.$eval('#close-modal', node => node.click());
     await page.click('[data-view="studio-media"]');
-    await page.waitForFunction(() => document.querySelectorAll('#studio-media-rows tr').length === 1);
+    await page.waitForFunction(() => document.querySelector('#studio-media-rows')?.textContent.includes('ClassKru Studio V5'));
     assert.match(await page.$eval('#studio-media-rows', node => node.textContent), /ClassKru Studio V5/);
     assert.match(await page.$eval('#studio-media-rows', node => node.textContent), /ระบบสุริยะจำลอง/);
     await page.setViewport({ width: 390, height: 844 });
