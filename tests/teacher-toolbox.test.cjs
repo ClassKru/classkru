@@ -24,7 +24,7 @@ function fixture() {
 test('all classroom activities and real shortcut categories are available', () => {
   const {run} = fixture();
   assert.equal(run("TEACHING_TOOLS.length"), 5);
-  assert.equal(run("new Set(toolboxItems().map(t=>t.id)).size"), 12);
+  assert.equal(run("new Set(toolboxItems().map(t=>t.id)).size"), 13);
   assert.equal(run("toolboxItems().every(t=>!!toolboxIcon(t.icon))"), true);
 });
 test('shortcuts bind to selected class and refuse missing class', () => {
@@ -34,24 +34,26 @@ test('shortcuts bind to selected class and refuse missing class', () => {
   run("swipeClassId=null; runTool('checkin')");
   assert.equal(calls.at(-1)[0], 'toast');
 });
-test('favorites and four recent IDs are isolated by account', () => {
+test('opening tools leaves existing saved preferences untouched', () => {
   const {run,store} = fixture();
-  run("ckToolboxPreferences({favorites:['timer'],recent:['timer']})");
-  store.set('classmanager_email','other@example.test');
-  assert.equal(run("ckToolboxPreferences().favorites.length"), 0);
-  store.set('classmanager_email','teacher@example.test');
-  assert.equal(run("ckToolboxPreferences().favorites[0]"), 'timer');
-  run("runTool('qr-score'); runTool('checkin'); runTool('scores'); runTool('report'); runTool('print-qr')");
-  assert.equal(run("ckToolboxPreferences().recent.length"), 4);
+  const key = 'classkru-toolbox:teacher%40example.test';
+  store.set(key, '{"favorites":["timer"],"recent":["timer"]}');
+  run("runTool('qr-score'); runTool('checkin'); runTool('scores'); runTool('report')");
+  assert.equal(store.get(key), '{"favorites":["timer"],"recent":["timer"]}');
+  assert.equal(run("typeof ckToolboxPreferences"), 'undefined');
+  assert.doesNotMatch(run("teachingToolCardsHtml()"), /data-tb-star|รายการโปรด/);
 });
 test('navigation icons render before shared utilities are loaded', () => {
   const shell = read('js/shell.js');
   const source = shell.slice(shell.indexOf('const APP_NAVIGATION ='), shell.indexOf('function renderAppNavigation()'));
   const context = vm.createContext({});
   vm.runInContext(source, context);
-  for (const id of ['tools','qr-score']) {
-    const html = vm.runInContext("navigationButton(APP_NAVIGATION.find(x=>x.id==='"+id+"'),'desktop')", context);
+  const count = vm.runInContext('APP_NAVIGATION.length', context);
+  assert.ok(count >= 11);
+  const nav = vm.runInContext("APP_NAVIGATION.map(item => navigationButton(item,'desktop'))", context);
+  for (const html of nav) {
     assert.match(html, /<svg/);
     assert.match(html, /aria-label=/);
+    assert.doesNotMatch(html, /<i /);
   }
 });

@@ -16,7 +16,8 @@ let teachingToolsSearch = '';
 
 const TOOLBOX_SHORTCUTS = [
   { id:'checkin', name:'เช็คชื่อปกติ', desc:'เปิดเช็คชื่อห้องที่เลือก', category:'checking', icon:'check' },
-  { id:'checkin-qr', name:'เช็คชื่อด้วย QR', desc:'เปิดรับเช็คชื่อผ่าน QR', category:'checking', icon:'qr' },
+  { id:'checkin-qr', name:'เช็คชื่อ QR แบบด่วน', desc:'สแกนเพื่อเช็คชื่อโดยไม่ต้องตอบคำถาม', category:'checking', icon:'qr' },
+  { id:'checkin-questions', name:'เช็คชื่อ QR แบบตอบคำถาม', desc:'ให้นักเรียนตอบคำถามพร้อมเช็คชื่อ', category:'checking', icon:'qr' },
   { id:'scores', name:'กรอกคะแนน', desc:'เปิดสมุดคะแนนรายห้อง', category:'checking', icon:'score' },
   { id:'qr-score', name:'ตรวจงานด้วย QR', desc:'เปิดตัวเลือกงานสำหรับสแกน', category:'checking', icon:'qr' },
   { id:'print-qr', name:'พิมพ์ QR นักเรียน', desc:'เปิดหน้าพิมพ์บัตร QR', category:'printing', icon:'print' },
@@ -29,7 +30,6 @@ const TOOLBOX_CATEGORIES = [
 ];
 function toolboxIcon(name) {
   const paths = {
-    star:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/>',
     clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>',
     check:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/>',
     qr:'<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4h-7v-4m7-3v3"/>',
@@ -39,7 +39,12 @@ function toolboxIcon(name) {
     search:'<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/>'
   };
   if (paths[name]) return '<svg class="ck-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + paths[name] + '</svg>';
-  return ckUiIcon(name);
+  const extra = {
+    'hgi-magic-wand-01': 'tools', 'hgi-cancel-01': 'close'
+  };
+  if (name === 'hgi-maximize-01') return '<svg class="ck-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg>';
+  if (name === 'hgi-shuffle') return '<svg class="ck-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h3c5 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c2 0 4-3 5-5m2-4c2-3 3-3 5-3h3m-4-4 4 4-4 4"/></svg>';
+  return extra[name] && typeof navigationToolIcon === 'function' ? navigationToolIcon(extra[name]) : ckUiIcon(name);
 }
 function toolboxItems() {
   return [...TEACHING_TOOLS.map(t => ({ ...t, category:'classroom' })), ...TOOLBOX_SHORTCUTS];
@@ -47,48 +52,50 @@ function toolboxItems() {
 function toolboxClass() {
   return (appState.classes || []).find(c => c.id === swipeClassId) || null;
 }
+// Original illustrations, drawn locally for the toolbox cards.
+function toolboxArt(id) {
+  const shapes = {
+    'random-name':'<rect x="37" y="22" width="65" height="49" rx="7" fill="#fff5ce"/><path d="M49 36h35m-35 10h27m-27 10h19"/><circle cx="111" cy="47" r="15" fill="#72c9ae"/><path d="m103 47 6 6 10-13"/>',
+    'random-group':'<circle cx="53" cy="34" r="11" fill="#ffb980"/><circle cx="104" cy="34" r="11" fill="#9ebcf2"/><path d="M33 66q0-23 20-23t20 23z" fill="#f2a36d"/><path d="M84 66q0-23 20-23t20 23z" fill="#8ca9e6"/><path d="M73 24l8-5 8 5"/>',
+    countdown:'<circle cx="80" cy="48" r="29" fill="#ffbd91"/><circle cx="80" cy="48" r="22" fill="#fff4d9"/><path d="M80 32v17l12 7M71 13h18m-9 0v6"/>',
+    timer:'<circle cx="80" cy="48" r="29" fill="#9ac7f2"/><circle cx="80" cy="48" r="22" fill="#eaf6ff"/><path d="M80 32v16l-10 8M72 12h16m-8 0v7m24 7 5-5"/>',
+    'random-number':'<g transform="rotate(-12 70 45)"><rect x="43" y="20" width="53" height="53" rx="10" fill="#bc9de9"/><g fill="#554276"><circle cx="55" cy="32" r="3"/><circle cx="84" cy="61" r="3"/><circle cx="70" cy="46" r="3"/></g></g><path d="m110 29 5-8m-1 20 9-3"/>',
+    checkin:'<rect x="48" y="17" width="62" height="58" rx="8" fill="#9bd6bf"/><rect x="63" y="12" width="31" height="12" rx="4" fill="#ffe1a0"/><path d="m59 47 9 9 21-22m-30 32h35"/>',
+    'checkin-qr':'<rect x="46" y="14" width="68" height="61" rx="9" fill="#fff4d9"/><path d="M56 25h15v15H56zM89 25h15v15H89zM56 49h15v15H56zM87 49h8v8h9v7H87z" fill="#75b9a3"/>',
+    'checkin-questions':'<path d="M43 20h64q8 0 8 8v28q0 8-8 8H76L59 76V64H43q-8 0-8-8V28q0-8 8-8z" fill="#b8a6e9"/><path d="M67 35q3-10 13-8t8 11q-1 4-8 8v4m0 6h.1"/>',
+    scores:'<rect x="46" y="16" width="67" height="59" rx="7" fill="#a3c8f0"/><path d="M60 30h39m-39 12h39m-39 12h21m-21 11h32"/>',
+    'qr-score':'<rect x="42" y="18" width="64" height="56" rx="7" fill="#c9b0ef"/><path d="M51 27h14v14H51zM80 27h14v14H80zM51 49h14v14H51zM79 50h14v13H79z"/><path d="m106 43 9 8-17 19-8 2 2-9z" fill="#ffc781"/>',
+    'print-qr':'<rect x="55" y="13" width="48" height="26" rx="3" fill="#fff4d9"/><rect x="39" y="32" width="80" height="32" rx="7" fill="#9bc7e6"/><rect x="52" y="51" width="54" height="24" rx="3" fill="#fff4d9"/><path d="M61 60h36m-36 7h23"/>',
+    report:'<path d="M48 15h48l16 16v44H48z" fill="#ffe0a1"/><path d="M95 15v17h17M60 62V49h9v13m5 0V39h9v23m5 0V46h9v16"/>',
+    'score-report':'<rect x="43" y="18" width="72" height="57" rx="8" fill="#a8d7bf"/><path d="m55 58 15-15 11 8 22-25m-11 0h11v11M55 66h48"/>'
+  };
+  return '<svg class="tb-art" viewBox="0 0 160 88" aria-hidden="true" focusable="false"><g fill="none" stroke="#435268" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M24 30l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#ffc66d" stroke="none"/><circle cx="132" cy="57" r="3" fill="#f49d79" stroke="none"/>' +
+    (shapes[id] || shapes.report) + '</g></svg>';
+}
 function teachingToolCardsHtml() {
-  const prefs = ckToolboxPreferences();
   const q = teachingToolsSearch.trim().toLocaleLowerCase('th');
   const items = toolboxItems().filter(t =>
     (teachingToolsCategory === 'all' || t.category === teachingToolsCategory) &&
     (!q || (t.name + ' ' + t.desc).toLocaleLowerCase('th').includes(q)));
-  return items.length ? items.map(t => {
-    const favorite = prefs.favorites.includes(t.id);
-    return `<article class="tb-card" data-tb-kind="${t.category}" data-tb-id="${t.id}">
+  return items.length ? items.map(t => `<article class="tb-card" data-tb-kind="${t.category}" data-tb-id="${t.id}">
       <button type="button" class="tb-card-open" data-tb-open="${t.id}">
-        <span class="tb-icon">${toolboxIcon(t.icon)}</span><span class="tb-card-copy"><strong>${t.name}</strong><small>${t.desc}</small></span>
-      </button>
-      <button type="button" class="tb-star" data-tb-star="${t.id}" aria-pressed="${favorite}" aria-label="${favorite ? 'นำออกจากรายการโปรด' : 'เพิ่มรายการโปรด'} ${t.name}">${toolboxIcon('star')}</button>
-    </article>`;
-  }).join('') : '<p class="tb-empty">ไม่พบเครื่องมือที่ตรงกัน ลองเปลี่ยนคำค้นหาค่ะ</p>';
+        <span class="tb-illustration">${toolboxArt(t.id)}</span>
+        <span class="tb-card-copy"><strong>${t.id === 'checkin-questions' ? 'เช็คชื่อ QR แบบตอบ<span class="tb-nowrap">คำถาม</span>' : t.name}</strong><small>${t.desc}</small></span>
+      </button></article>`).join('') : '<p class="tb-empty">ไม่พบเครื่องมือที่ตรงกัน ลองเปลี่ยนคำค้นหา</p>';
 }
 function renderToolboxCards() {
   const grid = document.getElementById('teaching-tools-grid');
   if (grid) grid.innerHTML = teachingToolCardsHtml();
-  const quick = document.getElementById('toolbox-quick');
-  if (!quick) return;
-  const prefs = ckToolboxPreferences();
-  const items = toolboxItems();
-  const list = (ids, empty) => ids.map(id => items.find(t => t.id === id)).filter(Boolean).map(t =>
-    `<button type="button" class="tb-chip" data-tb-open="${t.id}">${toolboxIcon(t.icon)}${t.name}</button>`).join('') || `<span class="tb-muted">${empty}</span>`;
-  quick.innerHTML = `<div><h3>${toolboxIcon('star')} รายการโปรด</h3><div class="tb-chips">${list(prefs.favorites.filter(id => items.some(t => t.id === id)), 'กดดาวบนการ์ดเพื่อบันทึกรายการโปรด')}</div></div>
-    <div><h3>${toolboxIcon('clock')} ใช้ล่าสุด</h3><div class="tb-chips">${list(prefs.recent.slice(0, 4), 'ยังไม่มีประวัติการใช้')}</div></div>`;
 }
 function bindToolbox() {
   const root = document.getElementById('web-screen-tools');
   if (!root || root.dataset.tbBound) return;
   root.dataset.tbBound = '1';
   root.addEventListener('click', e => {
-    const star = e.target.closest('[data-tb-star]');
     const open = e.target.closest('[data-tb-open]');
     const cat = e.target.closest('[data-tb-category]');
-    if (star) {
-      const id = star.dataset.tbStar, prefs = ckToolboxPreferences();
-      prefs.favorites = prefs.favorites.includes(id) ? prefs.favorites.filter(x => x !== id) : [...prefs.favorites, id];
-      ckToolboxPreferences(prefs); renderToolboxCards();
-      root.querySelector('[data-tb-star="' + id + '"]')?.focus();
-    } else if (open) runTool(open.dataset.tbOpen);
+    if (open) runTool(open.dataset.tbOpen);
     else if (cat) {
       teachingToolsCategory = cat.dataset.tbCategory;
       root.querySelectorAll('[data-tb-category]').forEach(b => b.setAttribute('aria-pressed', String(b === cat)));
@@ -165,6 +172,7 @@ function runTool(id) {
   closeToolsHub();
   const actions = {
     'checkin': () => navigateToWebScreen('checkin', c.id),
+    'checkin-questions': () => { navigateToWebScreen('checkin', c.id); openAttendanceActivity(); },
     'checkin-qr': () => { navigateToWebScreen('checkin', c.id); openQrAttendanceModal(); },
     'scores': () => navigateToWebScreen('scores', c.id),
     'qr-score': () => openQrScoreScanner(c.id),
@@ -174,10 +182,7 @@ function runTool(id) {
   };
   if (item.open) item.open();
   else actions[id]?.();
-  const prefs = ckToolboxPreferences();
-  prefs.recent = [id, ...prefs.recent.filter(x => x !== id)].slice(0, 4);
-  ckToolboxPreferences(prefs);
-  renderToolboxCards();
+
 }
 
 // ---------- เครื่องมือ: สุ่มรายชื่อ ----------

@@ -259,3 +259,8 @@ html:has(#teacher-view:not(.hidden)) { background: #f3f4f5; }
 @media (max-width: 760px) {
   #teacher-view .qr-box { width: min(240px, 100%); padding: 24px; }
 }
+
+/* Teacher controls keep their icons even when the icon font is unavailable. */
+.teacher-page .ck-ui-icon, .teacher-grid .ck-ui-icon, .brand-icon .ck-ui-icon {
+  width: 20px; height: 20px; flex: none; vertical-align: middle;
+}

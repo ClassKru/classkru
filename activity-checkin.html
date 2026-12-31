@@ -49,20 +49,20 @@
     .activity-status-grid .activity-status-item:nth-child(3) { border-color: var(--pastel-amber-border); }
     .activity-status-grid .activity-status-item:nth-child(4) { border-color: var(--pastel-blue-border); }
   </style>
-  <link rel="stylesheet" href="css/activity-checkin-teacher.css?v=1">
+  <link rel="stylesheet" href="css/activity-checkin-teacher.css?v=2">
 </head>
 <body>
   <main id="teacher-view" class="page hidden">
     <header class="top">
       <div class="brand">
-        <span class="brand-icon" aria-hidden="true"><i class="hgi-stroke hgi-task-done-01"></i></span>
-        <div><div class="teacher-kicker">ClassKru · เครื่องมือครู</div><h1>เช็คชื่อจากกิจกรรม</h1><p id="teacher-room">กำลังโหลดห้องเรียน...</p></div>
+        <span class="brand-icon" aria-hidden="true"><svg class="ck-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="m8 13 3 3 6-7"/></svg></span>
+        <div><div class="teacher-kicker">ClassKru · เครื่องมือครู</div><h1>เช็คชื่อ QR แบบตอบคำถาม</h1><p id="teacher-room">กำลังโหลดห้องเรียน...</p></div>
       </div>
       <button class="btn teacher-close" onclick="window.close()">ปิดหน้า</button>
     </header>
     <div class="grid teacher-grid">
       <section class="card teacher-setup" aria-labelledby="teacher-setup-title">
-        <div class="teacher-section-heading"><span class="teacher-step">01</span><div><h2 id="teacher-setup-title">ตั้งค่ากิจกรรม</h2><p>เลือกห้องและกำหนดคำถามก่อนสร้าง QR</p></div></div>
+        <div class="teacher-section-heading"><span class="teacher-step">01</span><div><h2 id="teacher-setup-title">ตั้งค่ากิจกรรม</h2><p>นักเรียนสแกนและตอบคำถามเพื่อเช็คชื่อ เลือกห้องก่อนสร้าง QR</p></div></div>
         <label class="field">ห้องเรียน<select id="class-select" class="input"></select></label>
         <label class="field">คำถามเช็คอิน<textarea id="question" class="input" rows="3">วันนี้พร้อมเรียนแค่ไหน?</textarea></label>
         <label class="field">รูปแบบคำตอบ<select id="answer-type" class="input"><option value="choice">ตัวเลือก</option><option value="scale">ระดับ 1–5</option><option value="short">คำตอบสั้น</option></select></label>
@@ -72,9 +72,9 @@
           <label class="option-row"><span aria-hidden="true">3</span><input class="input option" aria-label="ตัวเลือก 3" placeholder="ตัวเลือก 3" value="ยังไม่พร้อม"></label>
         </div>
         <div class="actions">
-          <button id="create-btn" class="btn primary" onclick="createActivity()"><i class="hgi-stroke hgi-qr-code-01" aria-hidden="true"></i> สร้าง QR เช็คชื่อ</button>
-          <button id="start-btn" class="btn primary hidden" onclick="startActivity()"><i class="hgi-stroke hgi-play" aria-hidden="true"></i> เริ่มกิจกรรม</button>
-          <button id="presentation-btn" class="btn hidden" onclick="openPresentation()"><i class="hgi-stroke hgi-presentation-01" aria-hidden="true"></i> เปิดจอกิจกรรม</button>
+          <button id="create-btn" class="btn primary" onclick="createActivity()"><svg class="ck-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4h-7v-4m7-3v3"/></svg> สร้าง QR เช็คชื่อ</button>
+          <button id="start-btn" class="btn primary hidden" onclick="startActivity()"><svg class="ck-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m7 4 14 8-14 8z"/></svg> เริ่มกิจกรรม</button>
+          <button id="presentation-btn" class="btn hidden" onclick="openPresentation()"><svg class="ck-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-5 0h10"/></svg> เปิดจอกิจกรรม</button>
           <button id="close-btn" class="btn hidden" onclick="closeActivity()">ปิดกิจกรรม</button>
         </div>
         <div id="teacher-status" class="status" role="status"></div>
