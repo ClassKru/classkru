@@ -1,8 +1,13 @@
-/* ClassKru update dialog. Native dialog keeps focus and the page behind it inert. */
+/* Feedback dialog follows the public landing page's paper and artwork. */
 dialog.ck-whats-new {
-  --wn-gold: #f9d678;
-  --wn-hero: #105b43;
-  --wn-hero-deep: #0c4435;
+  --wn-paper: #fff;
+  --wn-ink: #222833;
+  --wn-muted: #505965;
+  --wn-line: #dfe2e5;
+  --wn-orange: #ff633d;
+  --wn-blue: #176b9c;
+  --wn-wash: #f5f8fb;
+  color-scheme: light;
   box-sizing: border-box;
   position: fixed;
   inset: 0;
@@ -12,123 +17,117 @@ dialog.ck-whats-new {
   max-height: min(90vh, 850px);
   max-height: min(90dvh, 850px);
   padding: 0;
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--wn-line);
   border-radius: 24px;
-  background: var(--bg-card);
-  color: var(--text-main);
+  background: var(--wn-paper);
+  color: var(--wn-ink);
   box-shadow: var(--shadow-md);
-  font-family: 'Sarabun', sans-serif;
+  font-family: var(--ds-font);
   overflow: auto;
   overscroll-behavior: contain;
 }
-dialog.ck-whats-new::backdrop { background: rgba(12, 36, 28, .57); }
+dialog.ck-whats-new::backdrop { background: rgba(24, 29, 37, .5); }
 .ck-wn-content { min-width: 0; }
 .ck-wn-hero {
   position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  min-height: 150px;
-  box-sizing: border-box;
   display: flex;
   align-items: center;
-  padding: 23px 145px 22px 25px;
-  background: linear-gradient(120deg, var(--wn-hero-deep), var(--wn-hero));
-  color: white;
+  min-height: 146px;
+  box-sizing: border-box;
+  padding: 22px 158px 20px 24px;
+  overflow: hidden;
+  background: var(--wn-paper);
 }
-.ck-wn-hero::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  width: 220px;
-  height: 220px;
-  right: -38px;
-  bottom: -145px;
-  border: 1px solid rgba(255,255,255,.22);
-  border-radius: 50%;
-  box-shadow: 0 0 0 20px rgba(255,255,255,.05), 0 0 0 40px rgba(255,255,255,.04);
-}
-.ck-wn-hero-copy { position: relative; z-index: 2; min-width: 0; }
+.ck-wn-hero-copy { position: relative; min-width: 0; }
 .ck-wn-badge {
+  display: block;
+  color: var(--wn-blue);
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+.ck-wn-hero h2 {
+  position: relative;
   display: inline-block;
-  padding: 4px 10px;
-  border: 1px solid rgba(255,255,255,.35);
-  border-radius: 999px;
-  color: white;
-  font-size: .69rem;
-  font-weight: 800;
-  letter-spacing: .055em;
+  margin: 4px 0 9px;
+  color: var(--wn-ink);
+  font-size: clamp(1.4rem, 4.5vw, 1.9rem);
+  font-weight: 700;
+  line-height: 1.3;
 }
-.is-festive .ck-wn-badge { color: var(--wn-gold); border-color: rgba(249,214,120,.55); }
-.ck-wn-hero h2 { margin: 7px 0 3px; color: white; font-size: clamp(1.35rem, 4.6vw, 1.8rem); font-weight: 800; line-height: 1.22; }
-.ck-wn-hero p { margin: 0; color: rgba(255,255,255,.9); font-size: .87rem; line-height: 1.55; }
-.ck-wn-mascot { position: absolute; z-index: 1; width: 125px; height: 125px; object-fit: contain; right: 13px; bottom: -9px; pointer-events: none; }
-.ck-wn-confetti { position: absolute; z-index: 0; top: 0; right: 0; width: 145px; height: 100%; color: var(--wn-gold); opacity: .78; pointer-events: none; }
+.ck-wn-hero h2::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -5px;
+  width: 88%;
+  height: 6px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 8' preserveAspectRatio='none'%3E%3Cpath d='M2 5Q48 0 92 4T148 3' fill='none' stroke='%23ff633d' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+.ck-wn-hero p { margin: 0; color: var(--wn-muted); font-size: .9rem; line-height: 1.55; }
+.ck-wn-art { position: absolute; right: 18px; top: 50%; width: 128px; height: 102px; transform: translateY(-50%); pointer-events: none; }
+.ck-wn-art span {
+  position: absolute;
+  width: 75px;
+  height: 75px;
+  box-sizing: border-box;
+  border: 4px solid white;
+  border-radius: 10px;
+  background-image: url("/assets/landing-v2/3dab646aec0c885c.jpg");
+  background-size: 300% 300%;
+  box-shadow: var(--shadow-sm);
+}
+.ck-wn-art-whale { left: 1px; top: 4px; transform: rotate(-11deg); background-position: 0% 0%; }
+.ck-wn-art-robot { right: 0; bottom: 3px; transform: rotate(9deg); background-position: 50% 0%; }
 .ck-wn-close {
-  position: absolute; z-index: 3; right: 10px; top: 10px;
+  position: absolute; z-index: 3; right: 9px; top: 9px;
   display: grid; place-items: center; width: 36px; height: 36px;
-  border: 1px solid rgba(255,255,255,.35); border-radius: 50%;
-  background: var(--wn-hero-deep); color: white; font-size: 1.5rem; line-height: 1; cursor: pointer;
+  border: 1px solid var(--wn-line); border-radius: 50%;
+  background: var(--wn-paper); color: var(--wn-ink);
+  font-size: 1.4rem; line-height: 1; cursor: pointer;
 }
-.ck-wn-news { display: grid; gap: 9px; padding: 18px 22px 0; }
-.ck-wn-news-item {
-  display: flex; align-items: flex-start; gap: 12px; min-width: 0;
-  padding: 11px 12px; border: 1px solid var(--primary-light-border);
-  border-radius: 14px; background: var(--primary-light);
-}
-.ck-wn-news-icon {
-  display: grid; place-items: center; flex: 0 0 36px; height: 36px;
-  border-radius: 11px; color: var(--primary-deep); background: var(--bg-card);
-}
-.ck-wn-news-icon svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
-.ck-wn-news-item strong { display: block; font-size: .94rem; line-height: 1.4; color: var(--text-main); }
-.ck-wn-news-item p { margin: 2px 0 0; color: var(--text-muted); font-size: .81rem; line-height: 1.5; }
-.ck-wn-form { padding: 18px 22px 21px; }
-.ck-wn-form-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.ck-wn-form-heading label { font-size: 1.03rem; font-weight: 800; }
-.ck-wn-form-heading span { color: var(--text-muted); font-size: .75rem; }
-.ck-wn-types { display: flex; flex-wrap: wrap; gap: 8px; border: 0; margin: 9px 0; padding: 0; }
+.ck-wn-close::before { content: ""; position: absolute; inset: -4px; border-radius: 50%; }
+.ck-wn-form { padding: 16px 24px 22px; border-top: 1px solid var(--wn-line); }
+.ck-wn-form-heading { margin-bottom: 10px; font-size: 1.05rem; line-height: 1.45; }
+.ck-wn-types { display: flex; flex-wrap: wrap; gap: 8px; border: 0; margin: 0 0 12px; padding: 0; }
 .ck-wn-types legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .ck-wn-types label {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 34px;
-  padding: 3px 10px; border: 1px solid var(--border-color); border-radius: 999px;
-  color: var(--text-main); font-size: .82rem; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px;
+  padding: 3px 12px; border: 1px solid var(--wn-line); border-radius: 999px;
+  color: var(--wn-ink); font-size: .85rem; cursor: pointer;
 }
-.ck-wn-types label:has(input:checked) { border-color: var(--primary); background: var(--primary-light); color: var(--primary-deep); }
-.ck-wn-types input { margin: 0; accent-color: var(--primary); }
+.ck-wn-types label:has(input:checked) { border-color: var(--wn-blue); background: var(--wn-wash); color: var(--wn-blue); }
+.ck-wn-types input { margin: 0; accent-color: var(--wn-blue); }
+.ck-wn-message-label { display: block; margin-bottom: 5px; font-size: .9rem; font-weight: 600; }
 .ck-wn-form textarea {
-  box-sizing: border-box; display: block; width: 100%; min-height: 67px; max-height: 180px;
-  resize: vertical; border: 1px solid var(--border-color); border-radius: 12px;
-  background: var(--bg-card); color: var(--text-main); padding: 10px 12px;
-  font: inherit; font-size: .9rem; line-height: 1.5;
+  box-sizing: border-box; display: block; width: 100%; min-height: 76px; max-height: 180px;
+  resize: vertical; border: 1px solid var(--wn-line); border-radius: 12px;
+  background: var(--wn-paper); color: var(--wn-ink); padding: 10px 12px;
+  font: inherit; font-size: 1rem; line-height: 1.5;
 }
-.ck-wn-status { margin: 5px 0 0; color: var(--text-muted); font-size: .8rem; }
+.ck-wn-status, .ck-wn-hint { margin: 5px 0 0; color: var(--wn-muted); font-size: .8rem; }
 .ck-wn-status:empty { display: none; }
-.ck-wn-hint { margin: 4px 0 0; color: var(--text-muted); font-size: .8rem; }
-.ck-wn-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 12px; }
+.ck-wn-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 14px; }
 .ck-wn-actions button {
-  min-height: 42px; padding: 8px 17px; border: 1px solid var(--border-color);
-  border-radius: 999px; font: inherit; font-weight: 700; cursor: pointer;
+  min-height: 42px; padding: 8px 16px; border: 1px solid var(--wn-line);
+  border-radius: 999px; font: inherit; font-weight: 600; cursor: pointer;
 }
-.ck-wn-skip { background: var(--bg-card); color: var(--text-main); }
-.ck-wn-submit { background: var(--primary-deep); color: white; border-color: var(--primary-deep) !important; }
+.ck-wn-skip { background: var(--wn-paper); color: var(--wn-ink); }
+.ck-wn-submit { background: var(--wn-ink); color: white; border-color: var(--wn-ink) !important; }
 .ck-wn-submit:disabled { opacity: .55; cursor: not-allowed; }
-.ck-whats-new :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.ck-whats-new :focus-visible { outline: 2px solid var(--wn-blue); outline-offset: 2px; }
 .ck-wn-help-icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 480px) {
   dialog.ck-whats-new { border-radius: 19px; width: calc(100% - 20px); }
-  .ck-wn-hero { min-height: 133px; padding: 17px 94px 16px 15px; }
-  .ck-wn-mascot { width: 84px; height: 84px; right: 6px; bottom: -4px; }
-  .ck-wn-close { width: 40px; height: 40px; right: 7px; top: 7px; }
-  .ck-wn-confetti { width: 94px; }
-  .ck-wn-badge { font-size: .62rem; padding: 3px 7px; }
-  .ck-wn-hero p { font-size: .79rem; }
-  .ck-wn-news { padding: 12px 13px 0; gap: 7px; }
-  .ck-wn-news-item { padding: 9px; gap: 9px; }
-  .ck-wn-news-icon { flex-basis: 30px; height: 30px; }
-  .ck-wn-news-icon svg { width: 18px; height: 18px; }
-  .ck-wn-form { padding: 12px 13px 15px; }
+  .ck-wn-hero { min-height: 112px; padding: 14px 105px 14px 14px; }
+  .ck-wn-art { width: 83px; height: 72px; right: 12px; top: 69%; }
+  .ck-wn-art span { width: 48px; height: 48px; border-width: 3px; border-radius: 7px; }
+  .ck-wn-close { width: 36px; height: 36px; right: 6px; top: 6px; }
+  .ck-wn-hero p { font-size: .8rem; }
+  .ck-wn-form { padding: 12px 14px 15px; }
   .ck-wn-types label { min-height: 40px; }
-  .ck-wn-actions button { flex: 1; min-height: 44px; padding-inline: 8px; }
+  .ck-wn-actions { flex-wrap: wrap; }
+  .ck-wn-actions button { min-height: 44px; padding-inline: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ck-whats-new *, .ck-whats-new *::before, .ck-whats-new *::after { animation: none !important; transition: none !important; }

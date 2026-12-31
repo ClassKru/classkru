@@ -1,8 +1,8 @@
 (() => {
   'use strict';
-  const VERSION = '2026-12-31';
-  const SEEN_PREFIX = 'classkru_whats_new_seen:';
-  const seenInMemory = new Set();
+  const LAST_SHOWN_PREFIX = 'classkru_whats_new_last_shown:';
+  const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+  const shownInMemory = new Map();
   let pendingUser = null;
   let generation = 0;
   let timer = null;
@@ -25,16 +25,26 @@
     return day >= '2026-12-31' && day <= '2027-01-07';
   }
 
-  function seenKey(userId) { return `${SEEN_PREFIX}${VERSION}:${userId}`; }
-  function wasSeen(userId) {
-    const key = seenKey(userId);
-    try { return seenInMemory.has(key) || localStorage.getItem(key) === '1'; }
-    catch { return seenInMemory.has(key); }
+  function shownKey(userId) { return LAST_SHOWN_PREFIX + userId; }
+  function wasShownWithinWeek(userId) {
+    const key = shownKey(userId);
+    let stamp = shownInMemory.get(key);
+    try {
+      const stored = localStorage.getItem(key);
+      if (stored !== null && stored.trim() !== '') {
+        const value = Number(stored);
+        if (Number.isFinite(value) && value >= 0) stamp = Math.max(stamp ?? 0, value);
+      }
+    } catch { /* fall back to memory */ }
+    if (stamp === undefined) return false;
+    const elapsed = Date.now() - stamp;
+    // A small clock correction should not immediately show the dialog again.
+    return elapsed < WEEK_MS && elapsed >= -WEEK_MS;
   }
-  function markSeen(userId) {
-    const key = seenKey(userId);
-    seenInMemory.add(key);
-    try { localStorage.setItem(key, '1'); } catch { /* browser storage unavailable */ }
+  function markShown(userId) {
+    const key = shownKey(userId), stamp = Date.now();
+    shownInMemory.set(key, stamp);
+    try { localStorage.setItem(key, String(stamp)); } catch { /* browser storage unavailable */ }
   }
   function stopTimer() {
     if (timer !== null) clearInterval(timer);
@@ -69,7 +79,7 @@
     stopTimer();
     pendingUser = userId;
     checking = false;
-    if (wasSeen(userId)) { pendingUser = null; return; }
+    if (wasShownWithinWeek(userId)) { pendingUser = null; return; }
     timer = setInterval(tryAutomatic, 900);
     setTimeout(tryAutomatic, 200);
   }
@@ -97,14 +107,14 @@
   async function tryAutomatic() {
     const id = pendingUser;
     if (!id || checking || dialog || !canOpen(true)) return;
-    if (wasSeen(id)) { pendingUser = null; stopTimer(); return; }
+    if (wasShownWithinWeek(id)) { pendingUser = null; stopTimer(); return; }
     const current = generation;
     checking = true;
     const sessionId = await sessionUserId();
     if (current !== generation) return;
     checking = false;
-    // Another tab may have displayed this version while the session was checked.
-    if (wasSeen(id)) { pendingUser = null; stopTimer(); return; }
+    // Another tab may have displayed the dialog while the session was checked.
+    if (wasShownWithinWeek(id)) { pendingUser = null; stopTimer(); return; }
     if (sessionId !== id || pendingUser !== id || !canOpen(true)) return;
     if (renderDialog(id)) { pendingUser = null; stopTimer(); }
   }
@@ -149,34 +159,24 @@
       <div class="ck-wn-content">
         <header class="ck-wn-hero ${festive ? 'is-festive' : ''}">
           <button type="button" class="ck-wn-close" aria-label="ปิดข่าวอัปเดต">×</button>
-          ${festive ? '<svg class="ck-wn-confetti" viewBox="240 0 160 150" preserveAspectRatio="xMaxYMin meet" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M320 18v15m0 30v15m-30-30h15m30 0h15m-51-21 11 11m20 20 11 11m0-42-11 11m-20 20-11 11M366 93v10m0 16v10m-18-18h10m16 0h10m-31-13 7 7m12 12 7 7m0-26-7 7m-12 12-7 7"/><path d="m255 20 3 7 7 3-7 3-3 7-3-7-7-3 7-3zM282 93l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></g><g fill="currentColor"><circle cx="300" cy="13" r="2"/><circle cx="379" cy="40" r="2"/><path d="m268 54 5 3-2 4-5-3zM343 87l4-4 3 3-4 4z"/></g></svg>' : ''}
           <div class="ck-wn-hero-copy">
-            <span class="ck-wn-badge">${festive ? '✦ &nbsp; HAPPY NEW YEAR 2027' : '✦ &nbsp; CLASSKRU UPDATE'}</span>
-            <h2 id="ck-wn-title">${festive ? 'สวัสดีปีใหม่ 2570' : 'ข่าวอัปเดต ClassKru'}</h2>
-            <p id="ck-wn-intro">${festive ? 'ขอให้คุณครูมีความสุข สุขภาพแข็งแรง และมีพลังดี ๆ ตลอดปีใหม่' : 'อัปเดตเครื่องมือที่ช่วยให้คุณครูทำงานได้สะดวกขึ้น'}</p>
+            ${festive ? '<span class="ck-wn-badge">HAPPY NEW YEAR 2027</span>' : ''}
+            <h2 id="ck-wn-title">${festive ? 'สวัสดีปีใหม่ 2570' : 'คุยกับ ClassKru'}</h2>
+            <p id="ck-wn-intro">ช่วงนี้เรากำลังปรับปรุงฟีเจอร์ของ ClassKru</p>
           </div>
-          <img class="ck-wn-mascot" src="assets/classkru-mascot-support.png" alt="">
+          <div class="ck-wn-art" aria-hidden="true"><span class="ck-wn-art-whale"></span><span class="ck-wn-art-robot"></span></div>
         </header>
-        <section class="ck-wn-news" aria-label="สิ่งใหม่ใน ClassKru">
-          <div class="ck-wn-news-item">
-            <span class="ck-wn-news-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zm4 4h3v3h-3zm2-5h2v3"/></svg></span>
-            <div><strong>พิมพ์ QR นักเรียนได้ครบทุกคน</strong><p>รองรับคนที่ไม่มีรหัสหรือมีรหัสซ้ำ และยังใช้บัตรเดิมได้</p></div>
-          </div>
-          <div class="ck-wn-news-item">
-            <span class="ck-wn-news-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 2 2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4zM19 16l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/></svg></span>
-            <div><strong>AI ช่วยวิเคราะห์รายบุคคล</strong><p>ดูคะแนน การเข้าเรียน และงานที่ควรติดตามจากข้อมูลในห้อง</p></div>
-          </div>
-        </section>
         <form class="ck-wn-form">
-          <div class="ck-wn-form-heading"><label for="ck-wn-message">อยากบอกอะไรเรา…</label><span>ไม่บังคับ</span></div>
+          <div class="ck-wn-form-heading"><strong>คุณครูอยากให้เราช่วยเรื่องไหนบ้าง?</strong></div>
           <fieldset class="ck-wn-types"><legend>ประเภทข้อความ</legend>
             <label><input type="radio" name="category" value="feature" checked> เสนอฟีเจอร์</label>
             <label><input type="radio" name="category" value="issue"> แจ้งปัญหา</label>
           </fieldset>
+          <label class="ck-wn-message-label" for="ck-wn-message">อยากบอกอะไรเรา</label>
           <textarea id="ck-wn-message" name="message" rows="2" maxlength="4000" aria-describedby="ck-wn-hint" placeholder="พิมพ์ความคิดเห็นสั้น ๆ ได้เลย"></textarea>
           <p id="ck-wn-hint" class="ck-wn-hint" hidden>อย่างน้อย 5 ตัวอักษร</p>
           <p class="ck-wn-status" role="status" aria-live="polite"></p>
-          <div class="ck-wn-actions"><button type="button" class="ck-wn-skip">ข้ามไว้ก่อน</button><button type="submit" class="ck-wn-submit" disabled>ส่งความคิดเห็น</button></div>
+          <div class="ck-wn-actions"><button type="button" class="ck-wn-skip">ปิดการแจ้งเตือนสัปดาห์นี้</button><button type="submit" class="ck-wn-submit" disabled>ส่งความคิดเห็น</button></div>
         </form>
       </div>`;
     document.body.append(el);
@@ -195,7 +195,7 @@
     };
     message.addEventListener('input', () => { status.textContent = ''; update(); });
     el.querySelector('.ck-wn-close').addEventListener('click', () => closeDialog());
-    el.querySelector('.ck-wn-skip').addEventListener('click', () => closeDialog());
+    el.querySelector('.ck-wn-skip').addEventListener('click', () => { markShown(id); closeDialog(); });
     el.addEventListener('cancel', event => { event.preventDefault(); closeDialog(); });
     form.addEventListener('submit', async event => {
       event.preventDefault();
@@ -241,7 +241,7 @@
     });
     try {
       el.showModal();
-      markSeen(id);
+      markShown(id);
       el.querySelector('.ck-wn-close').focus({ preventScroll: true });
       return true;
     } catch {

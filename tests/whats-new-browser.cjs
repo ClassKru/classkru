@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = process.cwd();
 const output = process.env.WHATS_NEW_SCREENSHOT_DIR;
-const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2' };
+const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2' };
 const server = http.createServer((req, res) => {
   const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
   const file = path.resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
@@ -21,9 +21,11 @@ const server = http.createServer((req, res) => {
 function installSyntheticAuth(instant) {
   const RealDate = Date;
   const fixed = RealDate.parse(instant);
+  const now = () => Number(sessionStorage.getItem('fixture-now') ?? fixed);
+  window.__setFixtureNow = value => sessionStorage.setItem('fixture-now', String(value));
   window.Date = class extends RealDate {
-    constructor(...args) { super(...(args.length ? args : [fixed])); }
-    static now() { return fixed; }
+    constructor(...args) { super(...(args.length ? args : [now()])); }
+    static now() { return now(); }
   };
   const listeners = [];
   const read = () => JSON.parse(sessionStorage.getItem('fixture-session') || 'null');
@@ -88,6 +90,7 @@ async function run() {
         for (const [width, height, instant, festive] of [
           [1440, 900, '2026-12-31T05:00:00Z', true],
           [390, 844, '2027-01-02T05:00:00Z', true],
+          [320, 700, '2027-01-02T05:00:00Z', true],
           [1440, 900, '2027-01-08T05:00:00Z', false],
           [390, 844, '2027-01-08T05:00:00Z', false],
           [320, 700, '2027-01-08T05:00:00Z', false]
@@ -117,15 +120,14 @@ async function run() {
           await page.evaluate(() => document.getElementById('tour-root').remove());
           await modal.waitFor();
           assert.equal(await modal.locator('.is-festive').count(), festive ? 1 : 0);
-          if (festive) {
-            const copy = await modal.locator('.ck-wn-hero-copy').boundingBox();
-            const art = await modal.locator('.ck-wn-confetti').boundingBox();
-            assert(copy.x + copy.width <= art.x + 1, 'decoration must not overlap the text');
-          }
+          const copy = await modal.locator('.ck-wn-hero-copy').boundingBox();
+          const art = await modal.locator('.ck-wn-art').boundingBox();
+          assert(copy.x + copy.width <= art.x + 1, 'decoration must not overlap the text');
+          assert(await modal.locator('.ck-wn-art-whale').evaluate(el => getComputedStyle(el).backgroundImage.includes('3dab646aec0c885c.jpg')));
+          assert.equal(await modal.locator('.ck-wn-form input[type="radio"]').count(), 2);
           assert.equal(await modal.locator('.ck-wn-submit').isDisabled(), true);
           const bounds = await modal.boundingBox();
           assert(bounds.x >= 0 && bounds.x + bounds.width <= width + 1);
-          assert(await modal.locator('.ck-wn-mascot').evaluate(img => img.complete && img.naturalWidth > 0));
           if (output) await page.screenshot({ path: path.join(output, `${engine}-${width}-${festive ? 'new-year' : 'normal'}.png`) });
           await modal.locator('textarea').fill('ข้อความที่ไม่ควรส่ง');
           await page.keyboard.press('Escape');
@@ -134,11 +136,29 @@ async function run() {
           await page.reload({ waitUntil: 'domcontentloaded' });
           await page.locator('#main-app').waitFor({ state: 'visible' });
           await page.waitForTimeout(1200);
-          assert.equal(await modal.count(), 0, 'seen version must not reopen on restore');
-          // A restored session with an unseen version also gets the notice.
+          assert.equal(await modal.count(), 0, 'shown dialog must not reopen on restore');
+          if (width === 390 && !festive) {
+            const firstShown = await page.evaluate(() => Date.now());
+            await page.evaluate(value => window.__setFixtureNow(value), firstShown + 7 * 86400000 - 1);
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            await page.locator('#main-app').waitFor({ state: 'visible' });
+            await page.waitForTimeout(1200);
+            assert.equal(await modal.count(), 0, 'one millisecond before seven days remains quiet');
+            await page.evaluate(value => window.__setFixtureNow(value), firstShown + 7 * 86400000);
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            await modal.waitFor();
+            await modal.getByRole('button', { name: 'ปิดการแจ้งเตือนสัปดาห์นี้' }).click();
+            await modal.waitFor({ state: 'detached' });
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            await page.locator('#main-app').waitFor({ state: 'visible' });
+            await page.waitForTimeout(1200);
+            assert.equal(await modal.count(), 0, 'weekly dismissal does not send or reopen');
+            assert.equal(await page.evaluate(() => window.__fixtureWrites.length), 0);
+          }
+          // A restored session without a recent display also gets the notice.
           await page.evaluate(() => {
             for (const key of Object.keys(localStorage)) {
-              if (key.startsWith('classkru_whats_new_seen:')) localStorage.removeItem(key);
+              if (key.startsWith('classkru_whats_new_last_shown:')) localStorage.removeItem(key);
             }
           });
           await page.reload({ waitUntil: 'domcontentloaded' });
@@ -182,7 +202,7 @@ async function run() {
             await modal.getByRole('button', { name: 'ส่งความคิดเห็น' }).click();
             await page.waitForFunction(() => typeof window.__releaseResponse === 'function');
             if (dismissal === 'close') await modal.getByRole('button', { name: 'ปิดข่าวอัปเดต' }).click();
-            else if (dismissal === 'skip') await modal.getByRole('button', { name: 'ข้ามไว้ก่อน' }).click();
+            else if (dismissal === 'skip') await modal.getByRole('button', { name: 'ปิดการแจ้งเตือนสัปดาห์นี้' }).click();
             else await page.keyboard.press('Escape');
             await modal.waitFor({ state: 'detached' });
             await page.evaluate(() => openClassKruWhatsNew());
@@ -205,7 +225,7 @@ async function run() {
           await page.evaluate(() => navigateToWebScreen('dashboard'));
           await modal.waitFor();
           assert.equal(await modal.locator('textarea').inputValue(), '');
-          await modal.getByRole('button', { name: 'ข้ามไว้ก่อน' }).click();
+          await modal.getByRole('button', { name: 'ปิดการแจ้งเตือนสัปดาห์นี้' }).click();
           await modal.waitFor({ state: 'detached' });
           await context.close();
           console.log(`${engine} ${width}x${height} ${festive ? 'new-year' : 'normal'}: passed`);
