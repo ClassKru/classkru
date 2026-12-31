@@ -59,6 +59,10 @@ function installSyntheticAuth(instant) {
         window.__fixtureWrites.push({ ...payload });
         if (window.__fixtureReports[payload.id]) return { error: { code: '23505' } };
         window.__fixtureReports[payload.id] = { ...payload };
+        if (window.__holdNextResponse) {
+          window.__holdNextResponse = false;
+          return new Promise(resolve => { window.__releaseResponse = () => { window.__releaseResponse = null; resolve({ error: null }); }; });
+        }
         if (window.__loseNextResponse) { window.__loseNextResponse = false; return { error: { code: 'NETWORK' } }; }
         return { error: null };
       },
@@ -113,6 +117,11 @@ async function run() {
           await page.evaluate(() => document.getElementById('tour-root').remove());
           await modal.waitFor();
           assert.equal(await modal.locator('.is-festive').count(), festive ? 1 : 0);
+          if (festive) {
+            const copy = await modal.locator('.ck-wn-hero-copy').boundingBox();
+            const art = await modal.locator('.ck-wn-confetti').boundingBox();
+            assert(copy.x + copy.width <= art.x + 1, 'decoration must not overlap the text');
+          }
           assert.equal(await modal.locator('.ck-wn-submit').isDisabled(), true);
           const bounds = await modal.boundingBox();
           assert(bounds.x >= 0 && bounds.x + bounds.width <= width + 1);
@@ -160,6 +169,33 @@ async function run() {
           await modal.getByRole('button', { name: 'ส่งความคิดเห็น' }).click();
           await modal.waitFor({ state: 'detached' });
           assert.equal(await page.evaluate(() => window.__fixtureWrites.at(-1).category), 'feature');
+          for (const dismissal of ['close', 'skip', 'escape']) {
+            await page.evaluate(() => openClassKruWhatsNew());
+            await modal.waitFor();
+            await modal.locator('textarea').fill('สั้น');
+            assert(await modal.getByText('อย่างน้อย 5 ตัวอักษร').isVisible());
+            assert(await modal.getByRole('button', { name: 'ส่งความคิดเห็น' }).isDisabled());
+            const text = 'ข้อความทดสอบการปิดระหว่างส่ง ' + dismissal;
+            await modal.locator('textarea').fill(text);
+            assert(!(await modal.getByText('อย่างน้อย 5 ตัวอักษร').isVisible()));
+            await page.evaluate(() => { window.__holdNextResponse = true; });
+            await modal.getByRole('button', { name: 'ส่งความคิดเห็น' }).click();
+            await page.waitForFunction(() => typeof window.__releaseResponse === 'function');
+            if (dismissal === 'close') await modal.getByRole('button', { name: 'ปิดข่าวอัปเดต' }).click();
+            else if (dismissal === 'skip') await modal.getByRole('button', { name: 'ข้ามไว้ก่อน' }).click();
+            else await page.keyboard.press('Escape');
+            await modal.waitFor({ state: 'detached' });
+            await page.evaluate(() => openClassKruWhatsNew());
+            await modal.waitFor();
+            assert.equal(await modal.locator('textarea').inputValue(), '');
+            await modal.locator('textarea').fill(text);
+            await modal.getByRole('button', { name: 'ส่งความคิดเห็น' }).click();
+            await modal.waitFor({ state: 'detached' });
+            const retries = await page.evaluate(value => window.__fixtureWrites.filter(row => row.message === value), text);
+            assert.equal(retries.length, 2);
+            assert.equal(retries[0].id, retries[1].id, 'retry after dismissal must reuse the report ID');
+            await page.evaluate(() => window.__releaseResponse());
+          }
           await page.evaluate(() => logoutTeacher());
           await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.locator('#ck-ok-btn').click()]);
           await page.locator('#login-overlay.show').waitFor();

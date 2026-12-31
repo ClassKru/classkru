@@ -62,7 +62,7 @@ dialog.ck-whats-new::backdrop { background: rgba(12, 36, 28, .57); }
 .ck-wn-hero h2 { margin: 7px 0 3px; color: white; font-size: clamp(1.35rem, 4.6vw, 1.8rem); font-weight: 800; line-height: 1.22; }
 .ck-wn-hero p { margin: 0; color: rgba(255,255,255,.9); font-size: .87rem; line-height: 1.55; }
 .ck-wn-mascot { position: absolute; z-index: 1; width: 125px; height: 125px; object-fit: contain; right: 13px; bottom: -9px; pointer-events: none; }
-.ck-wn-confetti { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; color: var(--wn-gold); opacity: .78; pointer-events: none; }
+.ck-wn-confetti { position: absolute; z-index: 0; top: 0; right: 0; width: 145px; height: 100%; color: var(--wn-gold); opacity: .78; pointer-events: none; }
 .ck-wn-close {
   position: absolute; z-index: 3; right: 10px; top: 10px;
   display: grid; place-items: center; width: 36px; height: 36px;
@@ -103,6 +103,7 @@ dialog.ck-whats-new::backdrop { background: rgba(12, 36, 28, .57); }
 }
 .ck-wn-status { margin: 5px 0 0; color: var(--text-muted); font-size: .8rem; }
 .ck-wn-status:empty { display: none; }
+.ck-wn-hint { margin: 4px 0 0; color: var(--text-muted); font-size: .8rem; }
 .ck-wn-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 12px; }
 .ck-wn-actions button {
   min-height: 42px; padding: 8px 17px; border: 1px solid var(--border-color);
@@ -118,7 +119,7 @@ dialog.ck-whats-new::backdrop { background: rgba(12, 36, 28, .57); }
   .ck-wn-hero { min-height: 133px; padding: 17px 94px 16px 15px; }
   .ck-wn-mascot { width: 84px; height: 84px; right: 6px; bottom: -4px; }
   .ck-wn-close { width: 40px; height: 40px; right: 7px; top: 7px; }
-  .ck-wn-confetti { -webkit-mask-image: linear-gradient(to right, transparent 65%, black 80%); mask-image: linear-gradient(to right, transparent 65%, black 80%); }
+  .ck-wn-confetti { width: 94px; }
   .ck-wn-badge { font-size: .62rem; padding: 3px 7px; }
   .ck-wn-hero p { font-size: .79rem; }
   .ck-wn-news { padding: 12px 13px 0; gap: 7px; }

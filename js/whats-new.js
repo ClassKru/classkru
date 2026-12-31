@@ -12,7 +12,9 @@
   let owner = null;
   let trigger = null;
   let sending = false;
-  let reportId = null;
+  // Only explicitly submitted messages are retained in memory, for retry
+  // deduplication. Nothing from the editor is written to browser storage.
+  const attempts = [];
 
   function isClassKruNewYearPeriod(date = new Date()) {
     const parts = new Intl.DateTimeFormat('en-GB', {
@@ -43,6 +45,7 @@
     pendingUser = null;
     checking = false;
     stopTimer();
+    attempts.length = 0;
     trigger = null;
     if (dialog) closeDialog(true);
   }
@@ -122,6 +125,20 @@
     const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
     return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
   }
+  function feedbackAttempt(id, category, text) {
+    const previous = attempts.find(item => item.owner === id && item.category === category && item.text === text);
+    if (previous) return previous;
+    if (attempts.length >= 32) {
+      const index = attempts.findIndex(item => item.inFlight === 0);
+      if (index < 0) return null;
+      attempts.splice(index, 1);
+    }
+    const reportId = createReportId();
+    if (!reportId) return null;
+    const attempt = { owner: id, category, text, reportId, inFlight: 0, confirmed: false };
+    attempts.push(attempt);
+    return attempt;
+  }
   function renderDialog(id) {
     const festive = isClassKruNewYearPeriod();
     const el = document.createElement('dialog');
@@ -132,7 +149,7 @@
       <div class="ck-wn-content">
         <header class="ck-wn-hero ${festive ? 'is-festive' : ''}">
           <button type="button" class="ck-wn-close" aria-label="ปิดข่าวอัปเดต">×</button>
-          ${festive ? '<svg class="ck-wn-confetti" viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M320 18v15m0 30v15m-30-30h15m30 0h15m-51-21 11 11m20 20 11 11m0-42-11 11m-20 20-11 11M366 93v10m0 16v10m-18-18h10m16 0h10m-31-13 7 7m12 12 7 7m0-26-7 7m-12 12-7 7"/><path d="m255 20 3 7 7 3-7 3-3 7-3-7-7-3 7-3zM282 93l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></g><g fill="currentColor"><circle cx="300" cy="13" r="2"/><circle cx="379" cy="40" r="2"/><path d="m268 54 5 3-2 4-5-3zM343 87l4-4 3 3-4 4z"/></g></svg>' : ''}
+          ${festive ? '<svg class="ck-wn-confetti" viewBox="240 0 160 150" preserveAspectRatio="xMaxYMin meet" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M320 18v15m0 30v15m-30-30h15m30 0h15m-51-21 11 11m20 20 11 11m0-42-11 11m-20 20-11 11M366 93v10m0 16v10m-18-18h10m16 0h10m-31-13 7 7m12 12 7 7m0-26-7 7m-12 12-7 7"/><path d="m255 20 3 7 7 3-7 3-3 7-3-7-7-3 7-3zM282 93l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></g><g fill="currentColor"><circle cx="300" cy="13" r="2"/><circle cx="379" cy="40" r="2"/><path d="m268 54 5 3-2 4-5-3zM343 87l4-4 3 3-4 4z"/></g></svg>' : ''}
           <div class="ck-wn-hero-copy">
             <span class="ck-wn-badge">${festive ? '✦ &nbsp; HAPPY NEW YEAR 2027' : '✦ &nbsp; CLASSKRU UPDATE'}</span>
             <h2 id="ck-wn-title">${festive ? 'สวัสดีปีใหม่ 2570' : 'ข่าวอัปเดต ClassKru'}</h2>
@@ -156,7 +173,8 @@
             <label><input type="radio" name="category" value="feature" checked> เสนอฟีเจอร์</label>
             <label><input type="radio" name="category" value="issue"> แจ้งปัญหา</label>
           </fieldset>
-          <textarea id="ck-wn-message" name="message" rows="2" maxlength="4000" placeholder="พิมพ์ความคิดเห็นสั้น ๆ ได้เลย"></textarea>
+          <textarea id="ck-wn-message" name="message" rows="2" maxlength="4000" aria-describedby="ck-wn-hint" placeholder="พิมพ์ความคิดเห็นสั้น ๆ ได้เลย"></textarea>
+          <p id="ck-wn-hint" class="ck-wn-hint" hidden>อย่างน้อย 5 ตัวอักษร</p>
           <p class="ck-wn-status" role="status" aria-live="polite"></p>
           <div class="ck-wn-actions"><button type="button" class="ck-wn-skip">ข้ามไว้ก่อน</button><button type="submit" class="ck-wn-submit" disabled>ส่งความคิดเห็น</button></div>
         </form>
@@ -165,14 +183,15 @@
     dialog = el;
     owner = id;
     trigger = document.activeElement;
-    reportId = createReportId();
     const form = el.querySelector('form');
     const message = form.elements.message;
     const submit = form.querySelector('[type="submit"]');
     const status = form.querySelector('.ck-wn-status');
+    const hint = form.querySelector('#ck-wn-hint');
     const update = () => {
       const length = Array.from(message.value.trim()).length;
-      submit.disabled = sending || !reportId || length < 5 || length > 4000;
+      hint.hidden = length === 0 || length >= 5;
+      submit.disabled = sending || length < 5 || length > 4000;
     };
     message.addEventListener('input', () => { status.textContent = ''; update(); });
     el.querySelector('.ck-wn-close').addEventListener('click', () => closeDialog());
@@ -184,23 +203,35 @@
       const category = new FormData(form).get('category');
       const text = message.value.trim();
       const current = generation;
+      const attempt = feedbackAttempt(id, category, text);
+      if (!attempt) { status.textContent = 'ยังส่งไม่ได้ กรุณาลองใหม่ภายหลัง'; return; }
       sending = true;
       update();
       setBusy(el, true);
-      status.textContent = 'กำลังส่งความคิดเห็น…';
+      status.textContent = 'กำลังส่งความคิดเห็น… ปิดหน้าต่างได้ระหว่างรอ';
+      attempt.inFlight++;
       try {
-        await sendClassKruFeedback({ category, message: text, expectedUserId: id, reportId,
-          pageUrl: location.origin + location.pathname });
+        if (!attempt.confirmed) {
+          await sendClassKruFeedback({ category, message: text, expectedUserId: id, reportId: attempt.reportId,
+            pageUrl: location.origin + location.pathname });
+          attempt.confirmed = true;
+        }
         if (dialog !== el || current !== generation) return;
         sending = false;
         closeDialog();
         if (typeof showToast === 'function') showToast('ส่งความคิดเห็นแล้ว ขอบคุณคุณครูค่ะ', 'success', 2500);
       } catch (error) {
         if (dialog !== el || current !== generation) return;
+        if (attempt.confirmed) {
+          closeDialog();
+          if (typeof showToast === 'function') showToast('ส่งความคิดเห็นแล้ว ขอบคุณคุณครูค่ะ', 'success', 2500);
+          return;
+        }
         status.textContent = error.message === 'feedback_auth_required'
           ? 'กรุณาเข้าสู่ระบบบัญชีเดิมอีกครั้งก่อนส่ง'
           : 'ส่งไม่สำเร็จ กรุณาลองอีกครั้ง';
       } finally {
+        attempt.inFlight--;
         if (dialog === el) {
           sending = false;
           setBusy(el, false);
@@ -219,16 +250,15 @@
     }
   }
   function setBusy(el, busy) {
-    el.querySelectorAll('.ck-wn-close, .ck-wn-skip, textarea, input').forEach(control => { control.disabled = busy; });
+    el.querySelectorAll('textarea, input').forEach(control => { control.disabled = busy; });
   }
   function closeDialog(force = false) {
-    if (!dialog || (sending && !force)) return;
+    if (!dialog) return;
     const el = dialog;
     const previous = trigger;
     dialog = null;
     owner = null;
     trigger = null;
-    reportId = null;
     sending = false;
     if (el.open) el.close();
     el.remove();
