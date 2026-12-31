@@ -25,13 +25,14 @@ function createOpenRouterProvider({ fetchImpl = globalThis.fetch } = {}) {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${config.apiKey}`,
             ...(config.siteUrl ? { 'HTTP-Referer': config.siteUrl } : {}),
-            'X-Title': 'ClassKru Conversation AI'
+            'X-Title': 'ClassKru Conversation AI',
+            ...(request.quotaKey ? { 'X-ClassKru-Quota-Key': `${request.quotaKey}:inner:1` } : {})
           },
           signal: AbortSignal.timeout(config.timeoutMs),
           body: JSON.stringify(requestBody)
         });
       } catch (error) {
-        if (String(error?.code).startsWith('monthly_')) throw error;
+        if (String(error?.code).startsWith('monthly_')) { await finishCall?.({errorCode:error.code}); throw error; }
         const code=error?.name === 'TimeoutError' || error?.name === 'AbortError' ? 'conversation_ai_timeout' : 'conversation_ai_provider_unavailable';
         await finishCall?.({errorCode:code});
         throw codedError(code);

@@ -94,6 +94,25 @@ test('V5 cloud build exposes a process operation and persists a successful artif
   assert.equal((await build.get(accepted.job.id)).state, 'succeeded');
 });
 
+test('quota operation keys advance only when a teacher explicitly retries a failed job', async () => {
+  const conversation = { id:'quota-operation', status:'draft', draft:{} };
+  const store = createStore({ id:conversation.id, state:{ conversation, jobs:[], active_operation:null } });
+  const architectKeys=[];
+  const builderKeys=[];
+  const build=createCloudBuild({
+    store,
+    conversationClient:{confirm:()=>({brief:{learning:{topic:'สังเคราะห์'}},conversation:{...conversation,status:'confirmed'}})},
+    architectClient:{async createSpecification({quotaKey}){architectKeys.push(quotaKey);return {specification:{media:{title:'สังเคราะห์'}}};}},
+    builderClient:{async build({quotaKey}){builderKeys.push(quotaKey);if(builderKeys.length===1)throw Object.assign(new Error('busy'),{code:'monthly_quota_busy'});return {artifact_id:'artifact-quota'};}},
+    artifactStore:{deleteValidated:async()=>true},idFactory:()=> 'quota-job'
+  });
+  const accepted=await build.confirm({conversationId:conversation.id,editedDraft:{},idempotencyKey:'quota-retry'});
+  assert.equal((await build.process(accepted.job.id)).state,'retryable_failed');
+  assert.equal((await build.retry(accepted.job.id)).state,'succeeded');
+  assert.deepEqual(architectKeys,['quota-job:generation:1:architect']);
+  assert.deepEqual(builderKeys,['quota-job:generation:1:builder','quota-job:generation:2:builder']);
+});
+
 test('V5 build confirmation reopens a completed conversation benchmark as a queued generation', async () => {
   const experimentId = 'ea99842a-2115-4fc9-a145-1ab15a1f5611';
   const conversation = {

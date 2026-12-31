@@ -18,6 +18,7 @@ const { createCloudBenchmarkStore } = require('./cloud/benchmark-store');
 const { sanitizeRuntimeSession } = require('./benchmark-analytics/runtime-record');
 const { createTeacherSettingsStore } = require('./cloud/teacher-settings');
 const { createBriefVersionCatalog } = require('./cloud/brief-version-catalog');
+const { createReviewStore } = require('./cloud/review-store');
 const conversation = require('./conversation-ai/service');
 const conversationConfig = require('./conversation-ai/config');
 const conversationProvider = require('./conversation-ai/openrouter-provider');
@@ -156,7 +157,7 @@ function createServices(teacherId, env = process.env) {
   });
 }
 
-function createInteractiveV5Handler({ authenticate = authenticatedUser, originIsValid = requestOriginIsValid, respond = sendJson, env = process.env, checkDatabase = checkTeacherDatabase, storageIsReady = () => storage.checkBucket(), quotaForTeacher = id => createQuota(db, id), servicesForTeacher = createServices } = {}) {
+function createInteractiveV5Handler({ authenticate = authenticatedUser, originIsValid = requestOriginIsValid, respond = sendJson, env = process.env, checkDatabase = checkTeacherDatabase, storageIsReady = () => storage.checkBucket(), quotaForTeacher = id => createQuota(db, id), servicesForTeacher = createServices, reviewStore = createReviewStore({ db }), resetMonthlyQuota = args => db.callRpc('v5_reset_monthly_usage', args) } = {}) {
   return async function handle(req, res) {
     if (env.INTERACTIVE_V5_WEB_ENABLED !== 'true') return respond(res, 503, { error: 'interactive_v5_not_enabled' });
     const parts = pathParts(req);
@@ -227,6 +228,30 @@ function createInteractiveV5Handler({ authenticate = authenticatedUser, originIs
       if (req.method === 'GET' && parts.length === 1 && parts[0] === 'usage') {
         res.setHeader('Cache-Control', 'private, no-store');
         return respond(res, 200, { monthly_quota: await quotaForTeacher(user.id).read() });
+      }
+      if (parts.length === 1 && parts[0] === 'reviews') {
+        res.setHeader('Cache-Control', 'private, no-store');
+        if (req.method === 'GET') {
+          if (!isDeveloperAccount) return respond(res, 403, { error: 'developer_access_required' });
+          return respond(res, 200, { reviews: await reviewStore.list() });
+        }
+        if (req.method === 'POST') {
+          const body = bodyOf(req);
+          return respond(res, 201, await reviewStore.submit({ teacherId: user.id, email: user.email, message: body.message }));
+        }
+      }
+      if (req.method === 'POST' && parts.length === 2 && parts[0] === 'quota' && parts[1] === 'reset') {
+        res.setHeader('Cache-Control', 'private, no-store');
+        if (!isDeveloperAccount) return respond(res, 403, { error: 'developer_access_required' });
+        const body = bodyOf(req);
+        if (!['account', 'all'].includes(body.scope)) return respond(res, 400, { error: 'quota_reset_scope_invalid' });
+        const result = await resetMonthlyQuota({
+          p_teacher: body.scope === 'account' ? user.id : null,
+          p_actor: user.id,
+          p_scope: body.scope
+        });
+        if (result?.ok !== true) throw fail('monthly_quota_reset_unavailable');
+        return respond(res, 200, { reset: result });
       }
       const developerOnlyRoute = parts.length === 1 && ['models', 'model-settings', 'brief-versions', 'benchmark-mode'].includes(parts[0]);
       if (developerOnlyRoute) res.setHeader('Cache-Control', 'private, no-store');

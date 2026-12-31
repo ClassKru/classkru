@@ -123,7 +123,7 @@ function createCloudConversation({ store, conversationClient, benchmarkStore = n
       if(createdExperiment) await trackExperiment(experiment);
       let result;
       try {
-        result = await conversationClient.reply({conversation:locked.state.conversation,teacherMessage:message,benchmark:benchmarkContext(experiment,'conversation')});
+        result = await conversationClient.reply({conversation:locked.state.conversation,teacherMessage:message,quotaKey:`conversation:${id}:${requestKey}`,benchmark:benchmarkContext(experiment,'conversation')});
       } catch (error) {
         const failedExperiment=conversationOutcome(experiment,'conversation_failed');
         const failedConversation=failedExperiment?{...locked.state.conversation,benchmark:failedExperiment}:locked.state.conversation;
