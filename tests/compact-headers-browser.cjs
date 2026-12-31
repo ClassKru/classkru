@@ -56,7 +56,11 @@ const mime={'.css':'text/css','.woff2':'font/woff2','.jpg':'image/jpeg','.png':'
                 return {radius:s.borderRadius,background:s.backgroundColor,border:s.borderTopColor,shadow:s.boxShadow,
                   padding:s.padding,font:t.fontFamily,size:t.fontSize,weight:t.fontWeight,
                   height:r.height,width:r.width,children:el.children.length,
-                  text:title.textContent.trim(),before:getComputedStyle(el,'::before').content,after:getComputedStyle(el,'::after').content};
+                  text:title.textContent.trim(),before:getComputedStyle(el,'::before').content,after:getComputedStyle(el,'::after').content,
+                  art:(()=>{const p=getComputedStyle(el,'::after'); return {position:p.position,transform:p.transform,
+                    border:p.borderTopWidth,shadow:p.boxShadow,size:p.backgroundSize,positioning:p.backgroundPosition,
+                    repeat:p.backgroundRepeat,image:p.backgroundImage,width:p.width,height:p.height};})(),
+                  image:s.backgroundImage};
               });
               if(screen==='classrooms') reference=metrics;
               else {
@@ -64,6 +68,15 @@ const mime={'.css':'text/css','.woff2':'font/woff2','.jpg':'image/jpeg','.png':'
                   assert.equal(metrics[key],reference[key],engine+' '+width+' '+theme+' '+screen+' '+key+' '+JSON.stringify({metrics,reference}));
                 assert.equal(metrics.children,1);
                 assert.equal(metrics.before,'none'); assert.equal(metrics.after,'""');
+                assert.equal(metrics.image,'none');
+                assert.equal(metrics.art.position,'static'); assert.equal(metrics.art.transform,'none');
+                assert.equal(metrics.art.border,'0px'); assert.equal(metrics.art.shadow,'none');
+                assert.equal(metrics.art.size.split(',')[0].trim(),'contain', JSON.stringify(metrics.art)); assert.equal(metrics.art.repeat.split(',')[0].trim(),'no-repeat');
+                assert.match(metrics.art.image,/data:image\/svg/);
+                assert.equal((metrics.art.image.match(/url\(/g)||[]).length,1,metrics.art.image);
+                assert.doesNotMatch(metrics.art.image,/\.jpe?g/);
+                assert.equal(metrics.art.width,width<=768?'58px':'82px');
+                assert.equal(metrics.art.height,width<=768?'34px':'46px');
                 assert.ok(metrics.height < (width<=768?65:100),'compact frame height');
                 assert.equal(await page.locator('#toolbox-search').count(),0);
               }

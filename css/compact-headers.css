@@ -64,3 +64,33 @@
 @media (max-width: 768px) {
   #main-app .app-content .compact-page-title::after { flex-basis: 58px; width: 58px; height: 34px; }
 }
+
+/* Phase 3 frames use positioned photo pseudo-elements. Reset their geometry
+   and paint for the compact variants, including the narrow-screen rules. */
+#main-app .app-content :is(#web-screen-tools .teaching-tools-head,
+  #web-screen-library .cl-hero, #web-screen-games .games-hero).compact-page-title {
+  background-image: none !important;
+}
+#main-app .app-content :is(#web-screen-tools .teaching-tools-head,
+  #web-screen-library .cl-hero, #web-screen-games .games-hero).compact-page-title::before {
+  content: none !important; display: none !important;
+}
+#main-app .app-content :is(#web-screen-tools .teaching-tools-head,
+  #web-screen-library .cl-hero, #web-screen-games .games-hero).compact-page-title::after {
+  position: static !important; inset: auto !important;
+  transform: none !important; border: 0 !important; border-radius: 0 !important;
+  padding: 0 !important; margin: 0 !important; box-shadow: none !important;
+  background-position: center !important; background-size: contain !important;
+  background-repeat: no-repeat !important; background-color: transparent !important;
+  opacity: 1; z-index: auto; width: 82px; height: 46px; flex: 0 0 82px;
+}
+#main-app .app-content :is(#web-screen-tools .teaching-tools-head,
+  #web-screen-library .cl-hero, #web-screen-games .games-hero).compact-page-title > .card-title {
+  min-width: 0; padding: 0 !important;
+}
+@media (max-width: 768px) {
+  #main-app .app-content :is(#web-screen-tools .teaching-tools-head,
+    #web-screen-library .cl-hero, #web-screen-games .games-hero).compact-page-title::after {
+    width: 58px; height: 34px; flex-basis: 58px;
+  }
+}

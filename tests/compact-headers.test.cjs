@@ -28,3 +28,11 @@ test('three compact headers have distinct local graphics and no external assets'
   assert.equal((css.match(/background-image: url\("data:image\/svg\+xml/g)||[]).length,3);
   assert.match(css,/content: "" !important/);
 });
+test('compact artwork resets inherited Phase 3 photo framing', () => {
+  const css=read('css/compact-headers.css');
+  for (const property of ['position: static !important','inset: auto !important',
+    'transform: none !important','border: 0 !important','box-shadow: none !important',
+    'background-size: contain !important','background-repeat: no-repeat !important']) {
+    assert.ok(css.includes(property), property);
+  }
+});
