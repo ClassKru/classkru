@@ -10,14 +10,15 @@ function render(classes,classId='a') {
   vm.runInNewContext(html.match(/<script>\s*([\s\S]*?)<\/script>/)[1],ctx);
   return {codes,print:document.getElementById('print-btn')};
 }
-test('prints only unambiguous student codes, preserving leading zeros',()=>{
+test('prints codes where unique and scoped IDs for missing or duplicate codes',()=>{
   const {codes,print}=render([{id:'a',students:[{id:'s1',studentCode:'001'},{id:'s2',studentCode:'002'},{id:'s3',studentCode:'002'},{id:'s4'}]},
     {id:'b',students:[{id:'s5',studentCode:'003'}]}]);
-  assert.deepEqual(codes,['CKSTU:001']);assert.equal(print.disabled,false);
+  assert.deepEqual(codes,['CKSTU:001','CKSTU:a:s2','CKSTU:a:s3','CKSTU:a:s4']);assert.equal(print.disabled,false);
 });
-test('all invalid or conflicting codes within the selected room cannot print',()=>{
-  const {codes,print}=render([{id:'a',students:[{id:'s1',studentCode:'001'},{id:'s2',studentCode:'001'}]}]);
-  assert.deepEqual(codes,[]);assert.equal(print.disabled,true);
+test('code and ID collisions use scoped IDs; missing identity cannot print',()=>{
+  const {codes,print}=render([{id:'a',students:[{id:'s1',studentCode:'s2'},{id:'s2',studentCode:'001'},{}]}]);
+  assert.deepEqual(codes,['CKSTU:a:s1','CKSTU:001']);assert.equal(print.disabled,false);
+  assert.equal(render([{id:'a',students:[{}]}]).print.disabled,true);
   assert.equal(render([], 'missing').print.disabled,undefined);
 });
 test('separate subject memberships do not invalidate a selected room card',()=>{

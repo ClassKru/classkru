@@ -648,7 +648,7 @@ function findQrScoreStudent(payload) {
   if (payload.classId) {
     if (!payload.studentId) return null;
     const classroom = classes.find(c => String(c.id) === String(payload.classId));
-    const matches = (classroom?.students || []).filter(s => String(s.id) === String(payload.studentId));
+    const matches = (classroom?.students || []).filter(s => s.id != null && String(s.id) === String(payload.studentId));
     return matches.length === 1 ? {student:matches[0],classroom,exact:true,scoped:true} : null;
   }
   const token = payload.studentCode || payload.studentId || payload.legacyToken || '';
@@ -657,7 +657,7 @@ function findQrScoreStudent(payload) {
     const students = classroom.students || [];
     return students.filter(student => {
       const code = String(student.studentCode ?? '').trim();
-      const id = String(student.id);
+      const id = String(student.id ?? '');
       if (payload.studentId) return id === token;
       if (!payload.studentCode) return id === token || (code && code === token);
       // Legacy cards used the internal ID only when the code was absent or

@@ -99,8 +99,8 @@ assert.equal(run("parseQrStudentPayload('CKSTU:1001').studentCode"), '1001');
 assert.equal(run("parseQrStudentPayload('https://classkru.test/card?student_id=s-a').studentId"), 's-a');
 assert.equal(run("parseQrStudentPayload('{\"student_id\":\"s-a\"}').studentId"), 's-a');
 assert.equal(run("parseQrStudentPayload('s-a').legacyToken"), 's-a');
-assert.match(cardSource, /`CKSTU:\$\{encodeURIComponent\(studentCode\)\}`/, 'student cards encode the stable student code only');
-assert.doesNotMatch(cardSource, /`CKSTU:\$\{encodeURIComponent\(classroom\.id\)\}/, 'new student cards no longer encode a classroom id');
+assert.match(cardSource, /`CKSTU:\$\{encodeURIComponent\(studentCode\)\}`/, 'unambiguous student cards retain the student code format');
+assert.match(cardSource, /encodeURIComponent\(classroom\.id\).*encodeURIComponent\(studentId\)/, 'fallback cards bind room and student IDs');
 assert.equal(run('QR_SCORE_SCANNER_SRC'), 'js/vendor/html5-qrcode.min.js');
 assert.deepEqual(Array.from(run('qrScoreClasses().map(c => c.academicYear)')), [2569, 2569]);
 assert.equal(run("getQrScoreCameraErrorInfo({ name: 'NotAllowedError' }).title"), 'ยังไม่ได้รับอนุญาตให้ใช้กล้อง');
@@ -127,6 +127,7 @@ assert.equal(run("findQrScoreStudent(parseQrStudentPayload('1001')).student.id")
 assert.equal(run("findQrScoreStudent(parseQrStudentPayload('CKSTU:1001')).student.id"), 's-a');
 run("appState.classes[0].students.push({ id: 's-duplicate', name: 'รหัสซ้ำ', studentCode: '1001' })");
 assert.equal(run("findQrScoreStudent(parseQrStudentPayload('CKSTU:1001')).ambiguous"), true, 'duplicate codes in the selected class must not choose a student silently');
+assert.equal(run("findQrScoreStudent(parseQrStudentPayload('CKSTU:c-a:s-duplicate')).student.id"), 's-duplicate', 'scoped ID resolves a duplicate code');
 run("appState.classes[0].students.pop()");
 // Legacy cards sometimes contained an internal ID when the code was missing
 // or duplicated. A missing code must not fall through to a different student.
@@ -168,6 +169,9 @@ assert.equal(mockElement('qr-score-new-score').value, '8', 'editable setup score
 run("qrScoreState.phase='scanning'; qrScoreState.blockedCode=null; handleQrScoreDecoded('CKSTU:s-b')");
 assert.equal(run('qrScoreState.phase'), 'error');
 assert.equal(run('qrScoreState.studentId'), null, 'wrong-room QR must never select a student for saving');
+run("qrScoreState.phase='scanning'; qrScoreState.blockedCode=null; handleQrScoreDecoded('CKSTU:c-b:s-b')");
+assert.equal(run('qrScoreState.phase'), 'error');
+assert.equal(run('qrScoreState.studentId'), null, 'scoped QR from another room is rejected');
 
 context.supabaseClient = { from: () => ({ upsert: async () => ({ error: null }) }) };
 (async () => {
