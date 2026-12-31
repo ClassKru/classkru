@@ -737,7 +737,7 @@ const GUIDE_STEPS = {
     { nav: 'tools', target: '.teaching-tools-context', title: 'เลือกห้องก่อนใช้เครื่องมือ',
       body: 'เครื่องมือบางอย่างต้องรู้ว่ากำลังใช้กับห้องไหน เพื่อดึงรายชื่อและข้อมูลได้ถูกต้อง',
       blockTarget: true },
-    { target: '#teaching-tools-grid', title: 'เครื่องมือช่วยสอน',
+    { target: '#teaching-tools-grid', title: 'กล่องเครื่องมือครู',
       body: 'เลือกเครื่องมือที่เหมาะกับกิจกรรมในห้อง เช่น สุ่มชื่อ จับเวลา หรือเครื่องมือหน้าชั้นเรียน',
       blockTarget: true },
     { target: '#teaching-tools-grid .tool-card.ready', title: 'เปิดใช้เครื่องมือ',
@@ -1031,7 +1031,7 @@ function skipOnboarding() {
     if (!sidebar || !brand || !nav || sidebar.querySelector('.sidebar-toggle')) return;
     const root = document.documentElement;
     const toolsHeading = nav.querySelector('.sidebar-section-label:has(+ [data-nav-id="library"]) span');
-    if (toolsHeading) toolsHeading.textContent = 'เครื่องมือครู';
+    if (toolsHeading) toolsHeading.textContent = 'กล่องเครื่องมือครู';
     const key = 'classkru-sidebar-compact';
     const toggle = document.createElement('button');
     toggle.type = 'button';

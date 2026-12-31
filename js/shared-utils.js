@@ -752,7 +752,27 @@ function ckUiIcon(name) {
     'hgi-tick-02': '<path d="m4 12 5 5L20 6"/>',
     'hgi-clock-01': '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>',
     'hgi-cancel-01': '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/>',
+    'hgi-qr-code': '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4h-7v-4m7-3v3"/>',
+    'hgi-shuffle': '<path d="M3 6h3c5 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c2 0 4-3 5-6m3-5c1-1 2-1 4-1h3m-4-4 4 4-4 4"/>',
+    'hgi-user-group': '<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"/>',
+    'hgi-alarm-clock': '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M3 5l4-3m10 0 4 3"/>',
+    'hgi-timer-02': '<circle cx="12" cy="14" r="8"/><path d="M9 2h6m-3 0v4m0 4v4l3 2m4-9 2-2"/>',
+    'hgi-dice-faces-05': '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 8h.1m8 0h.1M12 12h.1m-4 4h.1m8 0h.1"/>',
+    'hgi-magic-wand-01': '<path d="m4 20 12-12 4 4L8 24M13 11l4 4M5 3v5m-2.5-2.5h5M18 2v4m-2-2h4"/>',
+    'hgi-maximize-01': '<path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/>',
     'hgi-file-02': '<path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6"/>'
   };
   return paths[name] ? '<svg class="ck-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + paths[name] + '</svg>' : '';
+}
+
+// Account-scoped tool preferences contain tool IDs only.
+function ckToolboxPreferences(next) {
+  try {
+    const account = localStorage.getItem('classmanager_email');
+    if (!account) return { favorites: [], recent: [] };
+    const key = 'classkru-toolbox:' + encodeURIComponent(account.trim().toLowerCase());
+    if (next) localStorage.setItem(key, JSON.stringify(next));
+    const data = JSON.parse(localStorage.getItem(key) || '{}');
+    return { favorites: Array.isArray(data.favorites) ? data.favorites : [], recent: Array.isArray(data.recent) ? data.recent : [] };
+  } catch (_) { return { favorites: [], recent: [] }; }
 }

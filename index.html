@@ -41,6 +41,7 @@
   <link rel="stylesheet" href="classkru%20ai%20chat/frontend/css/19-classkru-ai-model-selector.css?v=568">
   <link rel="stylesheet" href="css/login.css?v=568">
   <link rel="stylesheet" href="css/16-sidebar-redesign.css?v=574">
+  <link rel="stylesheet" href="css/teacher-toolbox.css?v=1">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -588,13 +589,27 @@
         <!-- TEACHING TOOLS -->
         <div id="web-screen-tools" class="fade-in" style="display:none;">
           <section class="card teaching-tools-head">
-            <div><span class="games-eyebrow"><i class="hgi-stroke hgi-magic-wand-01"></i> เครื่องมือหน้าชั้นเรียน</span><h2>เครื่องมือช่วยสอน</h2><p>เลือกปีการศึกษาและห้องเรียนก่อนใช้เครื่องมือที่อ้างอิงรายชื่อนักเรียน</p></div>
+            <div><span class="games-eyebrow"><i class="hgi-stroke hgi-magic-wand-01"></i> เครื่องมือหน้าชั้นเรียน</span><h2>กล่องเครื่องมือครู</h2><p>เลือกปีการศึกษาและห้องเรียนก่อนใช้เครื่องมือที่อ้างอิงรายชื่อนักเรียน</p></div>
           </section>
-          <section class="card teaching-tools-context" aria-label="เลือกห้องเรียนสำหรับเครื่องมือช่วยสอน">
+          <section class="card teaching-tools-context" aria-label="เลือกห้องเรียนสำหรับกล่องเครื่องมือครู">
             <label><span>ปีการศึกษา</span><select id="teaching-tools-year" class="form-control" onchange="setTeachingToolsYear(this.value)"></select></label>
             <label><span>ห้องเรียน</span><select id="teaching-tools-class" class="form-control" onchange="setTeachingToolsClass(this.value)"></select></label>
           </section>
-          <section><div id="teaching-tools-grid" class="tools-grid"></div></section>
+          <section class="tb-workspace" aria-label="เครื่องมือครู">
+            <div id="toolbox-quick" class="tb-quick"></div>
+            <div class="tb-browse">
+              <h3>เครื่องมือทั้งหมด</h3>
+              <label class="tb-search"><span>ค้นหาเครื่องมือ</span><input id="toolbox-search" type="search" placeholder="เช่น เช็คชื่อ หรือ สุ่ม"></label>
+              <div class="tb-categories" role="group" aria-label="หมวดเครื่องมือ">
+                <button type="button" data-tb-category="all" aria-pressed="true">ทั้งหมด</button>
+                <button type="button" data-tb-category="classroom" aria-pressed="false">กิจกรรมหน้าชั้น</button>
+                <button type="button" data-tb-category="checking" aria-pressed="false">เช็คชื่อและคะแนน</button>
+                <button type="button" data-tb-category="printing" aria-pressed="false">พิมพ์</button>
+                <button type="button" data-tb-category="reports" aria-pressed="false">รายงาน</button>
+              </div>
+              <div id="teaching-tools-grid" class="tools-grid"></div>
+            </div>
+          </section>
         </div>
 
         <!-- MEMBERSHIP -->
@@ -1594,7 +1609,7 @@
   <script defer src="js/core.js?v=568"></script>
   <script defer src="js/relational-sync.js?v=568"></script>
   <script defer src="js/auth.js?v=568"></script>
-  <script defer src="js/shell.js?v=568"></script>
+  <script defer src="js/shell.js?v=575"></script>
   <script defer src="js/dashboard.js?v=568"></script>
   <script defer src="js/classrooms.js?v=568"></script>
   <script defer src="js/students.js?v=573"></script>
@@ -1624,12 +1639,12 @@
   <script defer src="js/scores.js?v=573"></script>
   <script defer src="js/pp5.js?v=568"></script>
   <script defer src="js/qr-scores.js?v=568"></script>
-  <script defer src="js/tools.js?v=568"></script>
+  <script defer src="js/tools.js?v=575"></script>
   <script defer src="js/games.js?v=568"></script>
   <script defer src="js/media-studio.js?v=568"></script>
-  <script defer src="js/shared-utils.js?v=574"></script>
+  <script defer src="js/shared-utils.js?v=575"></script>
   <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-data-bridge.js?v=569"></script>
-  <script defer src="js/extras.js?v=568"></script>
+  <script defer src="js/extras.js?v=575"></script>
   <script defer src="js/help.js?v=568"></script>
 </body>
 </html>

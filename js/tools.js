@@ -11,61 +11,121 @@ const TEACHING_TOOLS = [
 ];
 
 let teachingToolsYear = null;
+let teachingToolsCategory = 'all';
+let teachingToolsSearch = '';
 
-function teachingToolCardsHtml() {
-  return TEACHING_TOOLS.map(t => {
-    const ready = t.status === 'ready';
-    const click = ready ? `onclick="runTool('${t.id}')"` : `onclick="showToast('เครื่องมือนี้กำลังพัฒนา เร็วๆ นี้')"`;
-    return `<div class="tool-card ${ready ? 'ready' : 'soon'} tint-${t.tint}" ${click}>
-        ${ready ? '' : '<span class="tool-soon-badge">เร็วๆ นี้</span>'}
-        <span class="tool-icon tint-${t.tint}"><i class="hgi-stroke ${t.icon}"></i></span>
-        <div class="tool-name">${t.name}</div>
-        <div class="tool-desc">${t.desc}</div>
-      </div>`;
-  }).join('');
+const TOOLBOX_SHORTCUTS = [
+  { id:'checkin', name:'เช็คชื่อปกติ', desc:'เปิดเช็คชื่อห้องที่เลือก', category:'checking', icon:'check' },
+  { id:'checkin-qr', name:'เช็คชื่อด้วย QR', desc:'เปิดรับเช็คชื่อผ่าน QR', category:'checking', icon:'qr' },
+  { id:'scores', name:'กรอกคะแนน', desc:'เปิดสมุดคะแนนรายห้อง', category:'checking', icon:'score' },
+  { id:'qr-score', name:'ตรวจงานด้วย QR', desc:'เปิดตัวเลือกงานสำหรับสแกน', category:'checking', icon:'qr' },
+  { id:'print-qr', name:'พิมพ์ QR นักเรียน', desc:'เปิดหน้าพิมพ์บัตร QR', category:'printing', icon:'print' },
+  { id:'report', name:'รายงานการเข้าเรียน', desc:'ดูรายงานของห้องที่เลือก', category:'reports', icon:'report' },
+  { id:'score-report', name:'สรุปคะแนน', desc:'เปิดสรุปผลคะแนนรายห้อง', category:'reports', icon:'report' }
+];
+const TOOLBOX_CATEGORIES = [
+  ['all','ทั้งหมด'], ['classroom','กิจกรรมหน้าชั้น'], ['checking','เช็คชื่อและคะแนน'],
+  ['printing','พิมพ์'], ['reports','รายงาน']
+];
+function toolboxIcon(name) {
+  const paths = {
+    star:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/>',
+    clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>',
+    check:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/>',
+    qr:'<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4h-7v-4m7-3v3"/>',
+    score:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8m-8 4h8m-8 4h4"/>',
+    print:'<path d="M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7zM16 11h1"/>',
+    report:'<path d="M5 3h10l4 4v14H5zM15 3v5h4M8 17v-3m4 3v-6m4 6v-4"/>',
+    search:'<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/>'
+  };
+  if (paths[name]) return '<svg class="ck-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + paths[name] + '</svg>';
+  return ckUiIcon(name);
 }
-
+function toolboxItems() {
+  return [...TEACHING_TOOLS.map(t => ({ ...t, category:'classroom' })), ...TOOLBOX_SHORTCUTS];
+}
+function toolboxClass() {
+  return (appState.classes || []).find(c => c.id === swipeClassId) || null;
+}
+function teachingToolCardsHtml() {
+  const prefs = ckToolboxPreferences();
+  const q = teachingToolsSearch.trim().toLocaleLowerCase('th');
+  const items = toolboxItems().filter(t =>
+    (teachingToolsCategory === 'all' || t.category === teachingToolsCategory) &&
+    (!q || (t.name + ' ' + t.desc).toLocaleLowerCase('th').includes(q)));
+  return items.length ? items.map(t => {
+    const favorite = prefs.favorites.includes(t.id);
+    return `<article class="tb-card">
+      <button type="button" class="tb-card-open" data-tb-open="${t.id}">
+        <span class="tb-icon">${toolboxIcon(t.icon)}</span><span class="tb-card-copy"><strong>${t.name}</strong><small>${t.desc}</small></span>
+      </button>
+      <button type="button" class="tb-star" data-tb-star="${t.id}" aria-pressed="${favorite}" aria-label="${favorite ? 'นำออกจากรายการโปรด' : 'เพิ่มรายการโปรด'} ${t.name}">${toolboxIcon('star')}</button>
+    </article>`;
+  }).join('') : '<p class="tb-empty">ไม่พบเครื่องมือที่ตรงกัน ลองเปลี่ยนคำค้นหาค่ะ</p>';
+}
+function renderToolboxCards() {
+  const grid = document.getElementById('teaching-tools-grid');
+  if (grid) grid.innerHTML = teachingToolCardsHtml();
+  const quick = document.getElementById('toolbox-quick');
+  if (!quick) return;
+  const prefs = ckToolboxPreferences();
+  const items = toolboxItems();
+  const list = (ids, empty) => ids.map(id => items.find(t => t.id === id)).filter(Boolean).map(t =>
+    `<button type="button" class="tb-chip" data-tb-open="${t.id}">${toolboxIcon(t.icon)}${t.name}</button>`).join('') || `<span class="tb-muted">${empty}</span>`;
+  quick.innerHTML = `<div><h3>${toolboxIcon('star')} รายการโปรด</h3><div class="tb-chips">${list(prefs.favorites.filter(id => items.some(t => t.id === id)), 'กดดาวบนการ์ดเพื่อบันทึกรายการโปรด')}</div></div>
+    <div><h3>${toolboxIcon('clock')} ใช้ล่าสุด</h3><div class="tb-chips">${list(prefs.recent.slice(0, 4), 'ยังไม่มีประวัติการใช้')}</div></div>`;
+}
+function bindToolbox() {
+  const root = document.getElementById('web-screen-tools');
+  if (!root || root.dataset.tbBound) return;
+  root.dataset.tbBound = '1';
+  root.addEventListener('click', e => {
+    const star = e.target.closest('[data-tb-star]');
+    const open = e.target.closest('[data-tb-open]');
+    const cat = e.target.closest('[data-tb-category]');
+    if (star) {
+      const id = star.dataset.tbStar, prefs = ckToolboxPreferences();
+      prefs.favorites = prefs.favorites.includes(id) ? prefs.favorites.filter(x => x !== id) : [...prefs.favorites, id];
+      ckToolboxPreferences(prefs); renderToolboxCards();
+      root.querySelector('[data-tb-star="' + id + '"]')?.focus();
+    } else if (open) runTool(open.dataset.tbOpen);
+    else if (cat) {
+      teachingToolsCategory = cat.dataset.tbCategory;
+      root.querySelectorAll('[data-tb-category]').forEach(b => b.setAttribute('aria-pressed', String(b === cat)));
+      renderToolboxCards();
+    }
+  });
+  root.querySelector('#toolbox-search')?.addEventListener('input', e => { teachingToolsSearch = e.target.value; renderToolboxCards(); });
+}
 function renderTeachingToolsPage() {
   const yearSelect = document.getElementById('teaching-tools-year');
   const classSelect = document.getElementById('teaching-tools-class');
-  const grid = document.getElementById('teaching-tools-grid');
-  if (!yearSelect || !classSelect || !grid) return;
-
+  if (!yearSelect || !classSelect) return;
   const classes = Array.isArray(appState.classes) ? appState.classes : [];
+  const current = toolboxClass();
   const years = [...new Set(classes.map(getClassAcademicYear))].sort((a, b) => b - a);
-  if (teachingToolsYear === null || !years.includes(Number(teachingToolsYear))) {
-    teachingToolsYear = String(years[0] || getCurrentThaiAcademicYear());
-  }
-  yearSelect.innerHTML = years.length
-    ? years.map(y => `<option value="${y}">ปีการศึกษา ${y}</option>`).join('')
+  if (teachingToolsYear === null || !years.includes(Number(teachingToolsYear)) || (current && getClassAcademicYear(current) !== Number(teachingToolsYear)))
+    teachingToolsYear = String(current ? getClassAcademicYear(current) : years[0] || getCurrentThaiAcademicYear());
+  yearSelect.innerHTML = years.length ? years.map(y => `<option value="${y}">ปีการศึกษา ${y}</option>`).join('')
     : `<option value="${teachingToolsYear}">ปีการศึกษา ${teachingToolsYear}</option>`;
   yearSelect.value = teachingToolsYear;
-
   const available = classes.filter(c => getClassAcademicYear(c) === Number(teachingToolsYear));
   if (!available.some(c => c.id === swipeClassId)) swipeClassId = available[0]?.id || null;
-  classSelect.innerHTML = available.length
-    ? available.map(c => `<option value="${c.id}">${_tlEsc(c.subject)} · ${_tlEsc(c.className)}</option>`).join('')
+  classSelect.innerHTML = available.length ? available.map(c => `<option value="${_tlEsc(c.id)}">${_tlEsc(c.subject)} · ${_tlEsc(c.className)}</option>`).join('')
     : '<option value="">ยังไม่มีห้องเรียนในปีนี้</option>';
   classSelect.value = swipeClassId || '';
   classSelect.disabled = !available.length;
   setTeachingToolsClass(swipeClassId || '', false);
-  grid.innerHTML = teachingToolCardsHtml();
+  bindToolbox(); renderToolboxCards();
 }
-
 function setTeachingToolsYear(year) {
-  teachingToolsYear = year;
-  swipeClassId = null;
-  renderTeachingToolsPage();
+  teachingToolsYear = year; swipeClassId = null; renderTeachingToolsPage();
 }
-
 function setTeachingToolsClass(classId, updateSelect = true) {
-  const c = (appState.classes || []).find(x => x.id === classId) || null;
-  swipeClassId = c ? c.id : null;
+  const c = (appState.classes || []).find(x => x.id === classId && getClassAcademicYear(x) === Number(teachingToolsYear)) || null;
+  swipeClassId = c?.id || null;
   swipeResults = c ? { ...((c.attendance || {})[getTodayString()] || {}) } : {};
-  if (updateSelect) {
-    const select = document.getElementById('teaching-tools-class');
-    if (select) select.value = swipeClassId || '';
-  }
+  if (updateSelect) { const select = document.getElementById('teaching-tools-class'); if (select) select.value = swipeClassId || ''; }
 }
 
 // ---------- Hub ----------
@@ -79,11 +139,11 @@ function openToolsHub() {
     ov.onclick = (e) => { if (e.target === ov) closeToolsHub(); };
     document.body.appendChild(ov);
   }
-  const cards = teachingToolCardsHtml();
+  const cards = TEACHING_TOOLS.map(t => `<button class="tool-card ready" onclick="runTool('${t.id}')">${toolboxIcon(t.icon)} ${t.name}</button>`).join('');
   ov.innerHTML = `<div class="bottom-sheet tools-hub-sheet">
       <div class="modal-header">
-        <h3><i class="hgi-stroke hgi-magic-wand-01" style="color:var(--primary);margin-right:6px;"></i>เครื่องมือช่วยสอน</h3>
-        <button class="btn btn-text" onclick="closeToolsHub()"><i class="hgi-stroke hgi-cancel-01"></i></button>
+        <h3>${toolboxIcon('hgi-magic-wand-01')} กล่องเครื่องมือครู</h3>
+        <button type="button" class="btn btn-text" onclick="closeToolsHub()" aria-label="ปิด">${toolboxIcon('hgi-cancel-01')}</button>
       </div>
       <p class="tools-hub-sub">เลือกเครื่องมือมาใช้หน้าชั้นได้ทันที</p>
       <div class="tools-grid">${cards}</div>
@@ -96,9 +156,28 @@ function closeToolsHub() {
   if (ov) ov.classList.remove('show');
 }
 function runTool(id) {
-  const t = TEACHING_TOOLS.find(x => x.id === id);
+  const item = toolboxItems().find(t => t.id === id);
+  if (!item) return;
+  const c = toolboxClass();
+  if (!c && (item.category !== 'classroom' || ['random-name','random-group'].includes(id))) {
+    showToast('กรุณาเลือกห้องเรียนก่อน', 'warning'); return;
+  }
   closeToolsHub();
-  if (t && typeof t.open === 'function') t.open();
+  const actions = {
+    'checkin': () => navigateToWebScreen('checkin', c.id),
+    'checkin-qr': () => { navigateToWebScreen('checkin', c.id); openQrAttendanceModal(); },
+    'scores': () => navigateToWebScreen('scores', c.id),
+    'qr-score': () => openQrScoreScanner(c.id),
+    'print-qr': () => openStudentQrCards(c.id),
+    'report': () => navigateToWebScreen('reports', c.id),
+    'score-report': () => { navigateToWebScreen('scores', c.id); setScoreWorkspaceMode('report-summary', c.id); }
+  };
+  if (item.open) item.open();
+  else actions[id]?.();
+  const prefs = ckToolboxPreferences();
+  prefs.recent = [id, ...prefs.recent.filter(x => x !== id)].slice(0, 4);
+  ckToolboxPreferences(prefs);
+  renderToolboxCards();
 }
 
 // ---------- เครื่องมือ: สุ่มรายชื่อ ----------
@@ -137,7 +216,7 @@ function openRandomNameTool() {
   }
   ov.innerHTML = `<div class="rn-fullscreen">
       ${_tlStageBtn()}
-      <button class="rn-close" onclick="closeRandomName()" aria-label="ปิด"><i class="hgi-stroke hgi-cancel-01"></i></button>
+      <button class="rn-close" onclick="closeRandomName()" aria-label="ปิด">${toolboxIcon('hgi-cancel-01')}</button>
       <div class="rn-seg-wrap">
         <button class="rn-seg on" data-mode="all" onclick="_rnSetMode('all')">ทั้งห้อง <b id="rn-count-all">0</b></button>
         <button class="rn-seg" data-mode="present" onclick="_rnSetMode('present')">เฉพาะคนมา <b id="rn-count-present">0</b></button>
@@ -149,7 +228,7 @@ function openRandomNameTool() {
         <div class="rn-hint" id="rn-hint">เลขที่ · ชื่อ จะเด้งขึ้นตรงนี้</div>
       </div>
       <div class="rn-controls">
-        <button class="rn-spin" id="rn-spin" onclick="_rnSpin()"><i class="hgi-stroke hgi-shuffle"></i> สุ่ม</button>
+        <button class="rn-spin" id="rn-spin" onclick="_rnSpin()">${toolboxIcon('hgi-shuffle')} สุ่ม</button>
         <label class="rn-nodup-row"><input type="checkbox" id="rn-nodup" checked> สุ่มไม่ซ้ำ (จนครบห้องแล้วเริ่มใหม่)</label>
       </div>
     </div>`;
@@ -256,7 +335,7 @@ function _tlChanGet() {
 }
 function _tlStageBtn() {
   return `<div class="tl-stage-actions">
-      <button type="button" class="tl-fullscreen-btn" onclick="_tlRequestFullscreen()"><i class="hgi-stroke hgi-maximize-01"></i> เต็มจอ</button>
+      <button type="button" class="tl-fullscreen-btn" onclick="_tlRequestFullscreen()">${toolboxIcon('hgi-maximize-01')} เต็มจอ</button>
       <a class="tl-stage-btn" id="tl-stage-btn" href="stage.html" target="_blank" rel="noopener">เปิดจอฉาย</a>
     </div>`;
 }
@@ -303,7 +382,7 @@ function _tlOpen(id, inner) {
   }
   ov.innerHTML = `<div class="tl-screen">
       ${_tlStageBtn()}
-      <button class="tl-close" onclick="_tlClose('${id}')" aria-label="ปิด"><i class="hgi-stroke hgi-cancel-01"></i></button>
+      <button class="tl-close" onclick="_tlClose('${id}')" aria-label="ปิด">${toolboxIcon('hgi-cancel-01')}</button>
       ${inner}
     </div>`;
   ov.classList.add('show');
