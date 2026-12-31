@@ -177,42 +177,63 @@ function closeIssueReportForm() {
   if (issueReportTrigger?.focus) issueReportTrigger.focus();
 }
 
+// Shared by the report form and the update dialog. The optional ID lets a
+// retry recover a response lost after insertion without creating a second row.
+async function sendClassKruFeedback({ category, message, expectedUserId = null, reportId = null, pageUrl = null }) {
+  const text = String(message || '').trim();
+  if (!supabaseClient || !['issue', 'feature'].includes(category)
+    || Array.from(text).length < 5 || Array.from(text).length > 4000) {
+    throw new Error('invalid_feedback');
+  }
+  const { data: authData, error: authError } = await supabaseClient.auth.getUser();
+  if (authError || !authData?.user?.id || (expectedUserId && authData.user.id !== expectedUserId)) {
+    throw new Error('feedback_auth_required');
+  }
+  const payload = {
+    ...(reportId ? { id: reportId } : {}),
+    reporter_id: authData.user.id,
+    category,
+    message: text,
+    page_url: String(pageUrl ?? `${location.origin}${location.pathname}${location.hash}`).slice(0, 800),
+    browser_info: `${navigator.userAgent} | ${window.innerWidth}x${window.innerHeight}`.slice(0, 800),
+    status: 'new'
+  };
+  let { error } = await supabaseClient.from('issue_reports').insert(payload);
+  const categoryColumnMissing = error?.code === 'PGRST204'
+    && String(error.message || '').toLowerCase().includes('category');
+  if (categoryColumnMissing) {
+    const fallback = { ...payload };
+    delete fallback.category;
+    fallback.browser_info = `${payload.browser_info} | feedback-category:${category}`.slice(0, 800);
+    ({ error } = await supabaseClient.from('issue_reports').insert(fallback));
+  }
+  if (error?.code === '23505' && reportId) {
+    // RLS permits reading only this account's reports. Confirm the exact
+    // attempted report before treating a duplicate as a successful retry.
+    const { data, error: readError } = await supabaseClient.from('issue_reports')
+      .select('id,reporter_id,category,message').eq('id', reportId).eq('reporter_id', authData.user.id).maybeSingle();
+    if (!readError && data?.id === reportId && data.reporter_id === authData.user.id
+      && data.category === category && data.message === text) return;
+  }
+  if (error) throw new Error('feedback_submit_failed');
+}
+
 async function submitIssueReport(event) {
   event.preventDefault();
   const form = event.currentTarget;
   const submit = form.querySelector('[type="submit"]');
   const status = form.querySelector('#issue-report-status');
   const values = new FormData(form);
-  const { data: authData } = await supabaseClient.auth.getUser();
-  if (!authData?.user) {
-    status.textContent = 'Session หมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง';
-    return;
-  }
   submit.disabled = true;
   const message = String(values.get('message') || '').trim();
   const category = values.get('category') === 'feature' ? 'feature' : 'issue';
   status.textContent = category === 'feature' ? 'กำลังส่งข้อเสนอแนะ…' : 'กำลังส่งรายงาน…';
-  const payload = {
-    reporter_id: authData.user.id,
-    category,
-    message,
-    page_url: `${location.origin}${location.pathname}${location.hash}`.slice(0, 800),
-    browser_info: `${navigator.userAgent} | ${window.innerWidth}x${window.innerHeight}`.slice(0, 800),
-    status: 'new'
-  };
-  let { error } = await supabaseClient.from('issue_reports').insert(payload);
-  const categoryColumnMissing = error && (
-    error.code === 'PGRST204' || String(error.message || '').toLowerCase().includes('category')
-  );
-  if (categoryColumnMissing) {
-    const fallbackPayload = { ...payload };
-    delete fallbackPayload.category;
-    fallbackPayload.browser_info = `${payload.browser_info} | feedback-category:${category}`.slice(0, 800);
-    ({ error } = await supabaseClient.from('issue_reports').insert(fallbackPayload));
-  }
-  if (error) {
-    console.warn('Issue report submission failed:', error.message);
-    status.textContent = category === 'feature' ? 'ส่งข้อเสนอแนะไม่สำเร็จ กรุณาตรวจข้อมูลแล้วลองใหม่' : 'ส่งรายงานไม่สำเร็จ กรุณาตรวจข้อมูลแล้วลองใหม่';
+  try {
+    await sendClassKruFeedback({ category, message });
+  } catch (error) {
+    status.textContent = error.message === 'feedback_auth_required'
+      ? 'Session หมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง'
+      : category === 'feature' ? 'ส่งข้อเสนอแนะไม่สำเร็จ กรุณาตรวจข้อมูลแล้วลองใหม่' : 'ส่งรายงานไม่สำเร็จ กรุณาตรวจข้อมูลแล้วลองใหม่';
     submit.disabled = false;
     return;
   }
