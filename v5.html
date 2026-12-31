@@ -7,7 +7,7 @@
   <script>try { if (localStorage.getItem('classkru.interactive-v5.theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch {}</script>
   <title>ClassKru Studio V5</title>
   <link rel="stylesheet" href="/base.css?v=568">
-  <link rel="stylesheet" href="/v5.css?v=studio-full-2">
+  <link rel="stylesheet" href="/v5.css?v=studio-progress-1">
   <link rel="stylesheet" href="/v5-landing.css?v=studio-full-2">
   <link rel="stylesheet" href="/v5-session.css?v=studio-review-quota-2">
 
@@ -251,7 +251,7 @@
       </main>
     </form>
   </section>
-  <dialog id="generation-dialog" class="generation-dialog" aria-labelledby="generation-title" aria-describedby="generation-description">
+  <dialog id="generation-dialog" class="generation-dialog" aria-labelledby="generation-title" aria-describedby="generation-description generation-progress-status">
     <div class="generation-card">
       <div class="generation-art" aria-hidden="true">
         <span class="generation-orbit generation-orbit--outer"><i></i></span>
@@ -263,12 +263,18 @@
       <p class="generation-kicker"><span></span> CLASSKRU STUDIO</p>
       <h2 id="generation-title">กำลังสร้างสื่อของคุณ</h2>
       <p id="generation-description" class="generation-description">กำลังเปลี่ยนบทสนทนาให้เป็นสื่อการเรียนรู้ที่ทดลองได้</p>
-      <div class="generation-progress" aria-hidden="true"><span></span></div>
-      <p class="generation-note"><span aria-hidden="true">✧</span> การทำงานอาจใช้เวลาสักครู่</p>
+      <div id="generation-progress" class="generation-progress" role="progressbar" aria-label="ขั้นตอนการสร้างสื่อ" aria-valuemin="0" aria-valuemax="4" aria-valuenow="1" aria-valuetext="ขั้นตอนที่ 1 จาก 4 รับคำขอแล้ว"><span></span></div>
+      <ol id="generation-steps" class="generation-steps" aria-label="ขั้นตอนการสร้างสื่อ">
+        <li data-generation-step="queued" data-state="current" aria-current="step"><span>1</span><small>รับคำขอ</small></li>
+        <li data-generation-step="architecting" data-state="pending"><span>2</span><small>ออกแบบ</small></li>
+        <li data-generation-step="building" data-state="pending"><span>3</span><small>สร้างและตรวจ</small></li>
+        <li data-generation-step="succeeded" data-state="pending"><span>4</span><small>พร้อมใช้</small></li>
+      </ol>
+      <p id="generation-progress-status" class="generation-progress-status" role="status" aria-live="polite">รับคำขอแล้ว กำลังเตรียมงานสร้างสื่อ</p>
     </div>
   </dialog>
   <script src="/revision-intent.js?v=568"></script>
-  <script type="module" src="/v5.js?v=studio-review-quota-1"></script>
+  <script type="module" src="/v5.js?v=studio-progress-1"></script>
 </body>
 </html>
 

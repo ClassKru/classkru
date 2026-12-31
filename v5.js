@@ -539,11 +539,47 @@ const generationMessages = {
   }
 };
 
+const generationStages = {
+  queued: { step:0, message:'รับคำขอแล้ว กำลังเตรียมงานสร้างสื่อ' },
+  architecting: { step:1, message:'AI กำลังออกแบบเป้าหมายการเรียนรู้และโครงสร้างสื่อ' },
+  building: { step:2, message:'กำลังสร้างสื่อและตรวจสอบว่าเปิดทดลองได้' },
+  succeeded: { step:3, message:'สร้างสื่อเสร็จแล้ว เปิดดูและทดลองได้เลย' }
+};
+let lastGenerationStep = 0;
+
+function updateGenerationProgress(job) {
+  const progress = $('#generation-progress');
+  const steps = [...$('#generation-steps').querySelectorAll('[data-generation-step]')];
+  const failed = job?.state === 'failed' || job?.state === 'retryable_failed';
+  const stage = generationStages[job?.state] || generationStages.queued;
+  if (!failed) lastGenerationStep = stage.step;
+  const currentStep = failed ? lastGenerationStep : stage.step;
+  const completed = job?.state === 'succeeded';
+  steps.forEach((item, index) => {
+    const isCurrent = !completed && index === currentStep;
+    item.dataset.state = failed && isCurrent ? 'failed' : index < currentStep || completed ? 'complete' : isCurrent ? 'current' : 'pending';
+    if (isCurrent && !failed) item.setAttribute('aria-current', 'step');
+    else item.removeAttribute('aria-current');
+  });
+  const value = completed ? steps.length : Math.min(steps.length, currentStep + 1);
+  progress.setAttribute('aria-valuenow', String(value));
+  progress.setAttribute('aria-valuetext', `ขั้นตอนที่ ${value} จาก ${steps.length} · ${steps[currentStep]?.querySelector('small')?.textContent || 'กำลังทำงาน'}`);
+  progress.style.setProperty('--generation-progress-width', `${value / steps.length * 100}%`);
+  const status = $('#generation-progress-status');
+  status.textContent = failed
+    ? 'งานสะดุดระหว่างสร้าง ตรวจข้อความด้านล่างแล้วลองอีกครั้งได้'
+    : generationStages[job?.state]?.message || generationStages.queued.message;
+  $('#generation-dialog').dataset.status = failed ? 'failed' : completed ? 'complete' : 'running';
+  return generationStages[job?.state]?.message || '';
+}
+
 function showGenerationDialog(action = 'create') {
   const dialog = $('#generation-dialog');
   const message = generationMessages[action] || generationMessages.create;
   $('#generation-title').textContent = message.title;
   $('#generation-description').textContent = message.description;
+  lastGenerationStep = 0;
+  updateGenerationProgress({ state:'queued' });
   dialog.setAttribute('aria-busy', 'true');
   if (!dialog.open) dialog.showModal();
 }
@@ -719,6 +755,7 @@ function renderBuildStatus(job, message = '') {
   if (panel.hidden) return;
   const status = state.busy && (!job || ['queued', 'architecting', 'building'].includes(job.state)) ? 'running' : job?.state || 'failed';
   panel.dataset.status = status === 'succeeded' ? 'passed' : status === 'running' ? 'running' : 'failed';
+  if (job) updateGenerationProgress(job);
   const code = job?.error?.code;
   $('#build-status-text').textContent = message || (status === 'succeeded' ? 'ตรวจสอบสื่อผ่านแล้ว เปิดดูและทดลองใช้งานได้เลย' : friendlyJobFailure(code) || architectFailureMessage(job) || (status === 'retryable_failed' ? 'ระบบขัดข้องชั่วคราว งานและแนวทางเดิมยังอยู่ ลองสร้างอีกครั้งได้' : `สร้างสื่อไม่สำเร็จ${code ? ` (${code})` : ''}`));
   $('#retry-build').hidden = status !== 'retryable_failed' && !(status === 'failed' && ['prompt_architect_invalid_response', 'build_specification_invalid', 'html_builder_invalid_response', 'artifact_response_invalid', 'artifact_validation_failed'].includes(job?.error?.code));
