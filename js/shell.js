@@ -102,8 +102,8 @@ const APP_NAVIGATION = [
   { id: 'timetable', label: 'ตารางสอน', mobileLabel: 'ตารางสอน', icon: 'hgi-calendar-03', screens: ['timetable'], desktopOrder: 3, mobileOrder: 2 },
   { id: 'library', label: 'สร้างสื่อการสอน', mobileLabel: 'สร้างสื่อ', icon: 'hgi-book-02', screens: ['library'], desktopOrder: 4, moreOrder: 1 },
   { id: 'checkin', label: 'เช็คชื่อ', mobileLabel: 'เช็คชื่อ', icon: 'hgi-task-done-01', screens: ['checkin'], mobileOrder: 3, className: 'checkin-btn', action: 'mobileCheckinTap()' },
-  { id: 'tools', label: 'เครื่องมือช่วยสอน', mobileLabel: 'เครื่องมือ', icon: 'hgi-magic-wand-01', screens: ['tools'], desktopOrder: 7, moreOrder: 3 },
-  { id: 'qr-score', label: 'กรอกคะแนนด้วย QR', mobileLabel: 'QR คะแนน', icon: 'hgi-qr-code', screens: [], desktopOrder: 6, mobileOrder: 4, className: 'qr-score-mobile-nav', action: 'openQrScoreScanner()' },
+  { id: 'tools', label: 'กล่องเครื่องมือครู', mobileLabel: 'เครื่องมือ', icon: 'hgi-magic-wand-01', screens: ['tools'], desktopOrder: 7, moreOrder: 3 },
+  { id: 'qr-score', label: 'ตรวจงานด้วย QR', mobileLabel: 'QR คะแนน', icon: 'hgi-qr-code', screens: [], desktopOrder: 6, mobileOrder: 4, className: 'qr-score-mobile-nav', action: 'openQrScoreScanner()' },
   { id: 'games', label: 'เกมการศึกษา', mobileLabel: 'เกม', icon: 'hgi-rocket-01', screens: ['games'], desktopOrder: 8, moreOrder: 4 },
   { id: 'subscription', label: 'สมาชิกและการใช้งาน', mobileLabel: 'สมาชิก', icon: 'hgi-wallet-01', screens: ['subscription'], desktopOrder: 12, moreOrder: 7 },
   { id: 'curriculum', label: 'คลังตัวชี้วัด', mobileLabel: 'ตัวชี้วัด', icon: 'hgi-book-open-01', screens: ['curriculum'], desktopOrder: 9, moreOrder: 5 },
@@ -115,6 +115,13 @@ function navigationAction(item) {
   return item.action || `navigateToWebScreen('${item.id}')`;
 }
 
+// Navigation renders before shared-utils.js loads.
+function navigationToolIcon(id) {
+  const path = id === 'tools'
+    ? '<path d="m4 20 12-12 4 4L8 24M13 11l4 4M5 3v5m-2.5-2.5h5M18 2v4m-2-2h4"/>'
+    : '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4h-7v-4m7-3v3"/>';
+  return '<svg class="ck-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
+}
 function navigationButton(item, variant) {
   const label = variant === 'desktop' ? item.label : item.mobileLabel;
   const screens = (item[`${variant}Screens`] || item.screens).join(' ');
@@ -124,7 +131,7 @@ function navigationButton(item, variant) {
     : variant === 'mobile'
       ? `mob-nav-btn ${item.className || ''}`.trim()
       : 'mobile-more-item';
-  return `<button class="${classes}" type="button" data-nav-id="${item.id}" data-screen="${screens}" onclick="${navigationAction(item)}" aria-label="${item.label}" ${title}><i class="hgi-stroke ${item.icon}"></i><span>${label}</span></button>`;
+  return `<button class="${classes}" type="button" data-nav-id="${item.id}" data-screen="${screens}" onclick="${navigationAction(item)}" aria-label="${item.label}" ${title}>${['tools', 'qr-score'].includes(item.id) ? navigationToolIcon(item.id) : `<i class="hgi-stroke ${item.icon}"></i>`}<span>${label}</span></button>`;
 }
 
 function renderAppNavigation() {
@@ -258,7 +265,7 @@ function navigateToWebScreen(screenId, param) {
     curriculum: ['คลังตัวชี้วัด', 'ค้นหาและอ่านรายละเอียดตัวชี้วัดตามหลักสูตร'],
     library: ['สร้างสื่อการสอน', 'สร้างข้อสอบ ใบงาน และแผนการสอนด้วย AI'],
     reports: ['รายงานวิเคราะห์ผล', 'สถิติเชิงลึกรายห้องเรียน'],
-    tools: ['เครื่องมือช่วยสอน', 'เลือกห้องเรียนและเปิดเครื่องมือหน้าชั้นเรียน'],
+    tools: ['กล่องเครื่องมือครู', 'เลือกห้องเรียนและเปิดเครื่องมือหน้าชั้นเรียน'],
     games: ['เกมการศึกษา', 'เลือกกิจกรรมสนุก ๆ สำหรับนักเรียน'],
     subscription: ['สมาชิกและการใช้งาน', 'ดูสถานะบัญชี แพ็กเกจ และวันหมดอายุ'],
     settings: ['ตั้งค่าระบบ', 'จัดการบัญชีและข้อมูล']
