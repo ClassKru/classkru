@@ -166,6 +166,7 @@
           </div>
           <div class="ck-wn-art" aria-hidden="true"><span class="ck-wn-art-whale"></span><span class="ck-wn-art-robot"></span></div>
         </header>
+        <div class="ck-wn-news" hidden></div>
         <form class="ck-wn-form">
           <div class="ck-wn-form-heading"><strong>คุณครูอยากให้เราช่วยเรื่องไหนบ้าง?</strong></div>
           <fieldset class="ck-wn-types"><legend>ประเภทข้อความ</legend>
@@ -180,6 +181,23 @@
         </form>
       </div>`;
     document.body.append(el);
+    if (window.ClassKruNews) {
+      const news = window.ClassKruNews;
+      news.request().then(({ articles }) => {
+        if (dialog !== el) return;
+        const slot = el.querySelector('.ck-wn-news');
+        for (const article of articles.filter(item => item.popup).slice(0, 3)) {
+          const link = document.createElement('a');
+          link.href = news.href(article); link.target = '_blank'; link.rel = 'noopener';
+          link.textContent = article.title + ' →';
+          link.onclick = () => { void news.markRead(article.id); };
+          slot.append(link);
+        }
+        const all = document.createElement('a'); all.href = '/news'; all.target = '_blank'; all.rel = 'noopener';
+        all.textContent = 'ดูข่าวสารทั้งหมด →'; slot.append(all); slot.hidden = false;
+      }).catch(() => {});
+    }
+
     dialog = el;
     owner = id;
     trigger = document.activeElement;

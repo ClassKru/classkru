@@ -99,6 +99,9 @@ async function run() {
           await context.addInitScript(installSyntheticAuth, instant);
           await context.route('**/*', route => {
             const url = new URL(route.request().url());
+            if (url.origin === origin && url.pathname === '/api/news') return route.fulfill({ json: { articles: [
+              { id:'news-test', slug:'synthetic', title:'ข่าวจำลอง', popup:false }
+            ] } });
             return url.origin === origin ? route.continue() : route.abort();
           });
           const page = await context.newPage();
@@ -133,6 +136,16 @@ async function run() {
           await page.keyboard.press('Escape');
           await modal.waitFor({ state: 'detached' });
           assert.equal(await page.evaluate(() => window.__fixtureWrites.length), 0);
+          const bell = page.locator('#ck-news-bell .ck-news-bell-button');
+          await bell.waitFor({ state:'visible' });
+          await page.locator('#ck-news-bell .ck-news-dot').waitFor({ state:'visible' });
+          await bell.click();
+          await page.locator('.ck-news-popover').getByText('ข่าวจำลอง').waitFor();
+          await page.keyboard.press('Escape');
+          assert.equal(await bell.getAttribute('aria-expanded'), 'false');
+          await page.evaluate(() => ClassKruNews.markRead('news-test'));
+          await page.locator('#ck-news-bell .ck-news-dot').waitFor({ state:'hidden' });
+
           await page.reload({ waitUntil: 'domcontentloaded' });
           await page.locator('#main-app').waitFor({ state: 'visible' });
           await page.waitForTimeout(1200);

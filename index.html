@@ -73,6 +73,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <link rel="stylesheet" href="css/news-widget.css?v=20261231">
 </head>
 <body>
 
@@ -265,6 +266,7 @@
 
         <!-- DASHBOARD -->
         <div id="web-screen-dashboard" class="fade-in">
+          <div class="ck-news-home-bar"><a class="ck-news-home-link" href="/news">ข่าวสารและอัปเดต <span aria-hidden="true">↗</span></a><div id="ck-news-bell"></div></div>
           <!-- TODAY HERO + STATUS -->
           <div class="home-date-status-row">
             <section class="home-hero-card">
@@ -1604,8 +1606,8 @@
   <!-- แยกไฟล์ตามหน้า (ดู OWNERSHIP.md) — ลำดับสำคัญ: core.js ต้องมาก่อน (มีตัวแปร/ค่าคงที่รวม) -->
   <script defer src="js/core.js?v=568"></script>
   <script defer src="js/relational-sync.js?v=568"></script>
-  <script defer src="js/auth.js?v=20261231"></script>
-  <script defer src="js/shell.js?v=576"></script>
+  <script defer src="js/auth.js?v=20261231-news1"></script>
+  <script defer src="js/shell.js?v=20261231"></script>
   <script defer src="js/dashboard.js?v=568"></script>
   <script defer src="js/classrooms.js?v=568"></script>
   <script defer src="js/students.js?v=573"></script>
@@ -1643,6 +1645,7 @@
   <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-data-bridge.js?v=569"></script>
   <script defer src="js/extras.js?v=576"></script>
   <script defer src="js/help.js?v=20261231"></script>
-  <script defer src="js/whats-new.js?v=20270101"></script>
+  <script defer src="js/news-widget.js?v=20261231"></script>
+  <script defer src="js/whats-new.js?v=20261231-news1"></script>
 </body>
 </html>

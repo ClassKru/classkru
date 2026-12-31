@@ -88,6 +88,7 @@ async function handler(req, res) {
 
   try {
     const resource = normalize(req.query.resource || 'overview', 30);
+    if (resource === 'news') return require('../_lib/news-page').developerNews(req, res);
     if (req.method === 'GET' && resource === 'v5-preview') return handleV5Preview(req, res);
     if (req.method === 'POST' && resource === 'v5-evaluation') {
       const body = readBody(req);

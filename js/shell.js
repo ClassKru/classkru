@@ -107,6 +107,7 @@ const APP_NAVIGATION = [
   { id: 'games', label: 'เกมการศึกษา', mobileLabel: 'เกม', icon: 'hgi-rocket-01', screens: ['games'], desktopOrder: 8, moreOrder: 4 },
   { id: 'subscription', label: 'สมาชิกและการใช้งาน', mobileLabel: 'สมาชิก', icon: 'hgi-wallet-01', screens: ['subscription'], desktopOrder: 12, moreOrder: 7 },
   { id: 'curriculum', label: 'คลังตัวชี้วัด', mobileLabel: 'ตัวชี้วัด', icon: 'hgi-book-open-01', screens: ['curriculum'], desktopOrder: 9, moreOrder: 5 },
+  { id: 'news', label: 'ข่าวสารและอัปเดต', mobileLabel: 'ข่าวสาร', icon: 'hgi-notification-01', screens: [], desktopOrder: 9.5, moreOrder: 5.5, action: "location.href='/news'" },
   { id: 'help', label: 'ศูนย์ช่วยเหลือ', mobileLabel: 'ช่วยเหลือ', icon: 'hgi-customer-service-01', screens: ['help'], desktopOrder: 10, moreOrder: 6 },
   { id: 'settings', label: 'ตั้งค่าระบบ', mobileLabel: 'ตั้งค่า', icon: 'hgi-settings-01', screens: ['settings'], desktopOrder: 99, moreOrder: 99 }
 ];
@@ -129,6 +130,7 @@ function navigationToolIcon(id) {
     games:'<path d="M8 16c-2 3-5 5-6 4s1-4 4-6M8 16l-2-4 5-2c2-5 6-7 11-8-1 5-3 9-8 11l-2 5z"/><circle cx="16" cy="8" r="2"/>',
     subscription:'<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M4 6l13-3v3m4 6h-6v5h6"/>',
     curriculum:'<path d="M4 4h13l3 3v14H4zM16 4v5h4M7 12h9m-9 4h7"/>',
+    news:'<path d="M4 5h16v14H4zM7 9h10M7 12h10M7 15h6"/>',
     help:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2c-2 1-2 2-2 4m0 3h.01"/>',
     settings:'<path d="m9 3 1-1h4l1 4 3 1 3 3-2 3 1 4-4 2-2 3h-4l-2-3-4-2 1-4-2-3 3-3 3-1z"/><circle cx="12" cy="12" r="3"/>',
     more:'<path d="M3 6h18M3 12h18M3 18h18"/>',
@@ -153,7 +155,7 @@ function renderAppNavigation() {
   const mobile = document.getElementById('mobile-bottom-nav');
   const more = document.getElementById('mobile-more-navigation');
   if (desktop) {
-    const sectionLabels = { library: 'การจัดการการสอน', help: 'ระบบและการใช้งาน' };
+    const sectionLabels = { library: 'การจัดการการสอน', news: 'ระบบและการใช้งาน' };
     desktop.innerHTML = APP_NAVIGATION.filter(item => item.desktopOrder).sort((a, b) => a.desktopOrder - b.desktopOrder).map(item => {
       const heading = sectionLabels[item.id] ? `<div class="sidebar-section-label" aria-hidden="true"><span>${sectionLabels[item.id]}</span></div>` : '';
       return heading + navigationButton(item, 'desktop');
