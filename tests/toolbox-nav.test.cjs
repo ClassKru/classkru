@@ -36,7 +36,7 @@ test('QR entry points have distinct names and retain their original handlers', (
   const tools = read('js/tools.js'), index = read('index.html');
   assert.match(tools, /เช็คชื่อ QR แบบด่วน/);
   assert.match(tools, /เช็คชื่อ QR แบบตอบคำถาม/);
-  assert.match(tools, /openQrAttendanceModal\(\)/);
+  assert.match(tools, /openQrAttendanceTeacher\(c\.id\)/);
   assert.match(tools, /openAttendanceActivity\(\)/);
   assert.match(index, /onclick="openAttendanceActivity\(\)"/);
   assert.match(index, /onclick="copyQrAttendanceLink\(\)"/);

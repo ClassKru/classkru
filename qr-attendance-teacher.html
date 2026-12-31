@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>เช็คชื่อ QR แบบด่วน · ClassKru</title>
+  <link rel="stylesheet" href="css/design-system.css">
+  <link rel="stylesheet" href="css/qr-attendance-teacher.css">
+  <script defer src="js/vendor/qrcode.min.js"></script>
+  <script defer src="js/qr-attendance-teacher.js"></script>
+</head>
+<body>
+  <main class="qat-shell">
+    <header class="qat-header">
+      <div><p class="qat-kicker">ClassKru · เช็คชื่อหน้าชั้น</p><h1>เช็คชื่อ QR แบบด่วน</h1>
+        <p id="qat-context">กำลังตรวจสอบห้องเรียน</p></div>
+      <span id="qat-status" role="status" class="qat-status">กำลังเตรียม</span>
+    </header>
+    <div class="qat-grid">
+      <section class="qat-share" aria-label="QR สำหรับนักเรียน">
+        <h2>สแกนเพื่อเช็คชื่อ</h2>
+        <div class="qat-code" id="qat-code" role="img" aria-label="QR สำหรับเช็คชื่อ"></div>
+        <p>ให้นักเรียนสแกน QR ด้วยกล้องของอุปกรณ์</p>
+        <div class="qat-actions">
+          <button id="qat-copy" type="button" disabled>คัดลอกลิงก์</button>
+          <button id="qat-close" type="button" disabled>ปิด QR</button>
+        </div>
+      </section>
+      <section class="qat-live">
+        <h2>ผลเช็คชื่อสด</h2>
+        <div class="qat-counts"><div><strong id="qat-present">0</strong><span>มาแล้วจาก QR</span></div>
+          <div><strong id="qat-roster">0</strong><span>คนในห้อง</span></div></div>
+        <ul id="qat-list" aria-label="รายชื่อที่เช็คแล้ว"></ul>
+        <p id="qat-empty">ยังไม่มีนักเรียนเช็คผ่าน QR</p>
+      </section>
+    </div>
+    <p id="qat-notice" role="status" aria-live="polite"></p>
+    <button id="qat-retry" type="button" hidden>ลองอีกครั้ง</button>
+  </main>
+</body>
+</html>

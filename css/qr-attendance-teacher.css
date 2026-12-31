@@ -1,0 +1,54 @@
+:root {
+  --qat-bg: #f4f7f5; --qat-surface: #fff; --qat-ink: #222833;
+  --qat-muted: #596775; --qat-line: #dce5df; --qat-accent: #0f6e56;
+  --qat-tint: #e8f4ec; --qat-danger: #a52f29;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --qat-bg: #18211e; --qat-surface: #222e29; --qat-ink: #f2f7f4;
+    --qat-muted: #b8c8bf; --qat-line: #40534a; --qat-accent: #91dfbc;
+    --qat-tint: #293f34; --qat-danger: #ffb4ab; color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--qat-bg); color: var(--qat-ink); font-family: var(--ds-font, sans-serif); }
+.qat-shell { max-width: 1100px; margin: auto; padding: clamp(12px, 3vw, 32px); }
+.qat-header, .qat-share, .qat-live {
+  background: var(--qat-surface); border: 1px solid var(--qat-line); border-radius: var(--ds-radius-card, 18px);
+  padding: clamp(16px, 2.5vw, 28px);
+}
+.qat-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+.qat-header h1, .qat-header p, .qat-grid h2 { margin: 0; }
+.qat-header h1 { font-size: clamp(22px, 3vw, 32px); }
+.qat-header p, .qat-share p, #qat-empty, #qat-notice { color: var(--qat-muted); }
+.qat-kicker { color: var(--qat-accent) !important; font-weight: 700; font-size: 13px; }
+.qat-status { white-space: nowrap; padding: 7px 14px; border-radius: 999px; background: var(--qat-tint); color: var(--qat-accent); font-weight: 700; font-size: 14px; }
+.qat-status[data-state="warning"] { color: var(--qat-danger); }
+.qat-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.qat-share { text-align: center; }
+.qat-grid h2 { font-size: 19px; }
+.qat-code {
+  display: grid; place-items: center; background: white; border-radius: 12px;
+  width: min(100%, 420px); aspect-ratio: 1; padding: clamp(24px, 8vw, 36px); margin: 16px auto;
+}
+.qat-code :is(canvas,img) { width: 100% !important; height: auto !important; max-width: 100%; }
+.qat-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.qat-shell button {
+  min-height: 44px; padding: 8px 18px; border: 1px solid var(--qat-line); border-radius: 999px;
+  background: var(--qat-surface); color: var(--qat-ink); font: inherit; font-weight: 650; cursor: pointer;
+}
+.qat-shell button:disabled { opacity: .5; cursor: not-allowed; }
+#qat-close { color: var(--qat-danger); }
+.qat-shell button:focus-visible { outline: 2px solid var(--qat-accent); outline-offset: 3px; }
+.qat-counts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 16px 0; }
+.qat-counts > div { display: grid; background: var(--qat-tint); padding: 12px; border-radius: 12px; }
+.qat-counts strong { font-size: 28px; color: var(--qat-accent); }
+.qat-counts span { font-size: 14px; color: var(--qat-muted); }
+#qat-list { padding: 0; margin: 0; list-style: none; }
+#qat-list li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--qat-line); }
+#qat-list span { color: var(--qat-muted); font-size: 13px; }
+@media (max-width: 700px) {
+  .qat-grid { grid-template-columns: 1fr; }
+  .qat-header { flex-wrap: wrap; }
+}

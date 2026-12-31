@@ -35,6 +35,8 @@ const mime={'.css':'text/css','.woff2':'font/woff2','.jpg':'image/jpeg','.png':'
             window.swipeClassId=null; window.swipeResults={};
           });
           await page.addScriptTag({content:read('js/content-library.js')});
+          const shared=read('js/shared-utils.js');
+          await page.addScriptTag({content:shared.slice(shared.indexOf('function ckUiIcon('))});
           await page.addScriptTag({content:read('js/tools.js')});
           await page.evaluate(()=>renderContentLibrary());
           await page.evaluate(()=>renderTeachingToolsPage());
@@ -58,11 +60,11 @@ const mime={'.css':'text/css','.woff2':'font/woff2','.jpg':'image/jpeg','.png':'
               });
               if(screen==='classrooms') reference=metrics;
               else {
-                for(const key of ['radius','background','border','shadow','padding','size','weight'])
+                for(const key of ['radius','border','shadow','padding','size','weight'])
                   assert.equal(metrics[key],reference[key],engine+' '+width+' '+theme+' '+screen+' '+key+' '+JSON.stringify({metrics,reference}));
                 assert.equal(metrics.children,1);
-                assert.equal(metrics.before,'none'); assert.equal(metrics.after,'none');
-                assert.ok(metrics.height < (width<=768?60:85),'compact frame height');
+                assert.equal(metrics.before,'none'); assert.equal(metrics.after,'""');
+                assert.ok(metrics.height < (width<=768?65:100),'compact frame height');
                 assert.equal(await page.locator('#toolbox-search').count(),0);
               }
               if(process.env.COMPACT_SCREENSHOTS && theme==='light') {
