@@ -30,6 +30,7 @@
   <link rel="stylesheet" href="css/08-responsive-toast.css?v=576">
     <link rel="stylesheet" href="css/09-games.css?v=568">
   <link rel="stylesheet" href="css/10-help.css?v=568">
+  <link rel="stylesheet" href="css/whats-new.css?v=20261231">
   <link rel="stylesheet" href="css/11-public-help.css?v=568">
   <link rel="stylesheet" href="css/12-qr-scores.css?v=568">
   <link rel="stylesheet" href="css/media-studio.css?v=568">
@@ -329,6 +330,10 @@
             <p>เลือกหัวข้อที่ต้องการ เพื่อดูวิธีใช้งาน หรือทักทีมงานผ่าน LINE สำหรับการช่วยเหลือเบื้องต้น</p>
           </section>
           <section class="ck-help-grid" aria-label="หัวข้อศูนย์ช่วยเหลือ">
+            <button class="ck-help-card" type="button" onclick="openClassKruWhatsNew()">
+              <span class="ck-help-icon" aria-hidden="true"><svg class="ck-wn-help-icon" viewBox="0 0 24 24"><path d="M4 5.5h16v13H4zM7 9h10M7 12h10M7 15h6"/></svg></span>
+              <span><strong>ข่าวอัปเดต ClassKru</strong><small>ดูสิ่งใหม่และส่งความคิดเห็นถึงทีมงาน</small></span>
+            </button>
             <a class="ck-help-card" href="guide.html" target="_blank" rel="noopener">
               <span class="ck-help-icon"><i class="hgi-stroke hgi-book-open-01"></i></span>
               <span><strong>วิธีใช้งาน</strong><small>คู่มือทีละขั้นพร้อมภาพประกอบ</small></span>
@@ -1599,7 +1604,7 @@
   <!-- แยกไฟล์ตามหน้า (ดู OWNERSHIP.md) — ลำดับสำคัญ: core.js ต้องมาก่อน (มีตัวแปร/ค่าคงที่รวม) -->
   <script defer src="js/core.js?v=568"></script>
   <script defer src="js/relational-sync.js?v=568"></script>
-  <script defer src="js/auth.js?v=568"></script>
+  <script defer src="js/auth.js?v=20261231"></script>
   <script defer src="js/shell.js?v=576"></script>
   <script defer src="js/dashboard.js?v=568"></script>
   <script defer src="js/classrooms.js?v=568"></script>
@@ -1637,6 +1642,7 @@
   <script defer src="js/shared-utils.js?v=576"></script>
   <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-data-bridge.js?v=569"></script>
   <script defer src="js/extras.js?v=576"></script>
-  <script defer src="js/help.js?v=568"></script>
+  <script defer src="js/help.js?v=20261231"></script>
+  <script defer src="js/whats-new.js?v=20261231"></script>
 </body>
 </html>

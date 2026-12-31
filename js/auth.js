@@ -31,6 +31,7 @@ function isClassKruMediaDeveloper(email = localStorage.getItem('classmanager_ema
 }
 
 function showLoginOverlay() {
+  if (typeof resetClassKruWhatsNew === 'function') resetClassKruWhatsNew();
   const lo = document.getElementById('login-overlay');
   lo.classList.add('show');
   lo.style.display = 'flex';
@@ -68,7 +69,10 @@ function onLoginSuccess(email, user = null) {
   initAppState();
   updateUIProfileLabels(resolvedEmail);
   // เช็ค onboarding หลัง sync cloud เสร็จ (กันเข้าใจผิดว่าไม่มีห้องทั้งที่ cloud มีข้อมูล)
-  syncBackgroundCloud(resolvedEmail).finally(() => maybeStartOnboarding());
+  syncBackgroundCloud(resolvedEmail).finally(() => {
+    maybeStartOnboarding();
+    if (typeof queueClassKruWhatsNew === 'function') queueClassKruWhatsNew(user?.id);
+  });
   updateHeaderDate();
   // เข้าหน้าตาม deep-link ถ้ามี (เช่นเปิดจาก LINE OA มาที่ #reports) ไม่งั้นหน้าหลัก
   navigateToWebScreen(pendingDeepLink || 'dashboard', pendingDeepLinkParam);
