@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="css/03-reports.css?v=568">
   <link rel="stylesheet" href="css/04-modal-misc.css?v=574">
   <link rel="stylesheet" href="css/05-home.css?v=568">
-  <link rel="stylesheet" href="css/06-attendance.css?v=568">
+  <link rel="stylesheet" href="css/06-attendance.css?v=578">
   <link rel="stylesheet" href="css/07-scores.css?v=568">
   <link rel="stylesheet" href="css/pp5.css?v=568">
   <link rel="stylesheet" href="css/08-responsive-toast.css?v=576">
@@ -42,7 +42,7 @@
   <link rel="stylesheet" href="css/login.css?v=568">
   <link rel="stylesheet" href="css/16-sidebar-redesign.css?v=576">
   <link rel="stylesheet" href="css/teacher-toolbox.css?v=577">
-  <link rel="stylesheet" href="css/compact-headers.css?v=577">
+  <link rel="stylesheet" href="css/compact-headers.css?v=579">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -932,7 +932,10 @@
       </div>
       <div class="swipe-progress">
         <div class="swipe-progress-actions">
-          <button class="swipe-mini-btn qr desktop-only-flex" onclick="openAttendanceActivity()"><svg class="ck-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4h-7v-4m7-3v3"/></svg> เช็คชื่อ QR แบบตอบคำถาม</button>
+          <div class="swipe-qr-actions">
+            <button type="button" class="swipe-mini-btn qr" onclick="openQrAttendanceTeacher()" aria-label="เช็คชื่อ QR แบบด่วน"><svg class="ck-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4h-7v-4m7-3v3"/></svg> ด่วน</button>
+            <button type="button" class="swipe-mini-btn qr" onclick="openAttendanceActivity()" aria-label="เช็คชื่อ QR แบบตอบคำถาม"><svg class="ck-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4h-7v-4m7-3v3"/></svg> คำถาม</button>
+          </div>
           <div class="swipe-progress-center">
             <button class="swipe-mini-btn primary" onclick="setAllSwipePresent()"><i class="hgi-stroke hgi-tick-02"></i> มาทุกคน</button>
             <span class="swipe-progress-checked">เช็คแล้ว <span id="swipe-checked-count">0</span> / <span id="swipe-total-count">0</span></span>
@@ -1487,13 +1490,12 @@
         <h3><svg class="ck-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4h-7v-4m7-3v3"/></svg> เช็คชื่อ QR แบบด่วน</h3>
         <button class="btn btn-text" aria-label="ปิดหน้าต่าง QR" onclick="closeQrAttendanceModal()"><svg class="ck-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </div>
+      <p id="qr-attendance-context" class="qr-attendance-context"></p>
       <div class="qr-attendance-grid">
         <section class="qr-attendance-share">
           <div class="qr-attendance-box">
-            <img id="qr-attendance-img" alt="QR Code สำหรับเช็คชื่อ">
+            <div id="qr-attendance-img" role="img" aria-label="QR Code สำหรับเช็คชื่อ"></div>
           </div>
-          <div class="qr-attendance-code" id="qr-attendance-code">------</div>
-          <a class="qr-attendance-link" id="qr-attendance-link" href="#" target="_blank" rel="noopener">กำลังสร้างลิงก์...</a>
           <div class="qr-attendance-actions">
             <button class="btn" onclick="copyQrAttendanceLink()"><svg class="ck-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V3H3v13h5"/></svg> คัดลอกลิงก์</button>
             <button class="btn btn-danger" onclick="closeActiveQrAttendanceSession()"><svg class="ck-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="5" width="14" height="14" rx="2"/></svg> ปิด QR</button>
@@ -1605,7 +1607,8 @@
   <script defer src="js/timetable.js?v=568"></script>
   <script defer src="js/student-import.js?v=568"></script>
   <script defer src="js/reports.js?v=568"></script>
-  <script defer src="js/attendance.js?v=576"></script>
+  <script defer src="js/vendor/qrcode.min.js"></script>
+  <script defer src="js/attendance.js?v=578"></script>
   <script defer src="js/curriculum-thai-2551.js?v=568"></script>
   <script defer src="js/curriculum-math-2560.js?v=568"></script>
   <script defer src="js/curriculum-science-2560.js?v=568"></script>
@@ -1628,7 +1631,7 @@
   <script defer src="js/scores.js?v=573"></script>
   <script defer src="js/pp5.js?v=568"></script>
   <script defer src="js/qr-scores.js?v=568"></script>
-  <script defer src="js/tools.js?v=577"></script>
+  <script defer src="js/tools.js?v=578"></script>
   <script defer src="js/games.js?v=568"></script>
   <script defer src="js/media-studio.js?v=568"></script>
   <script defer src="js/shared-utils.js?v=576"></script>

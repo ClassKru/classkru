@@ -1645,3 +1645,21 @@
 @media (max-width: 768px) {
   #swipe-overlay .s-pill { padding: 6px; }
 }
+
+/* QR actions remain available on both the desktop table and mobile cards. */
+.swipe-qr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.swipe-qr-actions .swipe-mini-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 40px; }
+.swipe-qr-actions .ck-ui-icon { width: 18px; height: 18px; }
+#qr-attendance-img { display: grid; place-items: center; padding: 22px; background: white; }
+#qr-attendance-img :is(canvas,img) { width: 100% !important; height: auto !important; }
+@media (max-width: 768px) {
+  .swipe-progress-actions { flex-wrap: wrap; gap: 6px; }
+  .swipe-qr-actions .swipe-mini-btn { min-height: 44px; }
+}
+.qr-attendance-context { margin: 0 0 12px; color: var(--text-muted); font-weight: 600; }
+@media (min-width: 769px) {
+  .swipe-progress-actions > .swipe-qr-actions { grid-area: qr; justify-self: start; }
+}
+@media (max-width: 768px) {
+  .swipe-progress-actions { display: flex; flex-wrap: wrap; justify-content: center; }
+}

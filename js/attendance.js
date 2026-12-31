@@ -447,7 +447,7 @@ function getQrAttendanceErrorMessage(err, fallback) {
   if (/failed to fetch|networkerror|load failed|timeout/i.test(msg)) {
     return 'เชื่อมต่อระบบเก็บข้อมูลไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่';
   }
-  return msg || fallback;
+  return fallback;
 }
 
 function setQrAttendanceStatus(text, type = 'info') {
@@ -499,123 +499,169 @@ function applyQrAttendanceMarks(marks) {
   return changed;
 }
 
-async function pollQrAttendance() {
-  if (!activeQrAttendance || !activeQrAttendance.code) return;
-  try {
-    const snapshot = await qrAttendanceRpc('attendance_qr_teacher_snapshot', { p_code: activeQrAttendance.code });
-    const marks = Array.isArray(snapshot?.marks) ? snapshot.marks : [];
-    const changed = applyQrAttendanceMarks(marks);
-    renderQrAttendanceList(marks);
-    const suffix = changed ? ` · รับใหม่ ${changed} คน` : '';
-    setQrAttendanceStatus(`เปิดรับเช็คชื่ออยู่${suffix}`, 'success');
-  } catch (err) {
-    console.warn('QR attendance poll error:', err);
-    setQrAttendanceStatus('ดูผลเช็คชื่อล่าสุดไม่ได้ กรุณาลองใหม่หรือแจ้งผู้ดูแลระบบ', 'warning');
-  }
-}
+let qrAttendanceCreating = null;
+let qrAttendancePolling = false;
+const qrAttendanceTabs = new WeakMap();
 
+function qrAttendanceContextMatches(session) {
+  return Boolean(session && appState.activeWebScreen === 'checkin' && session.classId === swipeClassId &&
+    session.dateKey === getTodayString(swipeSelectedDate || getNowDate()) &&
+    session.email === localStorage.getItem('classmanager_email') &&
+    appState.classes.some(c => c.id === session.classId));
+}
+function qrAttendanceContext() {
+  return { classId: swipeClassId, dateKey: getTodayString(swipeSelectedDate || getNowDate()),
+    email: localStorage.getItem('classmanager_email') };
+}
+async function ensureQrAttendanceSession() {
+  const c = appState.classes.find(x => x.id === swipeClassId);
+  if (!c || !supabaseClient || !localStorage.getItem('classmanager_email') || !c.students?.length)
+    throw new Error('กรุณาเลือกห้อง เข้าสู่ระบบ และตรวจสอบรายชื่อนักเรียนก่อนเปิด QR');
+  if (!isSwipeDateAllowed()) throw new Error('กรุณาเลือกวันที่อนุญาตให้เช็คชื่อก่อน');
+  const context = qrAttendanceContext();
+  if (activeQrAttendance) {
+    if (qrAttendanceContextMatches(activeQrAttendance)) return activeQrAttendance;
+    throw new Error('มี QR ของห้องหรือวันอื่นเปิดอยู่ กรุณาปิด QR เดิมก่อน');
+  }
+  if (qrAttendanceCreating) {
+    if (qrAttendanceCreating.key !== JSON.stringify(context)) throw new Error('กำลังเปิด QR ของอีกห้อง กรุณารอสักครู่');
+    return qrAttendanceCreating.promise;
+  }
+  const promise = (async () => {
+    let code = '';
+    for (let attempt = 0; attempt < 5; attempt++) {
+      code = makeQrAttendanceCode();
+      try {
+        await qrAttendanceRpc('attendance_qr_create_session', {
+          p_code: code, p_classroom_id: c.id, p_teacher_email: context.email,
+          p_room_label: `${c.subject || 'วิชา'} (${c.className || 'ห้องเรียน'})`,
+          p_date_key: context.dateKey, p_roster: buildQrAttendanceRoster(c)
+        });
+        break;
+      } catch (err) {
+        if (!(String(err?.code) === '23505' || /duplicate key|unique constraint/i.test(String(err?.message || ''))) || attempt === 4) throw err;
+      }
+    }
+    const session = { ...context, code };
+    activeQrAttendance = session;
+    if (!qrAttendanceContextMatches(session)) {
+      if (localStorage.getItem('classmanager_email') === context.email) {
+        try {
+          await qrAttendanceRpc('attendance_qr_close_session', { p_code: code });
+          if (activeQrAttendance === session) activeQrAttendance = null;
+        } catch (_) { /* Keep the session available for explicit close. */ }
+      } else if (activeQrAttendance === session) activeQrAttendance = null;
+      throw new Error('ห้องหรือวันที่เปลี่ยนแล้ว กรุณาเปิด QR อีกครั้ง');
+    }
+    return session;
+  })();
+  qrAttendanceCreating = { key: JSON.stringify(context), promise };
+  try { return await promise; } finally { qrAttendanceCreating = null; }
+}
+async function readQrAttendanceSnapshot(session = activeQrAttendance) {
+  if (session !== activeQrAttendance || !qrAttendanceContextMatches(session)) throw new Error('ห้องหรือวันที่เปลี่ยนแล้ว');
+  const snapshot = await qrAttendanceRpc('attendance_qr_teacher_snapshot', { p_code: session.code });
+  if (session !== activeQrAttendance || !qrAttendanceContextMatches(session)) throw new Error('ห้องหรือวันที่เปลี่ยนแล้ว');
+  const marks = Array.isArray(snapshot?.marks) ? snapshot.marks : [];
+  const changed = applyQrAttendanceMarks(marks);
+  renderQrAttendanceList(marks);
+  setQrAttendanceStatus('เปิดรับเช็คชื่ออยู่' + (changed ? ` · รับใหม่ ${changed} คน` : ''), 'success');
+  return { marks, rosterCount: (appState.classes.find(c => c.id === session.classId)?.students || []).length };
+}
+async function pollQrAttendance() {
+  if (!activeQrAttendance || qrAttendancePolling) return;
+  const session = activeQrAttendance;
+  qrAttendancePolling = true;
+  try { await readQrAttendanceSnapshot(session); }
+  catch (_) { if (session === activeQrAttendance) setQrAttendanceStatus('ดูผลล่าสุดไม่ได้ กรุณาตรวจสอบห้องและการเชื่อมต่อ', 'warning'); }
+  finally { qrAttendancePolling = false; }
+}
 function startQrAttendancePolling() {
   stopQrAttendancePolling();
   pollQrAttendance();
   qrAttendancePollTimer = setInterval(pollQrAttendance, 2500);
 }
-
 function stopQrAttendancePolling() {
   if (qrAttendancePollTimer) clearInterval(qrAttendancePollTimer);
   qrAttendancePollTimer = null;
 }
-
+function drawTeacherAttendanceQr(el, link) {
+  if (!el || typeof QRCode === 'undefined') throw new Error('โหลดตัวสร้าง QR ไม่สำเร็จ');
+  el.replaceChildren();
+  new QRCode(el, { text: link, width: 280, height: 280, correctLevel: QRCode.CorrectLevel.M });
+}
 async function openQrAttendanceModal() {
-  const c = appState.classes.find(x => x.id === swipeClassId);
-  if (!c) return;
-  if (!isSwipeDateAllowed()) { ensureSwipeDateAllowed(openQrAttendanceModal); return; }
-  if (!supabaseClient) { showToast('ต้องออนไลน์ก่อนจึงจะใช้ QR เช็คชื่อได้', 'warning'); return; }
-  if (!localStorage.getItem('classmanager_email')) { showToast('กรุณาเข้าสู่ระบบก่อนใช้ QR เช็คชื่อ', 'warning'); return; }
-  if (!c.students || c.students.length === 0) { showToast('ต้องมีรายชื่อนักเรียนก่อนเปิด QR', 'warning'); return; }
-
   const modal = document.getElementById('modal-qr-attendance');
-  if (modal) modal.classList.add('show');
-  renderQrAttendanceList([]);
+  modal?.classList.add('show');
+  const context = qrAttendanceContext();
+  const label = document.getElementById('qr-attendance-context');
+  if (label) {
+    const c = appState.classes.find(x => x.id === context.classId);
+    label.textContent = [c?.subject, c?.className, context.dateKey].filter(Boolean).join(' · ');
+  }
   setQrAttendanceStatus('กำลังสร้าง QR...', 'info');
-
-  const dateKey = getTodayString(swipeSelectedDate || getNowDate());
-  const existingIsSame = activeQrAttendance &&
-    activeQrAttendance.classId === swipeClassId &&
-    activeQrAttendance.dateKey === dateKey;
-
+  document.getElementById('qr-attendance-img')?.replaceChildren();
   try {
-    if (!existingIsSame) {
-      const email = localStorage.getItem('classmanager_email');
-      let createdCode = '';
-      for (let attempt = 0; attempt < 5; attempt++) {
-        const code = makeQrAttendanceCode();
-        try {
-          await qrAttendanceRpc('attendance_qr_create_session', {
-            p_code: code,
-            p_classroom_id: c.id,
-            p_teacher_email: email,
-            p_room_label: `${c.subject || 'วิชา'} (${c.className || 'ห้องเรียน'})`,
-            p_date_key: dateKey,
-            p_roster: buildQrAttendanceRoster(c)
-          });
-          createdCode = code;
-          break;
-        } catch (err) {
-          const isDuplicate = String(err?.code || '') === '23505' || /duplicate key|unique constraint/i.test(String(err?.message || ''));
-          if (!isDuplicate || attempt === 4) throw err;
-        }
-      }
-      activeQrAttendance = { code: createdCode, classId: c.id, dateKey };
-    }
-
-    const link = getQrAttendanceLink(activeQrAttendance.code);
-    const qrImg = document.getElementById('qr-attendance-img');
-    const codeEl = document.getElementById('qr-attendance-code');
-    const linkEl = document.getElementById('qr-attendance-link');
-    if (qrImg) qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=${encodeURIComponent(link)}`;
-    if (codeEl) codeEl.textContent = activeQrAttendance.code;
-    if (linkEl) {
-      linkEl.href = link;
-      linkEl.textContent = link;
-    }
+    const session = await ensureQrAttendanceSession();
+    if (!qrAttendanceContextMatches(session)) return;
+    drawTeacherAttendanceQr(document.getElementById('qr-attendance-img'), getQrAttendanceLink(session.code));
+    renderQrAttendanceList([]);
     startQrAttendancePolling();
   } catch (err) {
-    console.warn('QR attendance create error:', err);
     setQrAttendanceStatus(getQrAttendanceErrorMessage(err, 'สร้าง QR ไม่สำเร็จ'), 'warning');
   }
 }
-
+// Called synchronously from the click, before any network work. The child uses
+// this same-origin bridge to keep attendance updates in the original window.
+function openQrAttendanceTeacher(classId) {
+  const id = classId || swipeClassId;
+  if (!appState.classes.some(c => c.id === id)) { showToast('กรุณาเลือกห้องเรียนก่อน', 'warning'); return; }
+  const tab = window.open('qr-attendance-teacher.html', '_blank');
+  if (id !== swipeClassId || appState.activeWebScreen !== 'checkin') navigateToWebScreen('checkin', id);
+  if (!tab) { void openQrAttendanceModal(); return; }
+  qrAttendanceTabs.set(tab, qrAttendanceContext());
+  // The teacher page requests its session through the bridge after loading.
+}
+window.ClassKruQrTeacher = {
+  async open(tab) {
+    const expected = qrAttendanceTabs.get(tab);
+    if (!expected || !qrAttendanceContextMatches(expected)) throw new Error('ห้องหรือวันที่เปลี่ยนแล้ว กรุณาเปิดจากหน้าครูอีกครั้ง');
+    const session = await ensureQrAttendanceSession();
+    if (!qrAttendanceContextMatches(expected)) throw new Error('ห้องหรือวันที่เปลี่ยนแล้ว');
+    if (!qrAttendanceContextMatches(session)) throw new Error('ห้องหรือวันที่เปลี่ยนแล้ว');
+    startQrAttendancePolling();
+    const c = appState.classes.find(x => x.id === session.classId);
+    return { session, link: getQrAttendanceLink(session.code), subject: c.subject, room: c.className, date: session.dateKey };
+  },
+  snapshot(session) { return readQrAttendanceSnapshot(session); },
+  async close(session) {
+    if (session !== activeQrAttendance) throw new Error('QR นี้เปลี่ยนแล้ว');
+    return closeActiveQrAttendanceSession();
+  }
+};
 function closeQrAttendanceModal() {
   document.getElementById('modal-qr-attendance')?.classList.remove('show');
 }
-
 async function closeActiveQrAttendanceSession() {
-  if (!activeQrAttendance || !activeQrAttendance.code) {
-    closeQrAttendanceModal();
-    return;
-  }
+  const session = activeQrAttendance;
+  if (!session) { closeQrAttendanceModal(); return true; }
+  if (session.email !== localStorage.getItem('classmanager_email')) return false;
   try {
-    await qrAttendanceRpc('attendance_qr_close_session', { p_code: activeQrAttendance.code });
-    setQrAttendanceStatus('ปิด QR แล้ว', 'info');
-    activeQrAttendance = null;
+    await qrAttendanceRpc('attendance_qr_close_session', { p_code: session.code });
+    if (activeQrAttendance === session) activeQrAttendance = null;
     stopQrAttendancePolling();
+    setQrAttendanceStatus('ปิด QR แล้ว', 'info');
     closeQrAttendanceModal();
     showToast('ปิด QR เช็คชื่อแล้ว', 'success');
-  } catch (err) {
-    console.warn('QR attendance close error:', err);
-    showToast('ปิด QR ไม่สำเร็จ', 'error');
-  }
+    return true;
+  } catch (_) { showToast('ปิด QR ไม่สำเร็จ', 'error'); return false; }
 }
-
 async function copyQrAttendanceLink() {
-  if (!activeQrAttendance || !activeQrAttendance.code) return;
-  const link = getQrAttendanceLink(activeQrAttendance.code);
+  if (!activeQrAttendance) return;
   try {
-    await navigator.clipboard.writeText(link);
+    await navigator.clipboard.writeText(getQrAttendanceLink(activeQrAttendance.code));
     showToast('คัดลอกลิงก์ QR แล้ว', 'success');
-  } catch (err) {
-    showToast(link, 'info', 5000);
-  }
+  } catch (_) { showToast('คัดลอกไม่ได้ กรุณาตรวจสอบสิทธิ์คลิปบอร์ด', 'warning'); }
 }
 
 // แก้ไขข้อมูลนักเรียนของการ์ดที่กำลังแสดงอยู่ (หน้าเช็คชื่อมือถือ)
@@ -1300,7 +1346,11 @@ function openAttendanceActivity() {
     console.warn('Unable to sync classroom state before opening activity:', error);
   }
   const params = new URLSearchParams({ classId: swipeClassId, mode: 'teacher' });
-  window.open(`activity-checkin.html?${params.toString()}`, '_blank');
+  const url = `activity-checkin.html?${params.toString()}`;
+  const tab = window.open(url, '_blank');
+  if (!tab) showConfirm('เบราว์เซอร์ปิดกั้นแท็บใหม่ ต้องการเปิดกิจกรรมในแท็บนี้หรือไม่?', () => {
+    window.location.href = url;
+  }, { title: 'เปิดกิจกรรมเช็คชื่อ', okText: 'เปิดกิจกรรม' });
 }
 
 function clearSwipeChecks() {

@@ -169,7 +169,7 @@ function runTool(id) {
   const actions = {
     'checkin': () => navigateToWebScreen('checkin', c.id),
     'checkin-questions': () => { navigateToWebScreen('checkin', c.id); openAttendanceActivity(); },
-    'checkin-qr': () => { navigateToWebScreen('checkin', c.id); openQrAttendanceModal(); },
+    'checkin-qr': () => { openQrAttendanceTeacher(c.id); },
     'scores': () => navigateToWebScreen('scores', c.id),
     'qr-score': () => openQrScoreScanner(c.id),
     'print-qr': () => openStudentQrCards(c.id),
