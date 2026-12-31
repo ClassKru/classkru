@@ -80,13 +80,13 @@ assert.match(context.scoreReportMissingDetail(c, c.scores.items[0]), /--av-bg:/)
 assert.doesNotMatch(context.scoreReportMissingDetail(c, c.scores.items[0]), /นักเรียนหนึ่ง|นักเรียนสอง/);
 assert.match(context.scoreReportMissingDetail(c, c.scores.items[1]), /นักเรียนสอง/);
 assert.match(context.scoreReportMissingDetail(c, c.scores.items[1]), /นักเรียนสาม/);
-assert.match(context.scoreReportMissingDetail(c, c.scores.items[2]), /ยังไม่มีคะแนน<\/span><strong>3<small> คน/);
-assert.match(context.scoreReportMissingDetail(c, c.scores.items[2]), /สถานะนี้อ้างอิงจากการบันทึกคะแนน/);
+assert.match(context.scoreReportMissingDetail(c, c.scores.items[2]), /ยังไม่ส่ง<\/span><strong>3<small> คน/);
+assert.match(context.scoreReportMissingDetail(c, c.scores.items[2]), /งานที่รับแล้วแต่ยังไม่มีคะแนนไม่นับเป็นศูนย์/);
 assert.match(context.scoreReportMissingDetail(c, c.scores.items[2]), /score-report-missing-stats/);
 assert.ok(context.scoreReportStudentChart(c).indexOf('data-student="a"') < context.scoreReportStudentChart(c).indexOf('data-student="b"'));
 const scoreCss = fs.readFileSync(require('node:path').join(__dirname, '../css/07-scores.css'), 'utf8');
 const scoreHtml = fs.readFileSync(require('node:path').join(__dirname, '../index.html'), 'utf8');
-assert.match(scoreHtml, /js\/scores\.js\?v=551/);
+assert.match(scoreHtml, /js\/scores\.js\?v=574/);
 assert.match(scoreCss, /@media \(max-width: 720px\)[\s\S]*?\.score-report-student-cards \{ display: grid;/);
 assert.match(scoreCss, /@media \(max-width: 720px\)[\s\S]*?\.score-report-student-matrix-scroll \{ display: none;/);
 assert.match(scoreCss, /\.score-worktabs \{[^}]*gap: 4px;[^}]*padding: 4px;/);
