@@ -476,3 +476,12 @@ html.eye-care-mode {
   #web-screen-students .student-card-icon-btn .ck-ui-icon { width: 15px; height: 15px; }
   #web-screen-students .student-card-icon-btn > span { display: inline; font-size: 12px; font-weight: 600; }
 }
+
+/* Navigation icons are local SVGs and retain the same size in compact mode. */
+#app-sidebar .nav-item .nav-local-icon,
+#mobile-bottom-nav .nav-local-icon,
+#mobile-more-navigation .nav-local-icon {
+  display: block; width: 22px; height: 22px; flex: 0 0 22px; color: inherit;
+}
+#app-sidebar .nav-item.active .nav-local-icon,
+#app-sidebar .nav-item:is(:hover, :focus-visible) .nav-local-icon { color: var(--primary); }

@@ -116,11 +116,25 @@ function navigationAction(item) {
 }
 
 // Navigation renders before shared-utils.js loads.
+// Local stroke icons are available before shared utilities or remote fonts load.
 function navigationToolIcon(id) {
-  const path = id === 'tools'
-    ? '<path d="m4 20 12-12 4 4L8 24M13 11l4 4M5 3v5m-2.5-2.5h5M18 2v4m-2-2h4"/>'
-    : '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4h-7v-4m7-3v3"/>';
-  return '<svg class="ck-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
+  const paths = {
+    dashboard:'<path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/>',
+    classrooms:'<path d="M3 21V8l9-5 9 5v13H3zM8 21v-7h8v7M8 9h2m4 0h2"/>',
+    timetable:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v5m10-5v5M3 10h18m-14 4h3m4 0h3m-10 4h3"/>',
+    library:'<path d="M3 5c4-1 6 0 9 2 3-2 5-3 9-2v14c-4-1-6 0-9 2-3-2-5-3-9-2zM12 7v14"/>',
+    checkin:'<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M9 3v4m6-4v4m-8 7 3 3 7-7"/>',
+    tools:'<path d="m3 19 13-13 4 4L7 23M13 11l4 4M5 3v5m-2.5-2.5h5M18 2v4m-2-2h4"/>',
+    'qr-score':'<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4h-7v-4m7-3v3"/>',
+    games:'<path d="M8 16c-2 3-5 5-6 4s1-4 4-6M8 16l-2-4 5-2c2-5 6-7 11-8-1 5-3 9-8 11l-2 5z"/><circle cx="16" cy="8" r="2"/>',
+    subscription:'<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M4 6l13-3v3m4 6h-6v5h6"/>',
+    curriculum:'<path d="M4 4h13l3 3v14H4zM16 4v5h4M7 12h9m-9 4h7"/>',
+    help:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2c-2 1-2 2-2 4m0 3h.01"/>',
+    settings:'<path d="m9 3 1-1h4l1 4 3 1 3 3-2 3 1 4-4 2-2 3h-4l-2-3-4-2 1-4-2-3 3-3 3-1z"/><circle cx="12" cy="12" r="3"/>',
+    more:'<path d="M3 6h18M3 12h18M3 18h18"/>',
+    close:'<path d="m6 6 12 12M18 6 6 18"/>'
+  };
+  return '<svg class="ck-ui-icon nav-local-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (paths[id] || paths.more) + '</svg>';
 }
 function navigationButton(item, variant) {
   const label = variant === 'desktop' ? item.label : item.mobileLabel;
@@ -131,7 +145,7 @@ function navigationButton(item, variant) {
     : variant === 'mobile'
       ? `mob-nav-btn ${item.className || ''}`.trim()
       : 'mobile-more-item';
-  return `<button class="${classes}" type="button" data-nav-id="${item.id}" data-screen="${screens}" onclick="${navigationAction(item)}" aria-label="${item.label}" ${title}>${['tools', 'qr-score'].includes(item.id) ? navigationToolIcon(item.id) : `<i class="hgi-stroke ${item.icon}"></i>`}<span>${label}</span></button>`;
+  return `<button class="${classes}" type="button" data-nav-id="${item.id}" data-screen="${screens}" onclick="${navigationAction(item)}" aria-label="${item.label}" ${title}>${navigationToolIcon(item.id)}<span>${label}</span></button>`;
 }
 
 function renderAppNavigation() {
@@ -150,7 +164,7 @@ function renderAppNavigation() {
     const moreItems = APP_NAVIGATION.filter(item => item.moreOrder).sort((a, b) => a.moreOrder - b.moreOrder);
     const moreScreens = moreItems.flatMap(item => item.screens).join(' ');
     mobile.innerHTML = quickItems.map(item => navigationButton(item, 'mobile')).join('')
-      + `<button class="mob-nav-btn mobile-more-nav" type="button" data-nav-id="more" data-screen="${moreScreens}" onclick="openMobileMoreMenu()" aria-label="เมนูเพิ่มเติม" title="เมนูเพิ่มเติม"><i class="hgi-stroke hgi-menu-01"></i><span>เพิ่มเติม</span></button>`;
+      + `<button class="mob-nav-btn mobile-more-nav" type="button" data-nav-id="more" data-screen="${moreScreens}" onclick="openMobileMoreMenu()" aria-label="เมนูเพิ่มเติม" title="เมนูเพิ่มเติม">${navigationToolIcon('more')}<span>เพิ่มเติม</span></button>`;
   }
   if (more) more.innerHTML = APP_NAVIGATION.filter(item => item.moreOrder).sort((a, b) => a.moreOrder - b.moreOrder).map(item => navigationButton(item, 'more')).join('');
   updateNavigationState(appState?.activeWebScreen || 'dashboard');

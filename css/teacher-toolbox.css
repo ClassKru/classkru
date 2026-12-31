@@ -179,3 +179,78 @@ html.eye-care-mode #main-app #web-screen-tools .tb-icon {
     grid-template-columns: minmax(82px, .65fr) minmax(0, 1.35fr);
   }
 }
+
+/* Illustrated tools, with a compact class picker and search toolbar. */
+#main-app #web-screen-tools .teaching-tools-head {
+  position: relative; overflow: hidden; min-height: 132px; display: flex; flex-direction: row; align-items: center; justify-content: flex-start;
+  padding: 20px 24px; margin-bottom: 12px; border: 1px solid var(--studio-line);
+  border-radius: var(--ds-radius-card);
+  background: linear-gradient(110deg, var(--studio-paper) 30%, var(--color-late-bg));
+}
+#main-app #web-screen-tools .teaching-tools-head > div { position: relative; z-index: 1; margin: 0; }
+#main-app #web-screen-tools .teaching-tools-head::after {
+  content: ""; position: absolute; right: 24px; top: 50%; width: 94px; height: 94px;
+  border: 5px solid white; border-radius: 12px; transform: translateY(-50%) rotate(8deg);
+  background: url("../assets/landing-v2/3dab646aec0c885c.jpg") 50% 0% / 300% 300%;
+  box-shadow: var(--sh-md); pointer-events: none;
+}
+#main-app #web-screen-tools .teaching-tools-head h2 { margin: 4px 0; color: var(--studio-ink); }
+#main-app #web-screen-tools .teaching-tools-head p { max-width: 56ch; margin: 0; color: var(--studio-muted); }
+#main-app #web-screen-tools .games-eyebrow { display: inline-flex; align-items: center; gap: 6px; }
+#main-app #web-screen-tools .teaching-tools-context {
+  display: grid; grid-template-columns: minmax(110px, 1fr) minmax(0, 2fr);
+  gap: 12px; padding: 12px 16px; margin-bottom: 12px;
+}
+#main-app #web-screen-tools .teaching-tools-context label { min-width: 0; }
+#main-app #web-screen-tools .tb-workspace { gap: 0; }
+#main-app #web-screen-tools .tb-browse { padding: 16px; }
+#main-app #web-screen-tools .tb-search { max-width: none; margin-bottom: 8px; }
+#main-app #web-screen-tools .tb-categories { gap: 6px; margin-bottom: 16px; }
+#main-app #web-screen-tools .tb-card {
+  padding: 0; overflow: hidden; background: var(--studio-paper);
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+#main-app #web-screen-tools .tb-card:hover { border-color: var(--primary); box-shadow: var(--sh); }
+#main-app #web-screen-tools .tb-card-open {
+  display: flex; flex-direction: column; align-items: stretch; gap: 0;
+  min-height: 0; padding: 0; border-radius: inherit;
+}
+#main-app #web-screen-tools .tb-illustration {
+  display: grid; place-items: center; width: 100%; height: 100px;
+  background: var(--color-present-bg); overflow: hidden;
+}
+#main-app #web-screen-tools .tb-card[data-tb-id="random-group"] .tb-illustration,
+#main-app #web-screen-tools .tb-card[data-tb-id="timer"] .tb-illustration,
+#main-app #web-screen-tools .tb-card[data-tb-id="scores"] .tb-illustration,
+#main-app #web-screen-tools .tb-card[data-tb-id="print-qr"] .tb-illustration { background: var(--color-leave-bg); }
+#main-app #web-screen-tools .tb-card[data-tb-id="countdown"] .tb-illustration,
+#main-app #web-screen-tools .tb-card[data-tb-id="report"] .tb-illustration { background: var(--color-late-bg); }
+#main-app #web-screen-tools .tb-card[data-tb-id="random-number"] .tb-illustration,
+#main-app #web-screen-tools .tb-card[data-tb-id="checkin-questions"] .tb-illustration,
+#main-app #web-screen-tools .tb-card[data-tb-id="qr-score"] .tb-illustration { background: var(--tab-weekly-bg, var(--primary-light)); }
+#main-app #web-screen-tools .tb-art { width: min(160px, 95%); height: 88px; }
+#main-app #web-screen-tools .tb-card-copy { padding: 12px; gap: 4px; }
+#main-app #web-screen-tools .tb-card-copy strong { font-size: 17px; font-weight: 600; }
+#main-app #web-screen-tools .tb-card-copy small { font-size: 14px; }
+@media (max-width: 640px) {
+  #main-app #web-screen-tools .teaching-tools-head { min-height: 100px; padding: 12px; }
+  #main-app #web-screen-tools .teaching-tools-head::after { width: 52px; height: 52px; right: 10px; }
+  #main-app #web-screen-tools .teaching-tools-head > div { max-width: calc(100% - 62px); }
+  #main-app #web-screen-tools .teaching-tools-head p { font-size: 13px; }
+  #main-app #web-screen-tools .teaching-tools-context { padding: 8px; gap: 6px; margin-bottom: 8px; }
+  #main-app #web-screen-tools .tb-browse { padding: 10px; }
+  #main-app #web-screen-tools .tb-illustration { height: 78px; }
+  #main-app #web-screen-tools .tb-art { height: 74px; }
+  #main-app #web-screen-tools .tb-card-copy { padding: 8px; }
+  #main-app #web-screen-tools .tb-card-copy strong { font-size: 15px; }
+  #main-app #web-screen-tools .tb-card-copy small { font-size: 12px; }
+}
+
+#main-app #web-screen-tools :is(.teaching-tools-head p, .tb-card-copy) {
+  word-break: normal; overflow-wrap: normal;
+}
+@media (max-width: 640px) {
+  #main-app #web-screen-tools .teaching-tools-head > div { width: calc(100% - 90px); max-width: calc(100% - 90px); margin: 0; }
+}
+
+#main-app #web-screen-tools .tb-nowrap { white-space: nowrap; }

@@ -1285,7 +1285,14 @@ function setAllSwipePresent() {
 }
 
 function openAttendanceActivity() {
-  if (!swipeClassId) return;
+  if (!appState.classes.some(c => c.id === swipeClassId)) {
+    showToast('กรุณาเลือกห้องเรียนก่อน', 'warning'); return;
+  }
+  // The activity page records responses for today.
+  if (getTodayString(swipeSelectedDate || getNowDate()) !== getTodayString(getNowDate())) {
+    showToast('QR แบบตอบคำถามใช้สำหรับวันนี้ กรุณาเลือกวันที่ปัจจุบัน', 'warning'); return;
+  }
+  if (!isSwipeDateAllowed()) { ensureSwipeDateAllowed(openAttendanceActivity); return; }
   try {
     // หน้ากิจกรรมเปิดเป็นหน้าต่างใหม่ จึงส่ง appState ล่าสุดไปให้ก่อนเปิด
     localStorage.setItem('classkru_mobile_v4', JSON.stringify(appState));

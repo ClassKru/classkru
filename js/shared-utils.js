@@ -764,15 +764,3 @@ function ckUiIcon(name) {
   };
   return paths[name] ? '<svg class="ck-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + paths[name] + '</svg>' : '';
 }
-
-// Account-scoped tool preferences contain tool IDs only.
-function ckToolboxPreferences(next) {
-  try {
-    const account = localStorage.getItem('classmanager_email');
-    if (!account) return { favorites: [], recent: [] };
-    const key = 'classkru-toolbox:' + encodeURIComponent(account.trim().toLowerCase());
-    if (next) localStorage.setItem(key, JSON.stringify(next));
-    const data = JSON.parse(localStorage.getItem(key) || '{}');
-    return { favorites: Array.isArray(data.favorites) ? data.favorites : [], recent: Array.isArray(data.recent) ? data.recent : [] };
-  } catch (_) { return { favorites: [], recent: [] }; }
-}

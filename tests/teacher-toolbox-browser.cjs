@@ -11,11 +11,18 @@ const read = p => fs.readFileSync(path.join(root,p),'utf8');
 const index = read('index.html');
 const section = index.slice(index.indexOf('<div id="web-screen-tools"'), index.indexOf('<!-- MEMBERSHIP -->'));
 const links = [...index.matchAll(/<link rel="stylesheet" href="(css\/[^"]+)">/g)].map(m => '<link rel="stylesheet" href="/'+m[1]+'">').join('');
+const sidebar = index.slice(index.indexOf('<aside class="sidebar" id="app-sidebar">'), index.indexOf('<!-- MAIN CONTENT -->'));
+const nav = '<nav id="mobile-bottom-nav" class="mobile-bottom-nav"></nav><div id="mobile-more-menu" class="modal-overlay"><div id="mobile-more-navigation"></div></div>';
+const qr = index.slice(index.indexOf('  <div class="modal-overlay" id="modal-qr-attendance"'), index.indexOf('  <!-- กรอกคะแนนด้วย QR'));
 const html = '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">'+links+
-  '</head><body><main id="main-app" style="display:block"><div class="app-content">'+section+'</div></main></body></html>';
+  '</head><body><div id="main-app">'+sidebar+'<div class="main-content"><div class="app-content">'+section+'</div></div></div>'+nav+qr+'</body></html>';
 const server = http.createServer((req,res) => {
   const name = decodeURIComponent(new URL(req.url,'http://localhost').pathname).slice(1);
   if (!name) {res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}); return res.end(html);}
+  if (name === 'activity-checkin.html') {
+    const teacher = read(name).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link\b[^>]*href="https?:[^>]*>/gi,'');
+    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}); return res.end(teacher);
+  }
   const file = path.resolve(root,name);
   if (!file.startsWith(root+path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {res.writeHead(404); return res.end();}
   res.writeHead(200,{'Content-Type':name.endsWith('.css') ? 'text/css' : 'application/octet-stream'});
@@ -35,7 +42,7 @@ const server = http.createServer((req,res) => {
           await page.evaluate(() => {
             document.getElementById('web-screen-tools').style.display='block';
             localStorage.setItem('classmanager_email','synthetic@example.test');
-            window.appState={classes:[{id:'a',subject:'คณิตศาสตร์',className:'ป.3/1',academicYear:2569,students:[{id:'s1',name:'ทดสอบ'}]}]};
+            window.appState={activeWebScreen:'tools',classes:[{id:'a',subject:'คณิตศาสตร์',className:'ป.3/1',academicYear:2569,students:[{id:'s1',name:'ทดสอบ'}]}]};
             window.swipeClassId='a'; window.swipeResults={}; window.calls=[];
             window.getClassAcademicYear=c=>c.academicYear; window.getCurrentThaiAcademicYear=()=>2569;
             window.getTodayString=()=> '2026-12-03'; window.showToast=(...args)=>calls.push(['toast',...args]);
@@ -46,6 +53,8 @@ const server = http.createServer((req,res) => {
           });
           const shared=read('js/shared-utils.js');
           await page.addScriptTag({content:shared.slice(shared.indexOf('function ckUiIcon('))});
+          const shell = read('js/shell.js');
+          await page.addScriptTag({content:shell.slice(shell.indexOf('const APP_NAVIGATION ='),shell.indexOf('const EYE_CARE_STORAGE_KEY'))});
           await page.addScriptTag({content:read('js/tools.js')});
           await page.evaluate(()=>renderTeachingToolsPage());
           await page.evaluate(async () => {
@@ -53,11 +62,31 @@ const server = http.createServer((req,res) => {
             await Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity)
               .map(a => a.finished.catch(() => {})));
           });
-          assert.equal(await page.locator('.tb-card').count(),12);
+          for (const selector of ['#desktop-navigation [data-nav-id]', '#mobile-bottom-nav [data-nav-id]', '#mobile-more-navigation [data-nav-id]']) {
+            const buttons = page.locator(selector);
+            assert.ok(await buttons.count());
+            for (const button of await buttons.all()) {
+              assert.equal(await button.locator('svg path, svg rect, svg circle').count() > 0, true, 'local navigation art');
+              assert.equal(await button.locator('i').count(), 0, 'no icon font dependency');
+            }
+          }
+          assert.equal(await page.locator('#modal-qr-attendance svg').count(), 4);
+          assert.ok(await page.locator('#modal-qr-attendance [aria-label="ปิดหน้าต่าง QR"]').count());
+          if (width <= 640) {
+            const hero = await page.locator('.teaching-tools-head').evaluate(el => {
+              const box=el.getBoundingClientRect(), copy=el.firstElementChild.getBoundingClientRect();
+              const art=getComputedStyle(el,'::after');
+              return {copyRight:copy.right, artLeft:box.right-parseFloat(art.right)-parseFloat(art.width)-10,
+                copyWidth:copy.width, heroWidth:box.width, maxWidth:getComputedStyle(el.firstElementChild).maxWidth,
+                padding:getComputedStyle(el).padding, justify:getComputedStyle(el).justifyContent};
+            });
+            assert.ok(hero.copyRight <= hero.artLeft, 'hero copy clears illustration: '+JSON.stringify(hero));
+          }
+          assert.equal(await page.locator('.tb-card').count(),13);
           const layout = await page.locator('#teaching-tools-grid').evaluate(el => ({
             columns: getComputedStyle(el).gridTemplateColumns.split(' ').length,
             firstTop: el.querySelector('.tb-card').getBoundingClientRect().top,
-            tints: [...el.querySelectorAll('.tb-icon')].map(x => getComputedStyle(x).backgroundColor)
+            tints: [...el.querySelectorAll('.tb-illustration')].map(x => getComputedStyle(x).backgroundColor)
           }));
           assert.equal(layout.columns, width >= 1400 ? 5 : width > 1000 ? 4 : width > 640 ? 3 : 2);
           assert.ok(new Set(layout.tints).size >= 3, 'distinct category tints');
@@ -69,11 +98,12 @@ const server = http.createServer((req,res) => {
           if (process.env.TOOLBOX_SCREENSHOTS) {
             fs.mkdirSync(process.env.TOOLBOX_SCREENSHOTS,{recursive:true});
             await page.screenshot({path:path.join(process.env.TOOLBOX_SCREENSHOTS,engine+'-'+width+'.png'),fullPage:true});
+            if (width === 1440) await page.locator('#app-sidebar').screenshot({path:path.join(process.env.TOOLBOX_SCREENSHOTS,engine+'-sidebar.png')});
           }
-          await page.locator('[data-tb-star="timer"]').click();
-          assert.equal(await page.locator('[data-tb-star="timer"]').getAttribute('aria-pressed'),'true');
+          assert.equal(await page.locator('[data-tb-star]').count(),0);
+          assert.equal(await page.locator('.tb-art').count(),13);
           await page.locator('[data-tb-category="checking"]').click();
-          assert.equal(await page.locator('.tb-card').count(),4);
+          assert.equal(await page.locator('.tb-card').count(),5);
           await page.locator('[data-tb-open="scores"]').last().click();
           assert.deepEqual(await page.evaluate(()=>calls[0]),['navigate','scores','a']);
           await page.locator('[data-tb-category="all"]').click();
@@ -91,6 +121,13 @@ const server = http.createServer((req,res) => {
           }
           assert.deepEqual(errors,[]);
           assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+          const teacher = await browser.newPage({viewport:{width,height:850}});
+          await teacher.route('**/*', r => new URL(r.request().url()).hostname === '127.0.0.1' ? r.continue() : r.abort());
+          await teacher.goto('http://127.0.0.1:'+server.address().port+'/activity-checkin.html');
+          await teacher.locator('#teacher-view').evaluate(el=>el.classList.remove('hidden'));
+          assert.equal(await teacher.locator('#teacher-view svg.ck-ui-icon').count(),4);
+          assert.equal(await teacher.locator('#teacher-view i.hgi-stroke').count(),0);
+          await teacher.close();
           await page.close();
           console.log(engine,width,'passed');
         }
