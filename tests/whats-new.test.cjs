@@ -23,6 +23,56 @@ test('New Year greeting follows inclusive Bangkok calendar dates', () => {
   ]) assert.equal(period(new Date(instant)), expected, instant);
 });
 
+test('weekly display uses elapsed time per account across years and versions', () => {
+  let now = 0;
+  const storage = new Map([['classkru_whats_new_seen:old:teacher-b', '1']]);
+  const localStorage = {
+    getItem: key => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, value)
+  };
+  const Clock = class extends Date { static now() { return now; } };
+  const sandbox = context({ Date: Clock, localStorage });
+  const source = fs.readFileSync('js/whats-new.js', 'utf8');
+  // Expose the actual scheduling helpers only inside this test's VM.
+  vm.runInContext(source.replace('  Object.assign(window,',
+    '  window.scheduleTest = { markShown, wasShownWithinWeek };\n  Object.assign(window,'), sandbox);
+  const { markShown, wasShownWithinWeek } = sandbox.window.scheduleTest;
+  const week = 7 * 24 * 60 * 60 * 1000;
+  assert.equal(wasShownWithinWeek('teacher-a'), false);
+  markShown('teacher-a');
+  assert.equal(storage.get('classkru_whats_new_last_shown:teacher-a'), '0');
+  assert.equal(wasShownWithinWeek('teacher-a'), true);
+  assert.equal(wasShownWithinWeek('teacher-b'), false, 'legacy version keys have no timestamp');
+  now = week - 1;
+  assert.equal(wasShownWithinWeek('teacher-a'), true);
+  now = week;
+  assert.equal(wasShownWithinWeek('teacher-a'), false);
+  now = Date.parse('2026-12-31T23:59:00Z');
+  markShown('teacher-a');
+  now += 2 * 60 * 1000;
+  assert.equal(wasShownWithinWeek('teacher-a'), true, 'year rollover does not reset the interval');
+  assert.equal(wasShownWithinWeek('teacher-b'), false);
+});
+
+test('weekly display tolerates unavailable storage and invalid timestamps', () => {
+  let stored = 'not-a-timestamp';
+  let unavailable = false;
+  const localStorage = {
+    getItem() { if (unavailable) throw Error('unavailable'); return stored; },
+    setItem() { if (unavailable) throw Error('unavailable'); }
+  };
+  const sandbox = context({ Date: class extends Date { static now() { return 1000; } }, localStorage });
+  const source = fs.readFileSync('js/whats-new.js', 'utf8');
+  vm.runInContext(source.replace('  Object.assign(window,',
+    '  window.scheduleTest = { markShown, wasShownWithinWeek };\n  Object.assign(window,'), sandbox);
+  const { markShown, wasShownWithinWeek } = sandbox.window.scheduleTest;
+  for (stored of ['', 'NaN', '-1', '999999999999']) assert.equal(wasShownWithinWeek('teacher'), false);
+  unavailable = true;
+  markShown('teacher');
+  assert.equal(wasShownWithinWeek('teacher'), true);
+  assert.equal(wasShownWithinWeek('another'), false);
+});
+
 test('feedback binds account, omits hash when specified and verifies an uncertain retry', async () => {
   const writes = [];
   let user = { id: 'teacher-a' }, existing = null;
