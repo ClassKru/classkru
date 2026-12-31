@@ -27,7 +27,7 @@ const server = http.createServer((req,res) => {
     for (const engine of ['firefox','webkit']) {
       const browser = await engines[engine].launch({headless:true});
       try {
-        for (const width of [1440,390,320]) {
+        for (const width of [1440,1100,820,390,320]) {
           const page = await browser.newPage({viewport:{width,height:850}});
           const errors = []; page.on('pageerror',e=>errors.push(e.message));
           await page.route('**/*', r => new URL(r.request().url()).hostname === '127.0.0.1' ? r.continue() : r.abort());
@@ -48,7 +48,28 @@ const server = http.createServer((req,res) => {
           await page.addScriptTag({content:shared.slice(shared.indexOf('function ckUiIcon('))});
           await page.addScriptTag({content:read('js/tools.js')});
           await page.evaluate(()=>renderTeachingToolsPage());
+          await page.evaluate(async () => {
+            await document.fonts.ready;
+            await Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity)
+              .map(a => a.finished.catch(() => {})));
+          });
           assert.equal(await page.locator('.tb-card').count(),12);
+          const layout = await page.locator('#teaching-tools-grid').evaluate(el => ({
+            columns: getComputedStyle(el).gridTemplateColumns.split(' ').length,
+            firstTop: el.querySelector('.tb-card').getBoundingClientRect().top,
+            tints: [...el.querySelectorAll('.tb-icon')].map(x => getComputedStyle(x).backgroundColor)
+          }));
+          assert.equal(layout.columns, width >= 1400 ? 5 : width > 1000 ? 4 : width > 640 ? 3 : 2);
+          assert.ok(new Set(layout.tints).size >= 3, 'distinct category tints');
+          const viewport = await page.evaluate(() => ({inner:innerWidth, client:document.documentElement.clientWidth,
+            scroll:document.documentElement.scrollWidth, x:scrollX}));
+          assert.equal(viewport.inner, width, JSON.stringify(viewport));
+          assert.ok(viewport.scroll <= width + 1 && viewport.x === 0, JSON.stringify(viewport));
+          assert.ok(layout.firstTop < (width <= 640 ? 600 : 850), 'first tools should appear above the fold: ' + width + ' at ' + layout.firstTop);
+          if (process.env.TOOLBOX_SCREENSHOTS) {
+            fs.mkdirSync(process.env.TOOLBOX_SCREENSHOTS,{recursive:true});
+            await page.screenshot({path:path.join(process.env.TOOLBOX_SCREENSHOTS,engine+'-'+width+'.png'),fullPage:true});
+          }
           await page.locator('[data-tb-star="timer"]').click();
           assert.equal(await page.locator('[data-tb-star="timer"]').getAttribute('aria-pressed'),'true');
           await page.locator('[data-tb-category="checking"]').click();
@@ -70,10 +91,6 @@ const server = http.createServer((req,res) => {
           }
           assert.deepEqual(errors,[]);
           assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-          if (process.env.TOOLBOX_SCREENSHOTS) {
-            fs.mkdirSync(process.env.TOOLBOX_SCREENSHOTS,{recursive:true});
-            await page.screenshot({path:path.join(process.env.TOOLBOX_SCREENSHOTS,engine+'-'+width+'.png'),fullPage:true});
-          }
           await page.close();
           console.log(engine,width,'passed');
         }

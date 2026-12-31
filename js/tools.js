@@ -55,7 +55,7 @@ function teachingToolCardsHtml() {
     (!q || (t.name + ' ' + t.desc).toLocaleLowerCase('th').includes(q)));
   return items.length ? items.map(t => {
     const favorite = prefs.favorites.includes(t.id);
-    return `<article class="tb-card">
+    return `<article class="tb-card" data-tb-kind="${t.category}" data-tb-id="${t.id}">
       <button type="button" class="tb-card-open" data-tb-open="${t.id}">
         <span class="tb-icon">${toolboxIcon(t.icon)}</span><span class="tb-card-copy"><strong>${t.name}</strong><small>${t.desc}</small></span>
       </button>
@@ -106,8 +106,8 @@ function renderTeachingToolsPage() {
   const years = [...new Set(classes.map(getClassAcademicYear))].sort((a, b) => b - a);
   if (teachingToolsYear === null || !years.includes(Number(teachingToolsYear)) || (current && getClassAcademicYear(current) !== Number(teachingToolsYear)))
     teachingToolsYear = String(current ? getClassAcademicYear(current) : years[0] || getCurrentThaiAcademicYear());
-  yearSelect.innerHTML = years.length ? years.map(y => `<option value="${y}">ปีการศึกษา ${y}</option>`).join('')
-    : `<option value="${teachingToolsYear}">ปีการศึกษา ${teachingToolsYear}</option>`;
+  yearSelect.innerHTML = years.length ? years.map(y => `<option value="${y}">${y}</option>`).join('')
+    : `<option value="${teachingToolsYear}">${teachingToolsYear}</option>`;
   yearSelect.value = teachingToolsYear;
   const available = classes.filter(c => getClassAcademicYear(c) === Number(teachingToolsYear));
   if (!available.some(c => c.id === swipeClassId)) swipeClassId = available[0]?.id || null;

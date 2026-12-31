@@ -44,7 +44,7 @@
 }
 #main-app #web-screen-tools .tb-categories { margin-bottom: var(--ds-space-4); }
 #main-app #web-screen-tools #teaching-tools-grid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: var(--ds-space-3);
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ds-space-3);
 }
 #main-app #web-screen-tools .tb-card {
   display: flex; align-items: center; min-width: 0; border: 1px solid var(--studio-line);
@@ -73,13 +73,109 @@
   top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right));
   z-index: 3; width: 48px; height: 48px; display: grid; place-items: center;
 }
-:is(.tl-close,.rn-close) #web-screen-tools .ck-ui-icon, #app-sidebar .ck-ui-icon, #mobile-bottom-nav .ck-ui-icon, #mobile-more-navigation .ck-ui-icon,
-.tools-hub-sheet .ck-ui-icon, .tl-stage-actions .ck-ui-icon, :is(.tl-close,.rn-close) .ck-ui-icon { width: 24px; height: 24px; }
+:is(.tl-close,.rn-close) .ck-ui-icon { width: 24px; height: 24px; }
 .tl-stage-actions { top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); }
 @media (max-width: 640px) {
   #main-app #web-screen-tools :is(.tb-quick, .tb-browse) { padding: var(--ds-space-4); }
   #main-app #web-screen-tools .tb-quick { grid-template-columns: 1fr; gap: var(--ds-space-4); }
-  #main-app #web-screen-tools #teaching-tools-grid { grid-template-columns: 1fr; }
+  #main-app #web-screen-tools #teaching-tools-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #main-app #web-screen-tools #toolbox-search { font-size: 16px; }
   #main-app #web-screen-tools .tb-star { width: 44px; height: 44px; }
+}
+
+/* Keep actions visible in a compact grid at each workspace width. */
+#main-app #web-screen-tools .tb-card {
+  position: relative; align-items: stretch; padding: 8px;
+}
+#main-app #web-screen-tools .tb-card-open {
+  flex-direction: column; align-items: flex-start; justify-content: flex-start;
+  gap: 8px; min-height: 100px; padding: 6px; width: 100%;
+}
+#main-app #web-screen-tools .tb-card-copy { width: 100%; overflow-wrap: anywhere; }
+#main-app #web-screen-tools .tb-card-copy strong { line-height: 1.35; }
+#main-app #web-screen-tools .tb-card-copy small { line-height: 1.4; }
+#main-app #web-screen-tools .tb-icon {
+  width: 38px; height: 38px; background: var(--tb-tint, var(--studio-line));
+  color: var(--tb-ink, var(--studio-ink));
+}
+#main-app #web-screen-tools .tb-star {
+  position: absolute; top: 6px; right: 6px; width: 36px; height: 36px;
+}
+#main-app #web-screen-tools .tb-card[data-tb-kind="classroom"] {
+  --tb-tint: var(--color-present-bg, var(--primary-light)); --tb-ink: var(--primary);
+}
+#main-app #web-screen-tools .tb-card[data-tb-kind="checking"] {
+  --tb-tint: var(--color-late-bg, var(--primary-light)); --tb-ink: var(--color-late-text, var(--primary-deep));
+}
+#main-app #web-screen-tools .tb-card[data-tb-kind="printing"] {
+  --tb-tint: var(--tab-weekly-bg, var(--primary-light)); --tb-ink: var(--tab-weekly-accent, var(--primary-deep));
+}
+#main-app #web-screen-tools .tb-card[data-tb-kind="reports"] {
+  --tb-tint: var(--tab-term-bg, var(--primary-light)); --tb-ink: var(--tab-term-accent, var(--primary-deep));
+}
+#main-app #web-screen-tools .tb-card[data-tb-id="random-group"],
+#main-app #web-screen-tools .tb-card[data-tb-id="timer"] {
+  --tb-tint: var(--tab-weekly-bg, var(--primary-light)); --tb-ink: var(--tab-weekly-accent, var(--primary-deep));
+}
+#main-app #web-screen-tools .tb-card[data-tb-id="countdown"],
+#main-app #web-screen-tools .tb-card[data-tb-id="random-number"] {
+  --tb-tint: var(--color-late-bg, var(--primary-light)); --tb-ink: var(--color-late-text, var(--primary-deep));
+}
+@media (min-width: 1400px) {
+  #main-app #web-screen-tools #teaching-tools-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@media (min-width: 641px) and (max-width: 1000px) {
+  #main-app #web-screen-tools #teaching-tools-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  #main-app #web-screen-tools .teaching-tools-head { padding: 12px 16px; margin-bottom: 8px; }
+  #main-app #web-screen-tools .teaching-tools-head p { font-size: 13px; }
+  #main-app #web-screen-tools .teaching-tools-context {
+    display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+    gap: 8px; padding: 10px 12px; margin-bottom: 8px;
+  }
+  #main-app #web-screen-tools .teaching-tools-context label { min-width: 0; gap: 3px; }
+  #main-app #web-screen-tools .teaching-tools-context select { min-width: 0; padding-inline: 6px; font-size: 16px; }
+  #main-app #web-screen-tools .tb-workspace { gap: 8px; }
+  #main-app #web-screen-tools :is(.tb-quick, .tb-browse) { padding: 10px 12px; }
+  #main-app #web-screen-tools .tb-quick { grid-template-columns: 1fr 1fr; gap: 8px; }
+  #main-app #web-screen-tools .tb-quick h3,
+  #main-app #web-screen-tools .tb-browse h3 { font-size: 15px; margin-bottom: 5px; }
+  #main-app #web-screen-tools .tb-muted { font-size: 12px; }
+  #main-app #web-screen-tools :is(.tb-chips,.tb-categories) { gap: 4px; }
+  #main-app #web-screen-tools :is(.tb-chip,.tb-categories button) { min-height: 36px; padding: 4px 9px; font-size: 13px; }
+  #main-app #web-screen-tools .tb-search { gap: 3px; margin-bottom: 6px; }
+  #main-app #web-screen-tools #toolbox-search { min-height: 40px; padding: 6px 10px; }
+  #main-app #web-screen-tools .tb-categories { margin-bottom: 8px; }
+  #main-app #web-screen-tools #teaching-tools-grid { gap: 8px; }
+  #main-app #web-screen-tools .tb-card-open { min-height: 92px; gap: 5px; padding: 4px; }
+  #main-app #web-screen-tools .tb-card-copy strong { font-size: 15px; }
+  #main-app #web-screen-tools .tb-card-copy small { font-size: 12px; }
+  #main-app #web-screen-tools .tb-star { width: 36px; height: 36px; }
+}
+
+#main-app #web-screen-tools .tb-quick > div { min-width: 0; }
+@media (max-width: 640px) {
+  #main-app #web-screen-tools .tb-chips {
+    flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px;
+    scrollbar-width: thin; overscroll-behavior-inline: contain;
+  }
+  #main-app #web-screen-tools .tb-chip { flex: none; white-space: nowrap; }
+  #main-app #web-screen-tools .tb-muted { display: block; line-height: 1.4; }
+}
+html.dark-mode #main-app #web-screen-tools .tb-icon,
+html.eye-care-mode #main-app #web-screen-tools .tb-icon {
+  background: color-mix(in srgb, var(--tb-tint) 20%, var(--studio-paper));
+  color: var(--studio-ink);
+}
+@media (min-width: 641px) {
+  #main-app #web-screen-tools .teaching-tools-context {
+    display: grid; grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr);
+  }
+  #main-app #web-screen-tools .teaching-tools-context label { min-width: 0; }
+}
+@media (max-width: 360px) {
+  #main-app #web-screen-tools .teaching-tools-context {
+    grid-template-columns: minmax(82px, .65fr) minmax(0, 1.35fr);
+  }
 }
