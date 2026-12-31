@@ -195,7 +195,7 @@
     };
     message.addEventListener('input', () => { status.textContent = ''; update(); });
     el.querySelector('.ck-wn-close').addEventListener('click', () => closeDialog());
-    el.querySelector('.ck-wn-skip').addEventListener('click', () => { markShown(id); closeDialog(); });
+    el.querySelector('.ck-wn-skip').addEventListener('click', () => closeDialog());
     el.addEventListener('cancel', event => { event.preventDefault(); closeDialog(); });
     form.addEventListener('submit', async event => {
       event.preventDefault();

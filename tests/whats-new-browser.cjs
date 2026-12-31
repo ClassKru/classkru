@@ -147,13 +147,28 @@ async function run() {
             await page.evaluate(value => window.__setFixtureNow(value), firstShown + 7 * 86400000);
             await page.reload({ waitUntil: 'domcontentloaded' });
             await modal.waitFor();
+            const displayedAt = firstShown + 7 * 86400000;
+            await page.evaluate(value => window.__setFixtureNow(value), displayedAt + 2 * 86400000);
             await modal.getByRole('button', { name: 'ปิดการแจ้งเตือนสัปดาห์นี้' }).click();
             await modal.waitFor({ state: 'detached' });
+            const shownKey = 'classkru_whats_new_last_shown:11111111-1111-4111-8111-111111111111';
+            assert.equal(await page.evaluate(key => localStorage.getItem(key), shownKey), String(displayedAt),
+              'delayed dismissal must not change the display timestamp');
             await page.reload({ waitUntil: 'domcontentloaded' });
             await page.locator('#main-app').waitFor({ state: 'visible' });
             await page.waitForTimeout(1200);
             assert.equal(await modal.count(), 0, 'weekly dismissal does not send or reopen');
             assert.equal(await page.evaluate(() => window.__fixtureWrites.length), 0);
+            await page.evaluate(value => window.__setFixtureNow(value), displayedAt + 7 * 86400000 - 1);
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            await page.locator('#main-app').waitFor({ state: 'visible' });
+            await page.waitForTimeout(1200);
+            assert.equal(await modal.count(), 0, 'still quiet just before seven days from display');
+            await page.evaluate(value => window.__setFixtureNow(value), displayedAt + 7 * 86400000);
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            await modal.waitFor();
+            await modal.getByRole('button', { name: 'ปิดข่าวอัปเดต' }).click();
+            await modal.waitFor({ state: 'detached' });
           }
           // A restored session without a recent display also gets the notice.
           await page.evaluate(() => {
