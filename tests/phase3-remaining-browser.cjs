@@ -119,7 +119,7 @@ async function checkLayout(page, id, width) {
   const result = await page.evaluate(({id,width}) => {
     const root = document.getElementById('web-screen-' + id);
     const text = root.querySelector('h2,h3,.card-title,.m-tt-page-head,.settings-section-title,.tool-name');
-    const icon = document.querySelector('#desktop-navigation i');
+    const icon = document.querySelector('#desktop-navigation svg.nav-local-icon');
     const content = document.querySelector('.app-content').getBoundingClientRect();
     const art = root.querySelector('.teaching-tools-head,.games-hero');
     const frames = art ? ['::before','::after'].map(p => {
@@ -129,15 +129,15 @@ async function checkLayout(page, id, width) {
     const subjectLabels = id === 'curriculum' ? [...root.querySelectorAll('.curriculum-subject-copy :is(strong,small)')]
       .map(el => ({width:el.clientWidth, scroll:el.scrollWidth, whiteSpace:getComputedStyle(el).whiteSpace})) : [];
     return {overflow:document.documentElement.scrollWidth, width, contentWidth:content.width,
-      font:text && getComputedStyle(text).fontFamily, icon:getComputedStyle(icon).fontFamily,
+      font:text && getComputedStyle(text).fontFamily, icon:icon && parseFloat(getComputedStyle(icon).width),
       thai:[...document.fonts].some(f => f.family === 'PhaseThai' && f.status === 'loaded'),frames,subjectLabels};
   }, {id,width});
   assert.equal(result.overflow,width,id + ' document overflow at ' + width);
   assert(result.contentWidth > 200, id + ' content width');
   assert.match(result.font,/PhaseDM/,id + ' text font');
-  assert.match(result.icon,/hgi-stroke-rounded/,'icon font');
+  assert(result.icon > 0,'local navigation icon');
   assert(result.thai,'Thai font loaded');
-  if (result.frames.length) assert(result.frames.every(w => width > 1100 ? w > 0 : w === 0), id + ' artwork breakpoint');
+  if (result.frames.length) assert(result.frames.every(w => w === 0), id + ' title has no artwork');
   for (const label of result.subjectLabels) {
     assert(label.width > 0 && label.scroll <= label.width + 1 && label.whiteSpace === 'normal', 'Readable curriculum subject labels');
   }
@@ -186,7 +186,7 @@ async function checkLayout(page, id, width) {
       assert((await page.evaluate(() => fixture.actions)).some(a => a.startsWith('openPeriodModal:')));
       await page.evaluate(() => navigateToWebScreen('tools'));
       await page.locator('#teaching-tools-class').selectOption('c2');
-      await page.locator('.tool-card').first().click();
+      await page.locator('.tb-card-open').first().click();
       assert((await page.evaluate(() => fixture.actions)).some(a => a.startsWith('runTool:')));
       await page.evaluate(() => navigateToWebScreen('games'));
       await page.locator('[data-game-filter="subject"][data-game-value="math"]').click();

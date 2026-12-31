@@ -12,7 +12,6 @@ const TEACHING_TOOLS = [
 
 let teachingToolsYear = null;
 let teachingToolsCategory = 'all';
-let teachingToolsSearch = '';
 
 const TOOLBOX_SHORTCUTS = [
   { id:'checkin', name:'เช็คชื่อปกติ', desc:'เปิดเช็คชื่อห้องที่เลือก', category:'checking', icon:'check' },
@@ -74,15 +73,13 @@ function toolboxArt(id) {
     (shapes[id] || shapes.report) + '</g></svg>';
 }
 function teachingToolCardsHtml() {
-  const q = teachingToolsSearch.trim().toLocaleLowerCase('th');
   const items = toolboxItems().filter(t =>
-    (teachingToolsCategory === 'all' || t.category === teachingToolsCategory) &&
-    (!q || (t.name + ' ' + t.desc).toLocaleLowerCase('th').includes(q)));
+    teachingToolsCategory === 'all' || t.category === teachingToolsCategory);
   return items.length ? items.map(t => `<article class="tb-card" data-tb-kind="${t.category}" data-tb-id="${t.id}">
       <button type="button" class="tb-card-open" data-tb-open="${t.id}">
         <span class="tb-illustration">${toolboxArt(t.id)}</span>
         <span class="tb-card-copy"><strong>${t.id === 'checkin-questions' ? 'เช็คชื่อ QR แบบตอบ<span class="tb-nowrap">คำถาม</span>' : t.name}</strong><small>${t.desc}</small></span>
-      </button></article>`).join('') : '<p class="tb-empty">ไม่พบเครื่องมือที่ตรงกัน ลองเปลี่ยนคำค้นหา</p>';
+      </button></article>`).join('') : '<p class="tb-empty">ไม่พบเครื่องมือในหมวดนี้</p>';
 }
 function renderToolboxCards() {
   const grid = document.getElementById('teaching-tools-grid');
@@ -102,7 +99,6 @@ function bindToolbox() {
       renderToolboxCards();
     }
   });
-  root.querySelector('#toolbox-search')?.addEventListener('input', e => { teachingToolsSearch = e.target.value; renderToolboxCards(); });
 }
 function renderTeachingToolsPage() {
   const yearSelect = document.getElementById('teaching-tools-year');

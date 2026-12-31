@@ -41,7 +41,8 @@
   <link rel="stylesheet" href="classkru%20ai%20chat/frontend/css/19-classkru-ai-model-selector.css?v=568">
   <link rel="stylesheet" href="css/login.css?v=568">
   <link rel="stylesheet" href="css/16-sidebar-redesign.css?v=576">
-  <link rel="stylesheet" href="css/teacher-toolbox.css?v=576">
+  <link rel="stylesheet" href="css/teacher-toolbox.css?v=577">
+  <link rel="stylesheet" href="css/compact-headers.css?v=577">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -588,17 +589,13 @@
 
         <!-- TEACHING TOOLS -->
         <div id="web-screen-tools" class="fade-in" style="display:none;">
-          <section class="card teaching-tools-head">
-            <div><span class="games-eyebrow"><svg class="ck-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="m8 13 3 3 6-7"/></svg> เครื่องมือหน้าชั้นเรียน</span><h2>กล่องเครื่องมือครู</h2><p>เลือกห้องสำหรับเครื่องมือที่ใช้รายชื่อนักเรียน</p></div>
-          </section>
+          <section class="card teaching-tools-head compact-page-title"><h2 class="card-title">กล่องเครื่องมือครู</h2></section>
           <section class="card teaching-tools-context" aria-label="เลือกห้องเรียนสำหรับกล่องเครื่องมือครู">
             <label><span>ปีการศึกษา</span><select id="teaching-tools-year" class="form-control" onchange="setTeachingToolsYear(this.value)"></select></label>
             <label><span>ห้องเรียน</span><select id="teaching-tools-class" class="form-control" onchange="setTeachingToolsClass(this.value)"></select></label>
           </section>
           <section class="tb-workspace" aria-label="เครื่องมือครู">
             <div class="tb-browse">
-              <h3>เครื่องมือทั้งหมด</h3>
-              <label class="tb-search"><span>ค้นหาเครื่องมือ</span><input id="toolbox-search" type="search" placeholder="เช่น เช็คชื่อ หรือ สุ่ม"></label>
               <div class="tb-categories" role="group" aria-label="หมวดเครื่องมือ">
                 <button type="button" data-tb-category="all" aria-pressed="true">ทั้งหมด</button>
                 <button type="button" data-tb-category="classroom" aria-pressed="false">กิจกรรมหน้าชั้น</button>
@@ -606,7 +603,7 @@
                 <button type="button" data-tb-category="printing" aria-pressed="false">พิมพ์</button>
                 <button type="button" data-tb-category="reports" aria-pressed="false">รายงาน</button>
               </div>
-              <div id="teaching-tools-grid" class="tools-grid"></div>
+              <div id="teaching-tools-grid" class="tools-grid" role="group" aria-label="เครื่องมือทั้งหมด"></div>
             </div>
           </section>
         </div>
@@ -627,14 +624,7 @@
 
         <!-- SETTINGS -->
         <div id="web-screen-games" class="fade-in" style="display:none;">
-          <section class="games-hero card">
-            <span class="games-hero-icon" aria-hidden="true"><i class="hgi-stroke hgi-rocket-01"></i></span>
-            <div class="games-hero-copy">
-              <span class="games-eyebrow">พื้นที่กิจกรรมสำหรับชั้นเรียน</span>
-              <h2>เกมการศึกษา</h2>
-              <p>เลือกวิชาและระดับชั้น แล้วเริ่มเกมที่เหมาะกับนักเรียนได้ทันที</p>
-            </div>
-          </section>
+          <section class="games-hero card compact-page-title"><h2 class="card-title">เกมการศึกษา</h2></section>
 
           <section class="games-filter games-filter-bar card" aria-label="ตัวกรองเกมการศึกษา">
             <div class="games-filter-heading"><h3>ค้นหาเกม</h3><span class="games-filter-count" id="games-filter-count">6 เกม</span></div>
@@ -1627,7 +1617,7 @@
   <script defer src="js/curriculum-guidance-2559.js?v=568"></script>
   <script defer src="js/curriculum-catalog.js?v=568"></script>
   <script defer src="js/worksheet-layout.js?v=568"></script>
-  <script defer src="js/content-library.js?v=568"></script>
+  <script defer src="js/content-library.js?v=577"></script>
   <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-analytics.js?v=2"></script>
   <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-actions.js?v=573"></script>
   <script defer src="classkru%20ai%20chat/frontend/js/classkru-ai-panel.js?v=573"></script>
@@ -1638,7 +1628,7 @@
   <script defer src="js/scores.js?v=573"></script>
   <script defer src="js/pp5.js?v=568"></script>
   <script defer src="js/qr-scores.js?v=568"></script>
-  <script defer src="js/tools.js?v=576"></script>
+  <script defer src="js/tools.js?v=577"></script>
   <script defer src="js/games.js?v=568"></script>
   <script defer src="js/media-studio.js?v=568"></script>
   <script defer src="js/shared-utils.js?v=576"></script>

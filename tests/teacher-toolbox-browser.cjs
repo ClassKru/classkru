@@ -72,16 +72,8 @@ const server = http.createServer((req,res) => {
           }
           assert.equal(await page.locator('#modal-qr-attendance svg').count(), 4);
           assert.ok(await page.locator('#modal-qr-attendance [aria-label="ปิดหน้าต่าง QR"]').count());
-          if (width <= 640) {
-            const hero = await page.locator('.teaching-tools-head').evaluate(el => {
-              const box=el.getBoundingClientRect(), copy=el.firstElementChild.getBoundingClientRect();
-              const art=getComputedStyle(el,'::after');
-              return {copyRight:copy.right, artLeft:box.right-parseFloat(art.right)-parseFloat(art.width)-10,
-                copyWidth:copy.width, heroWidth:box.width, maxWidth:getComputedStyle(el.firstElementChild).maxWidth,
-                padding:getComputedStyle(el).padding, justify:getComputedStyle(el).justifyContent};
-            });
-            assert.ok(hero.copyRight <= hero.artLeft, 'hero copy clears illustration: '+JSON.stringify(hero));
-          }
+          assert.equal(await page.locator('#toolbox-search,.tb-search').count(),0);
+          assert.equal(await page.locator('.tb-browse > h3').count(),0);
           assert.equal(await page.locator('.tb-card').count(),13);
           const layout = await page.locator('#teaching-tools-grid').evaluate(el => ({
             columns: getComputedStyle(el).gridTemplateColumns.split(' ').length,
@@ -107,9 +99,6 @@ const server = http.createServer((req,res) => {
           await page.locator('[data-tb-open="scores"]').last().click();
           assert.deepEqual(await page.evaluate(()=>calls[0]),['navigate','scores','a']);
           await page.locator('[data-tb-category="all"]').click();
-          await page.locator('#toolbox-search').fill('จับเวลา');
-          assert.equal(await page.locator('.tb-card').count(),1);
-          await page.locator('#toolbox-search').fill('');
           for (const [id,overlay] of [['random-name','random-name-overlay'],['random-group','tool-group-overlay'],['timer','tool-timer-overlay'],['countdown','tool-countdown-overlay'],['random-number','tool-number-overlay']]) {
             await page.locator('[data-tb-open="'+id+'"]').last().click();
             const close=page.locator('#'+overlay+' :is(.tl-close,.rn-close)');
