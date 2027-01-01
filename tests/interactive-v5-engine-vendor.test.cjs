@@ -68,6 +68,7 @@ test('Vercel function configuration includes only the generated Three.js output 
   const packageJson = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'package.json'), 'utf8'));
   const includeFiles = config.functions['api/media-studio/index.js'].includeFiles;
   assert.equal(config.buildCommand, undefined);
+  assert.equal(config.outputDirectory, '.');
   assert.match(packageJson.scripts['vercel-build'], /build-v5-engine-vendor\.cjs/);
   assert.match(includeFiles, /vendor\/engines\/three\/\*\*/);
   assert.doesNotMatch(includeFiles, /node_modules\/three\/build/);
