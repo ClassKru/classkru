@@ -1,5 +1,4 @@
 {
-  "buildCommand": "npm run build",
   "redirects": [
     {"source":"/","destination":"/home.html","permanent":false}
   ],
