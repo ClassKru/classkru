@@ -57,13 +57,16 @@ test('V5 task store scopes queued-job reads and uses revision compare-and-swap',
 
 test('V5 teacher settings persist only validated model IDs and available brief versions', async () => {
   const db = memoryDb();
-  const versions = { status: selected => ({ selected, versions: [{ id: 'original' }, { id: '05-visual-refinement-quality' }] }) };
+  const versions = { status: selected => ({ selected, versions: [{ id: 'original' }, { id: '08-high-detail-high-creative-freedom' }, { id: '05-visual-refinement-quality' }] }) };
   const defaults = { conversation: 'openai/gpt-6-luna', architect: 'openai/gpt-6-luna', builder: 'openai/gpt-6-luna' };
   const store = createTeacherSettingsStore({ db, teacherId: TEACHER, defaults, briefVersions: versions });
+  assert.equal(await store.getBriefVersion(), '08-high-detail-high-creative-freedom');
+  await store.saveBriefVersion('original');
   assert.deepEqual(await store.getModels(), defaults);
   const selected = { conversation: 'anthropic/claude-3.7-sonnet', architect: defaults.architect, builder: defaults.builder };
   assert.deepEqual(await store.saveModels(selected), selected);
   assert.deepEqual(await store.getModels(), selected);
+  assert.equal(await store.getBriefVersion(), 'original');
   assert.equal(await store.saveBriefVersion('05-visual-refinement-quality'), '05-visual-refinement-quality');
   await assert.rejects(store.saveBriefVersion('missing'), { code: 'invalid_brief_version' });
   await assert.rejects(store.saveModels({ ...selected, rogue: 'openai/gpt-6-luna' }), { code: 'invalid_model_settings' });

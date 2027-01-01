@@ -131,7 +131,6 @@ function createCloudBuild({store,conversationClient,architectClient,builderClien
       const selectedCardIds=cardIds===undefined?row.state.conversation.card_ids:resolveCardIds(cardIds);
       const sourceConversation={...row.state.conversation,...(selectedCardIds?.length?{card_ids:selectedCardIds}:cardIds!==undefined?{card_ids:[]}:{})};
       const confirmed=conversationClient.confirm({conversation:sourceConversation,editedDraft});
-      if (selectedCardIds?.length) confirmed.brief.design_context={...(confirmed.brief.design_context||{}),card_ids:selectedCardIds};
       const revision=parent?{parent_job_id:parent.id,parent_artifact_id:parent.artifact_id,instruction:`ปรับสื่อจาก Brief ที่ยืนยันล่าสุด ${JSON.stringify({learning:confirmed.brief.learning,media_intent:confirmed.brief.media_intent,constraints:confirmed.brief.constraints})}`,intent:{category:'pedagogical',requires_architect:true},requires_architect:true}:null;
       const id=idFactory(), now=new Date(clock()).toISOString();
       const previous=row.state.conversation.benchmark||parent?.benchmark||null;

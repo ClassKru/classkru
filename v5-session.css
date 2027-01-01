@@ -599,27 +599,34 @@ html[data-theme=dark] #app-shell #ai-usage-widget{color:#edf5ff}
 html[data-theme=dark] #app-shell #ai-usage-widget{background:#192d4b;border-color:#344e72;--meter:#9ac8ff;--track:#374f73;--muted:#c7d9f6}
 html[data-theme=dark] #app-shell #ai-usage-warning{color:#ffd28b}
 #app-shell #ai-usage-widget [hidden]{display:none}
-#app-shell #quota-developer-controls:not([hidden]){display:grid;gap:7px;margin:10px 3px 2px}
-#app-shell #side #quota-developer-controls button{display:flex;align-items:center;justify-content:center;width:100%;min-height:34px;padding:5px 8px;font-family:inherit;font-size:12px;font-weight:700;line-height:1.4;color:#fff;background:#2456c7;border:1px solid #2456c7;border-radius:10px;cursor:pointer;transition:transform .15s ease,filter .15s ease}
-#app-shell #side #quota-developer-controls #quota-reset-all{background:#fff7dc;color:#75430a;border-color:#efcb70}
-#app-shell #side #quota-developer-controls button:hover{filter:brightness(.96);transform:translateY(-1px)}
-#app-shell #quota-developer-controls button:focus-visible{outline:2px solid #468aff;outline-offset:2px}
+#app-shell #quota-developer-controls:not([hidden]){display:grid;gap:6px;margin:9px 3px 2px}
+#app-shell #side #quota-developer-controls button{
+ display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:34px;padding:4px;
+ font-family:inherit;font-size:13px!important;font-weight:600;line-height:1.4;white-space:nowrap;
+ color:#fff;background:#2154cc;border:1px solid #2154cc;border-radius:10px;cursor:pointer
+}
+#app-shell #side #quota-developer-controls #quota-reset-all{background:#fff9e6;color:#75430a;border-color:#efcb70}
+#app-shell #side #quota-developer-controls button:hover{filter:brightness(.94)}
+#quota-developer-controls button:focus-visible{outline:2px solid #468aff;outline-offset:2px}
 #quota-reset-feedback:empty{display:none}
-#quota-reset-feedback{margin:2px 3px 0;color:#31527e;font-size:11px;line-height:1.5;text-align:center}
-html[data-theme=dark] #quota-reset-feedback{color:#d4e2fb}
+#quota-reset-feedback{font-size:12px;line-height:1.5}
+
+
 #app-shell #side #review-open,#app-shell #side #reviews-open:not([hidden]){display:flex;align-items:center;justify-content:center;gap:8px;width:min(168px,100%);margin:12px auto 0;padding:9px;border:0;border-radius:14px;background:#ffda61;color:#112e70;font:inherit;font-size:16px;font-weight:700;box-shadow:0 3px #edb735;cursor:pointer}
 #app-shell #side #reviews-open:not([hidden]){background:transparent;box-shadow:none;font-size:13px;margin:3px auto;color:inherit}
 #app-shell #side :is(#review-open,#reviews-open):hover{transform:translateY(-1px);text-decoration:underline}
-:is(#review-dialog,#reviews-dialog){box-sizing:border-box;width:min(500px,94vw);max-height:90dvh;margin:auto;padding:clamp(18px,5vw,32px);border:1px solid #d3e2fb;border-radius:24px;background:#fff;color:#122f70;box-shadow:0 22px 80px #07194540;font-family:inherit}
+:is(#review-dialog,#reviews-dialog){box-sizing:border-box;width:min(500px,94vw);max-height:90dvh;margin:auto;padding:clamp(18px,5vw,32px);border:1px solid #d3e2fb;border-radius:24px;background:white;color:#122f70;box-shadow:0 22px 80px #07194540;font-family:inherit}
 :is(#review-dialog,#reviews-dialog)::backdrop{background:#0a214a66;backdrop-filter:blur(4px)}
 .review-close{position:absolute;right:14px;top:14px;background:#eff5ff;color:#244580;border:0;border-radius:50%;width:34px;height:34px;font:23px/1 Arial;cursor:pointer}
-.review-stamp{display:grid;place-items:center;width:60px;height:56px;background:#ffdf72;border-radius:45% 55% 48% 52%;transform:rotate(-9deg);margin:0 auto 16px;font-size:36px;color:#214d9d}
+.review-stamp{display:grid;place-items:center;width:60px;height:56px;background:#ffdf72;border-radius:45% 55% 48% 52%;transform:rotate(-9deg);margin:0 auto 16px}
+.review-stamp svg{width:40px;height:40px}
 :is(#review-dialog,#reviews-dialog) h2{font-size:clamp(18px,4.8vw,23px);text-align:center;margin:0 auto 10px;width:fit-content;background:linear-gradient(transparent 78%,#ffe487 78%);line-height:1.5;color:inherit}
-#review-dialog #review-title{margin-bottom:24px}
+#review-dialog #review-title{position:relative;isolation:isolate;background:none;margin-bottom:24px}
+#review-title::after{content:"";position:absolute;z-index:-1;left:-1%;width:102%;bottom:-5px;height:13px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 14' preserveAspectRatio='none'%3E%3Cpath fill='%23ffda58' d='M2 10 Q80 2 185 3 T318 7 Q320 9 310 9 Q170 6 12 13 L16 11 Z'/%3E%3Cpath d='M21 12 Q158 2 300 10' fill='none' stroke='%23ffcf32' stroke-linecap='round'/%3E%3C/svg%3E") center/100% 100% no-repeat}
 #review-form textarea{display:block;box-sizing:border-box;width:100%;resize:vertical;border:1px solid #bbcfef;background:repeating-linear-gradient(#fbfdff 0 29px,#dfebfa 29px 30px);background-origin:content-box;padding:12px 16px;border-radius:14px;color:#152d61;font:inherit;font-size:16px;line-height:30px}
 #review-form textarea:focus{outline:3px solid #e5efff;border-color:#5887e5}
 .review-actions{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:20px;color:#586b88;font-size:15px}
-.review-actions button{display:flex;justify-content:center;align-items:center;gap:9px;border:0;background:#2154cc;color:#fff;border-radius:24px;padding:10px 24px;font:inherit;font-weight:700;cursor:pointer}
+.review-actions button{display:flex;justify-content:center;align-items:center;gap:9px;border:0;background:#2154cc;color:white;border-radius:24px;padding:10px 24px;font:inherit;font-weight:700;cursor:pointer}
 .review-actions button:hover{background:#123fa8}
 #review-feedback:empty{display:none}
 #reviews-list details{margin-top:14px;background:#f4f8ff;padding:14px;border-radius:14px;overflow-wrap:anywhere}
@@ -629,3 +636,7 @@ html[data-theme=dark] :is(#review-dialog,#reviews-dialog){background:#17253a;col
 html[data-theme=dark] #review-form textarea{background:repeating-linear-gradient(#1c2b41 0 29px,#32435d 29px 30px);color:#f1f5ff;border-color:#506990}
 html[data-theme=dark] #reviews-list details{background:#22334b}
 @media(max-width:420px){.review-actions{justify-content:center}.review-actions button{width:100%}}
+
+#app-shell #side #library-open{display:flex;width:100%;justify-content:center;text-align:center}
+#app-shell #side #library-open span{display:none}
+#library-dialog .settings-dialog header h2{margin-top:0}
