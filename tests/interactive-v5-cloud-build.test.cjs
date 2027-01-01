@@ -20,7 +20,7 @@ test('Studio card selections flow through confirmation to Architect and Builder 
   let deleteCalls = 0;
   const build = createCloudBuild({
     store,
-    conversationClient:{ confirm:({conversation:input})=>{ confirmedConversation=input; return { brief:{ learning:{topic:'น้ำ'}, design_context:{} }, conversation:{...input,status:'confirmed'} }; } },
+    conversationClient:{ confirm:({conversation:input})=>{ confirmedConversation=input; return { brief:Object.freeze({ learning:{topic:'น้ำ'}, design_context:{card_ids:input.card_ids} }), conversation:{...input,status:'confirmed'} }; } },
     architectClient:{ createSpecification:async({confirmedBrief})=>{ architectBrief=confirmedBrief; return { specification:{media:{title:'น้ำ'}} }; } },
     builderClient:{ build:async({cardIds:ids})=>{ builderCards=ids; return {artifact_id:'artifact-new'}; } },
     artifactStore:{ deleteValidated:async()=>{ deleteCalls++; return true; } },

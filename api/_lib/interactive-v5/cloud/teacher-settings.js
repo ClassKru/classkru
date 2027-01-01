@@ -23,7 +23,7 @@ function createTeacherSettingsStore({db,teacherId,defaults,briefVersions}={}) {
   async function get() {
     const saved=await row();
     const state=saved?.settings&&typeof saved.settings==='object'?saved.settings:{};
-    return {models:normalizeModels(state.models||defaults),brief_version:typeof state.brief_version==='string'?state.brief_version:'original',benchmark_mode:state.benchmark_mode===true};
+    return {models:normalizeModels(state.models||defaults),brief_version:typeof state.brief_version==='string'?state.brief_version:(briefVersions.status('08-high-detail-high-creative-freedom').versions.some(item=>item.id==='08-high-detail-high-creative-freedom')?'08-high-detail-high-creative-freedom':'original'),benchmark_mode:state.benchmark_mode===true};
   }
   async function write(next) {
     const existing=await row();

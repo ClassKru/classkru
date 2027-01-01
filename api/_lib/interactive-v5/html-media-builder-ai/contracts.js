@@ -120,7 +120,9 @@ function validateSafety(html) {
   const errors = [];
   const checked = html.replaceAll('http://www.w3.org/2000/svg', '');
   const unsafe = /(?:https?:\/\/|\bsrc\s*=\s*["']?(?!data:)[^"'\s>]+|\bhref\s*=\s*["']?(?!#|data:|mailto:)[^"'\s>]+|url\s*\(\s*["']?(?!#|data:)[^)]+\)|@import\b|javascript\s*:|<script\b[^>]*\bsrc\s*=|\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b|<iframe\b|<object\b|<embed\b|\bimport\s*\(|\beval\s*\()/i;
-  if (unsafe.test(checked)) errors.push('external_or_unsafe_capability');
+  const functionConstructor = /(?:\bnew\s+)?\bFunction\s*\(|\b(?:window|globalThis)\s*\.\s*Function\s*\(/;
+  const withoutNamedFunctionDeclaration = checked.replace(/\bfunction\s+Function\s*\(/g, 'function namedFunction(');
+  if (unsafe.test(checked) || functionConstructor.test(withoutNamedFunctionDeclaration)) errors.push('external_or_unsafe_capability');
   if (/<[a-z][^>]*\son\w+\s*=/i.test(html)) errors.push('inline_event_handler');
   if (/\b(?:localStorage|sessionStorage|indexedDB)\b|\bdocument\.cookie\b|\bnavigator\.serviceWorker\b|\bcaches\.open\s*\(/i.test(html)) errors.push('persistent_storage_forbidden');
   return errors;

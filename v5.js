@@ -5,6 +5,108 @@ const CONVERSATION_KEY_BASE = 'classkru.interactive-v5.conversationId';
 const JOB_KEY_BASE = 'classkru.interactive-v5.latestJobId';
 const THEME_KEY = 'classkru.interactive-v5.theme';
 const MEDIA_MODE_KEY_BASE = 'classkru.interactive-v5.mediaMode';
+const LANDING_PROMPTS = [
+  'อยากให้เด็กเห็นว่าสนามแม่เหล็กส่งแรงถึงกันได้อย่างไร',
+  'ให้นักเรียนทดลองเปลี่ยนมวลและดูว่าวัตถุตกอย่างไร',
+  'ชวนเด็กสังเกตว่าพืชลำเลียงน้ำจากรากไปถึงใบได้อย่างไร',
+  'ให้นักเรียนจำลองวัฏจักรน้ำตั้งแต่ทะเลจนกลับลงมาเป็นฝน',
+  'อยากให้เด็กออกแบบภูเขาไฟจำลองแล้วอธิบายการปะทุ',
+  'พาเด็กสำรวจดาวเคราะห์และเปรียบเทียบขนาดในระบบสุริยะ',
+  'ชวนสังเกตว่าทำไมดวงจันทร์แต่ละคืนจึงมีรูปร่างต่างกัน',
+  'ให้นักเรียนต่อวงจรง่าย ๆ เพื่อให้หลอดไฟสว่าง',
+  'ทดลองเสียงสูงเสียงต่ำด้วยแก้วน้ำที่มีระดับน้ำต่างกัน',
+  'อยากให้เด็กค้นหามุมสะท้อนของแสงด้วยกระจกและไฟฉาย',
+  'ให้นักเรียนเปรียบเทียบวัตถุที่ลอยและจมในน้ำ',
+  'ทดลองทำไมผ้าเปียกจึงแห้งเร็วในที่มีลมและแดด',
+  'ชวนเด็กสำรวจสิ่งมีชีวิตในบ่อน้ำและความสัมพันธ์ของพวกมัน',
+  'ให้นักเรียนสร้างห่วงโซ่อาหารจากสัตว์และพืชในท้องถิ่น',
+  'อยากให้เด็กดูข้อมูลอากาศย้อนหลังแล้วสังเกตการเปลี่ยนแปลง',
+  'ชวนออกแบบวิธีแยกขยะในห้องเรียนให้ทำได้จริงทุกวัน',
+  'ให้นักเรียนสำรวจว่าขยะพลาสติกเดินทางจากชุมชนไปถึงทะเลได้อย่างไร',
+  'ทดลองวัดฝุ่นรอบโรงเรียนแล้วเสนอวิธีลดมลพิษ',
+  'ให้นักเรียนออกแบบบ้านจำลองที่ใช้พลังงานแสงอาทิตย์',
+  'ชวนเปรียบเทียบกังหันลมหลายแบบว่ารูปทรงไหนหมุนได้นาน',
+  'ให้นักเรียนแบ่งพิซซ่าเพื่อเข้าใจเศษส่วนและส่วนที่เท่ากัน',
+  'ชวนเด็กคำนวณเงินทอนจากการซื้อของในตลาดจำลอง',
+  'ใช้โจทย์เรื่องอายุช่วยให้นักเรียนเข้าใจสมการอย่างง่าย',
+  'ให้นักเรียนตามหาสามเหลี่ยมและมุมต่าง ๆ ในห้องเรียน',
+  'ลองวัดเส้นรอบวงของของใช้แล้วหาความสัมพันธ์กับเส้นผ่านศูนย์กลาง',
+  'ชวนเด็กปรับสูตรน้ำผลไม้โดยใช้ความรู้เรื่องอัตราส่วน',
+  'ให้นักเรียนเปรียบเทียบส่วนลดแล้วเลือกสินค้าที่คุ้มที่สุด',
+  'ใช้กราฟอุณหภูมิรายสัปดาห์ฝึกอ่านและอธิบายข้อมูล',
+  'ทดลองทอยลูกเต๋าแล้วคาดเดาโอกาสออกแต้มแต่ละหน้า',
+  'ชวนวางตารางกิจกรรมหนึ่งวันโดยคำนวณช่วงเวลาให้พอดี',
+  'ให้นักเรียนคำนวณปริมาตรน้ำในกล่องรูปทรงต่าง ๆ',
+  'สร้างแผนที่ล่าสมบัติเพื่อฝึกอ่านพิกัดและตำแหน่ง',
+  'ชวนค้นหารูปแบบตัวเลขแล้วทำนายจำนวนถัดไป',
+  'ให้นักเรียนคิดเลขในใจผ่านเกมซื้อของและรวมราคา',
+  'ชวนเด็กฝึกแยกเสียงพยัญชนะต้นจากชื่อสิ่งของรอบตัว',
+  'ให้นักเรียนจับคู่คำไวพจน์กับภาพที่สื่อความหมาย',
+  'ลองเรียงบัตรคำให้เป็นประโยคที่มีใจความสมบูรณ์',
+  'ชวนอ่านนิทานสั้นแล้วเล่าว่าตัวละครแก้ปัญหาอย่างไร',
+  'ให้นักเรียนสร้างแผนภาพเรื่องเล่าที่มีต้น กลาง และจบ',
+  'ฝึกเขียนขั้นตอนการปลูกถั่วให้เพื่อนอ่านแล้วทำตามได้',
+  'ชวนสรุปใจความสำคัญจากบทอ่านให้เหลือเพียงสามประโยค',
+  'สร้างเกมจับคู่คำที่มักเขียนผิดกับรูปแบบการเขียนที่ถูกต้อง',
+  'ให้นักเรียนแปลความหมายสุภาษิตผ่านสถานการณ์ใกล้ตัว',
+  'ฝึกเขียนจดหมายขอบคุณบุคคลที่ช่วยเหลือในชุมชน',
+  'ชวนอภิปรายเรื่องกติกาห้องเรียนโดยยกเหตุผลสนับสนุน',
+  'ให้นักเรียนฝึกทักทายและแนะนำตัวเป็นภาษาอังกฤษ',
+  'จำลองการถามทางเป็นภาษาอังกฤษจากแผนที่ในโรงเรียน',
+  'ชวนจับคู่คำศัพท์อาหารภาษาอังกฤษกับภาพและหมวดหมู่',
+  'สร้างเกมเลือกประโยคภาษาอังกฤษให้ตรงกับเหตุการณ์ที่กำลังเกิด',
+  'ให้นักเรียนเล่าเรื่องกิจกรรมเมื่อวานเป็นภาษาอังกฤษ',
+  'ฝึกบรรยายกิจวัตรประจำวันด้วยประโยคภาษาอังกฤษสั้น ๆ',
+  'อ่านเรื่องภาษาอังกฤษแล้วเรียงภาพตามเหตุการณ์ให้ถูกต้อง',
+  'ชวนทำบัตรคำชื่อประเทศและจับคู่กับทวีปต่าง ๆ',
+  'ให้นักเรียนสร้างป้ายรณรงค์รักษ์โลกด้วยคำศัพท์ภาษาอังกฤษ',
+  'ใช้แผนที่ช่วยเด็กค้นหาทิศและตำแหน่งของจังหวัดต่าง ๆ',
+  'เปรียบเทียบภูมิประเทศของทวีปต่าง ๆ ด้วยแผนที่สี',
+  'ชวนติดตามเส้นทางแม่น้ำจากต้นน้ำไปถึงชุมชนปลายน้ำ',
+  'ให้นักเรียนใช้พิกัดละติจูดและลองจิจูดตามหาสถานที่',
+  'สร้างเกมจับคู่จังหวัดกับของดีและสถานที่สำคัญ',
+  'ชวนเด็กเรียงเหตุการณ์สำคัญของสุโขทัยเป็นเส้นเวลา',
+  'จำลองตลาดอยุธยาเพื่อเรียนรู้การค้ากับผู้คนต่างชาติ',
+  'ให้นักเรียนเลือกตัวแทนห้องแล้วทดลองตัดสินใจแบบประชาธิปไตย',
+  'ชวนอธิบายหน้าที่ของกติกาส่วนรวมผ่านเหตุการณ์ในโรงเรียน',
+  'สร้างบัตรสถานการณ์เพื่อเรียนรู้สิทธิและความรับผิดชอบ',
+  'ให้นักเรียนสำรวจอาชีพในชุมชนและสิ่งที่แต่ละอาชีพช่วยกัน',
+  'เปรียบเทียบประเพณีหลายพื้นที่แล้วค้นหาสิ่งที่คล้ายกัน',
+  'ชวนวางแผนเก็บเงินซื้อของที่ต้องการโดยกำหนดเป้าหมาย',
+  'ให้นักเรียนแยกสิ่งที่จำเป็นกับสิ่งที่อยากได้จากร้านจำลอง',
+  'สร้างแผนที่ชุมชนที่ชี้จุดบริการสาธารณะและเส้นทางปลอดภัย',
+  'ชวนเด็กระบายสีภาพเดียวกันด้วยโทนสีร้อนและโทนสีเย็น',
+  'ให้นักเรียนผสมสีหลักเพื่อค้นหาสีใหม่ด้วยตัวเอง',
+  'สร้างภาพจากรูปทรงเรขาคณิตหลายชนิดโดยไม่ใช้เส้นโค้ง',
+  'ชวนทำภาพปะติดจากวัสดุเหลือใช้แล้วเล่าแนวคิดของงาน',
+  'วาดภาพห้องเรียนโดยทดลองทำให้วัตถุใกล้ดูใหญ่กว่าวัตถุไกล',
+  'ออกแบบโปสเตอร์กิจกรรมโรงเรียนให้เด่นและอ่านง่าย',
+  'ทำสมุดภาพพลิกเพื่อทดลองสร้างภาพเคลื่อนไหวสั้น ๆ',
+  'ชวนฟังจังหวะรอบตัวแล้วแต่งรูปแบบเสียงด้วยการปรบมือ',
+  'ให้นักเรียนเรียงเสียงสูงต่ำเป็นทำนองสั้น ๆ ของตนเอง',
+  'สร้างบัตรภาพเครื่องดนตรีแล้วจับคู่กับวิธีทำให้เกิดเสียง',
+  'เปรียบเทียบเพลงพื้นบ้านจากภูมิภาคต่าง ๆ ผ่านจังหวะและเครื่องดนตรี',
+  'แต่งเสียงประกอบนิทานด้วยของใช้ในห้องเรียน',
+  'ชวนออกแบบท่าทางการเคลื่อนไหวให้สื่ออารมณ์ของตัวละคร',
+  'ให้นักเรียนทดลองยืดเหยียดแล้วสังเกตการเคลื่อนไหวของข้อต่อ',
+  'วัดชีพจรก่อนและหลังออกกำลังกายแล้วเปรียบเทียบผล',
+  'ชวนจัดจานอาหารกลางวันให้มีสีสันและสารอาหารหลากหลาย',
+  'ให้นักเรียนอ่านฉลากขนมแล้วเปรียบเทียบน้ำตาลต่อหนึ่งหน่วย',
+  'สร้างเกมเรียงขั้นตอนดูแลฟันให้แข็งแรงทุกวัน',
+  'ฝึกเลือกวิธีปฐมพยาบาลเบื้องต้นจากสถานการณ์จำลอง',
+  'ชวนสังเกตอารมณ์ตนเองแล้วเลือกวิธีสงบใจที่เหมาะสม',
+  'สร้างกติกาเกมทีมที่ทุกคนมีส่วนร่วมและเล่นอย่างปลอดภัย',
+  'ให้นักเรียนลองตีลูกขนไก่หลายมุมแล้วสังเกตทิศทาง',
+  'ชวนฝึกท่านั่งเรียนที่ช่วยให้มองเห็นและนั่งสบาย',
+  'เขียนลำดับคำสั่งให้ตัวละครเดินไปถึงเป้าหมายในเขาวงกต',
+  'ใช้บล็อกคำสั่งสร้างรูปแบบซ้ำเพื่อเข้าใจการวนลูป',
+  'ให้นักเรียนออกแบบขั้นตอนพาหุ่นยนต์ผ่านเส้นทางอุปสรรค',
+  'ชวนหาจุดผิดพลาดในคำสั่งแล้วแก้ให้โปรแกรมทำงานถูกต้อง',
+  'สร้างสถานการณ์จำลองเพื่อฝึกตั้งรหัสผ่านที่คาดเดายาก',
+  'เปรียบเทียบคำตอบจาก AI กับแหล่งข้อมูลแล้วตรวจสอบความน่าเชื่อถือ',
+  'ให้นักเรียนทดลองปลูกถั่วในดินหลายชนิดแล้วบันทึกการเติบโต',
+  'ชวนออกแบบสวนประหยัดน้ำด้วยพืชที่เหมาะกับพื้นที่โรงเรียน',
+];
 let CONVERSATION_KEY = CONVERSATION_KEY_BASE;
 let JOB_KEY = JOB_KEY_BASE;
 let MEDIA_MODE_KEY = MEDIA_MODE_KEY_BASE;
@@ -494,6 +596,26 @@ $('#brief-versions-form').addEventListener('submit', async event => {
 const ACTIVE_JOB_STATES = new Set(['queued', 'architecting', 'building']);
 const isActiveJob = job => Boolean(job && ACTIVE_JOB_STATES.has(job.state));
 
+async function runGeneration(jobId, action = 'process') {
+  const path = '/api/local/v5/jobs/' + encodeURIComponent(jobId);
+  let finished = false;
+  let timer;
+  async function observe() {
+    try {
+      const { job } = await api(path);
+      if (!finished && job?.id === jobId && isActiveJob(job)) renderBuildStatus(job);
+    } catch { /* The POST remains authoritative if a status read fails. */ }
+    if (!finished) timer = setTimeout(observe, 1800);
+  }
+  timer = setTimeout(observe, 900);
+  try {
+    return await api(path + '/' + action, { method:'POST', body:'{}' });
+  } finally {
+    finished = true;
+    clearTimeout(timer);
+  }
+}
+
 async function waitForJob(jobId, initialJob, onUpdate = () => {}) {
   let job = initialJob;
   while (isActiveJob(job)) {
@@ -527,7 +649,7 @@ function setBusy(busy, status = '') {
 const generationMessages = {
   create: {
     title: 'กำลังสร้างสื่อของคุณ',
-    description: 'กำลังเปลี่ยนบทสนทนาให้เป็นสื่อการเรียนรู้ที่ทดลองได้'
+    description: 'กำลังเปลี่ยนบทสนทนาให้เป็นสื่อการเรียนรู้'
   },
   revise: {
     title: 'กำลังปรับปรุงสื่อของคุณ',
@@ -552,8 +674,10 @@ function updateGenerationProgress(job) {
   const steps = [...$('#generation-steps').querySelectorAll('[data-generation-step]')];
   const failed = job?.state === 'failed' || job?.state === 'retryable_failed';
   const stage = generationStages[job?.state] || generationStages.queued;
-  if (!failed) lastGenerationStep = stage.step;
-  const currentStep = failed ? lastGenerationStep : stage.step;
+  if (!failed) lastGenerationStep = Math.max(lastGenerationStep, stage.step);
+  if (failed && job.failed_stage === 'architect') lastGenerationStep = 1;
+  if (failed && job.failed_stage === 'builder') lastGenerationStep = 2;
+  const currentStep = lastGenerationStep;
   const completed = job?.state === 'succeeded';
   steps.forEach((item, index) => {
     const isCurrent = !completed && index === currentStep;
@@ -755,7 +879,7 @@ function renderBuildStatus(job, message = '') {
   if (panel.hidden) return;
   const status = state.busy && (!job || ['queued', 'architecting', 'building'].includes(job.state)) ? 'running' : job?.state || 'failed';
   panel.dataset.status = status === 'succeeded' ? 'passed' : status === 'running' ? 'running' : 'failed';
-  if (job) updateGenerationProgress(job);
+  if (job && $('#generation-dialog').open) updateGenerationProgress(job);
   const code = job?.error?.code;
   $('#build-status-text').textContent = message || (status === 'succeeded' ? 'ตรวจสอบสื่อผ่านแล้ว เปิดดูและทดลองใช้งานได้เลย' : friendlyJobFailure(code) || architectFailureMessage(job) || (status === 'retryable_failed' ? 'ระบบขัดข้องชั่วคราว งานและแนวทางเดิมยังอยู่ ลองสร้างอีกครั้งได้' : `สร้างสื่อไม่สำเร็จ${code ? ` (${code})` : ''}`));
   $('#retry-build').hidden = status !== 'retryable_failed' && !(status === 'failed' && ['prompt_architect_invalid_response', 'build_specification_invalid', 'html_builder_invalid_response', 'artifact_response_invalid', 'artifact_validation_failed'].includes(job?.error?.code));
@@ -1084,9 +1208,9 @@ $('#revision-form').addEventListener('submit', async event => {
   try {
     const queued = await api(`/api/local/v5/jobs/${encodeURIComponent(parent.id)}/revise`, { method: 'POST', body: JSON.stringify({ instruction, confirmed_scope:confirmedScope, idempotency_key: crypto.randomUUID(), benchmark:benchmarkInput() }) });
     state.job = queued.job; localStorage.setItem(JOB_KEY, queued.job.id);
-    await api(`/api/local/v5/jobs/${encodeURIComponent(state.job.id)}/process`, { method:'POST', body:'{}' });
-    renderBuildStatus(queued.job, 'กำลังสร้างฉบับแก้ไข ฉบับเดิมยังอยู่ในคลัง');
-    const job = await waitForJob(queued.job.id, queued.job, current => {
+    state.job = (await runGeneration(state.job.id)).job;
+    renderBuildStatus(state.job);
+    const job = await waitForJob(state.job.id, state.job, current => {
       state.job = current;
       renderBuildStatus(current, isActiveJob(current) ? 'กำลังสร้างฉบับแก้ไข ฉบับเดิมยังอยู่ในคลัง' : '');
     });
@@ -1319,7 +1443,7 @@ $('#brief-form').addEventListener('submit', async event => {
     state.conversation = { ...state.conversation, ...options, draft: editedDraft, status: 'confirmed', confirmed_brief: queued.brief };
     renderChosenCards(state.conversation); renderBrief(editedDraft);
     state.job = queued.job; localStorage.setItem(JOB_KEY, state.job.id);
-    await api(`/api/local/v5/jobs/${encodeURIComponent(state.job.id)}/process`, { method:'POST', body:'{}' });
+    state.job = (await runGeneration(state.job.id)).job;
     const job = await waitForJob(state.job.id, state.job, current => { state.job = current; renderBuildStatus(current); });
     state.job = job; renderBuildStatus(job); if (job.state === 'succeeded') { renderPreview(job); await refreshLibrary(); }
     await refreshTaskUsage();
@@ -1341,7 +1465,7 @@ async function retryBuild() {
   setBusy(true, 'กำลังลองสร้างงานเดิมอีกครั้ง…'); renderBuildStatus(null, hasSpecification ? 'กำลังลองใหม่โดยใช้ Brief และ Specification ที่บันทึกไว้' : 'กำลังให้ AI วางโครงสร้างสื่อจาก Brief เดิมอีกครั้ง');
   showGenerationDialog('retry');
   try {
-    const accepted = await api(`/api/local/v5/jobs/${encodeURIComponent(state.job.id)}/retry`, { method: 'POST', body: '{}' });
+    const accepted = await runGeneration(state.job.id, 'retry');
     state.job = accepted.job || accepted; renderBuildStatus(state.job);
     const job = await waitForJob(state.job.id, state.job, current => { state.job = current; renderBuildStatus(current); });
     state.job = job; renderBuildStatus(job);
@@ -1651,13 +1775,31 @@ function setupStudio() {
   observer.observe($('#result-panel'),{attributes:true,attributeFilter:['hidden']});
   small.addEventListener('change',layout);
   expanded(!small.matches);
-  const prompts = ['อยากให้เด็กเห็นว่าสนามแม่เหล็กเป็นอย่างไร','ให้นักเรียนประถมลองแบ่งพิซซ่าเพื่อเข้าใจเศษส่วน','อยากพาเด็กไปสำรวจชีวิตในเมืองยุคกลาง'];
-  let n=0,k=0;
+  const promptOrder = [];
+  let promptCursor = 0, previousPrompt = -1;
+  const nextPrompt = () => {
+    if (promptCursor >= promptOrder.length) {
+      promptOrder.length = 0;
+      for (let i = 0; i < LANDING_PROMPTS.length; i++) promptOrder.push(i);
+      for (let i = promptOrder.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [promptOrder[i], promptOrder[j]] = [promptOrder[j], promptOrder[i]];
+      }
+      if (promptOrder[0] === previousPrompt) {
+        const j = 1 + Math.floor(Math.random() * (promptOrder.length - 1));
+        [promptOrder[0], promptOrder[j]] = [promptOrder[j], promptOrder[0]];
+      }
+      promptCursor = 0;
+    }
+    previousPrompt = promptOrder[promptCursor++];
+    return LANDING_PROMPTS[previousPrompt];
+  };
+  let prompt = nextPrompt(), k = 0;
   function type(){
     if(shell.dataset.view !== 'landing'||input.value||document.hidden) return setTimeout(type,400);
-    input.placeholder = prompts[n].slice(0,++k)+'│';
-    if(k>=prompts[n].length){
-      k=0; n=(n+1)%prompts.length;
+    input.placeholder = prompt.slice(0,++k)+'│';
+    if(k>=prompt.length){
+      k=0; prompt=nextPrompt();
       setTimeout(type,2600);
     }else setTimeout(type,85);
   }
