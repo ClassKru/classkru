@@ -166,7 +166,8 @@ function createInteractiveV5Handler({ authenticate = authenticatedUser, originIs
     if (req.method === 'GET' && parts.length === 1 && ['three', 'three-module', 'three-core'].includes(parts[0])) {
       try {
         const filename = parts[0] === 'three-core' ? 'three.core.js' : 'three.module.js';
-        const source = fs.readFileSync(pathModule.join(pathModule.dirname(require.resolve('three')), filename), 'utf8');
+        const sourcePath = pathModule.resolve(__dirname, '../../../vendor/engines/three/build', filename);
+        const source = fs.readFileSync(sourcePath, 'utf8');
         res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
         res.setHeader('Access-Control-Allow-Origin', '*');
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');

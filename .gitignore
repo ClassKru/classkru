@@ -7,4 +7,5 @@ node_modules/
 !.env.example
 test-results/
 _worktrees/
+/vendor/engines/three/
 .env*

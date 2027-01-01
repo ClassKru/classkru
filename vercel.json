@@ -1,4 +1,5 @@
 {
+  "buildCommand": "npm run build",
   "redirects": [
     {"source":"/","destination":"/home.html","permanent":false}
   ],
@@ -23,7 +24,7 @@
     {"source":"/api/exports/:document","destination":"/api/exports?document=:document"}
   ],
   "functions": {
-    "api/media-studio/index.js":{"maxDuration":300,"includeFiles":"{node_modules/@sparticuz/chromium/bin/**,brief-versions/**,classkru ai chat/briefs/**,node_modules/three/build/three.module.js,node_modules/three/build/three.core.js}"}
+    "api/media-studio/index.js":{"maxDuration":300,"includeFiles":"{node_modules/@sparticuz/chromium/bin/**,brief-versions/**,classkru ai chat/briefs/**,vendor/engines/three/**}"}
   },
   "headers": [
     {
