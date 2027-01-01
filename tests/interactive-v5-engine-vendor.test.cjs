@@ -65,8 +65,10 @@ test('Three.js vendor paths reject traversal outside their root', () => {
 
 test('Vercel function configuration includes only the generated Three.js output directory', () => {
   const config = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'vercel.json'), 'utf8'));
+  const packageJson = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'package.json'), 'utf8'));
   const includeFiles = config.functions['api/media-studio/index.js'].includeFiles;
-  assert.match(config.buildCommand, /npm run build/);
+  assert.equal(config.buildCommand, undefined);
+  assert.match(packageJson.scripts['vercel-build'], /build-v5-engine-vendor\.cjs/);
   assert.match(includeFiles, /vendor\/engines\/three\/\*\*/);
   assert.doesNotMatch(includeFiles, /node_modules\/three\/build/);
 });
