@@ -241,7 +241,7 @@
       if (card.dataset.createAction === 'interactive') {
         const link = document.createElement('a');
         link.className = card.className;
-        link.href = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://127.0.0.1:4178/interactive-v5' : new URL('/mini-lab-v5', window.location.origin).href;
+        link.href = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://127.0.0.1:4178/interactive-v5' : new URL('/studio', window.location.origin).href;
         link.target = '_blank';
         link.rel = 'noopener';
         link.setAttribute('aria-describedby', 'cl-media-studio-status');
@@ -671,7 +671,7 @@
     const context = { lessonPlanId:d.id, planNumber:d.planNumber, title:p.title || d.title || d.topic, topic:d.topic, courseName:d.courseName, courseCode:d.courseCode, grade:d.grade, duration:d.duration, standards:(d.standards || []).slice(0,8), indicators:(d.indicators || []).slice(0,12), learningObjectives:(p.objectives || []).slice(0,8), subjectGroup:d.subjectGroup || d.subject };
     try { localStorage.setItem(`classkru.lesson-plan-context.${token}`, JSON.stringify(context)); }
     catch (_) { showToast('ส่งบริบทแผนไป Mini Lab ไม่สำเร็จ กรุณาลองใหม่', 'warning'); return; }
-    const href = window.location.protocol === 'file:' ? new URL(`./v5.html?lessonContext=${encodeURIComponent(token)}`, window.location.href).href : new URL(`/mini-lab-v5?lessonContext=${encodeURIComponent(token)}`, window.location.origin).href;
+    const href = window.location.protocol === 'file:' ? new URL(`./v5.html?lessonContext=${encodeURIComponent(token)}`, window.location.href).href : new URL(`/studio?lessonContext=${encodeURIComponent(token)}`, window.location.origin).href;
     window.location.assign(href);
   };
   function lessonQuizLinkModal(plan) { if (!state.lessonQuizLinkOpen) return ''; const quizzes = library().filter(item => item.type === 'quiz'); const selected = Array.isArray(plan.linkedQuizIds) ? plan.linkedQuizIds : []; return `<div class="cl-detail-edit-modal" role="dialog" aria-modal="true" aria-labelledby="lesson-quiz-link-title"><div class="cl-detail-edit-dialog"><div class="cl-detail-edit-dialog-head"><div><span class="cl-saved-type cl-plan-type"><i class="hgi-stroke hgi-link-01"></i> สื่อที่เชื่อม</span><h3 id="lesson-quiz-link-title">เชื่อมแบบทดสอบกับแผน</h3></div><button class="cl-modal-close" type="button" onclick="closeLessonQuizLinks()" aria-label="ปิด"><i class="hgi-stroke hgi-cancel-01"></i></button></div><div class="cl-detail-edit-form"><p class="cl-modal-note">เลือกข้อสอบที่ใช้ประกอบแผนนี้ได้หลายชุด ข้อสอบต้นฉบับยังอยู่ในคลังตามเดิม</p><div class="cl-link-picker">${quizzes.length ? quizzes.map(quiz => `<label><input type="checkbox" name="lesson-linked-quiz" value="${escapeHtml(quiz.id)}" ${selected.includes(quiz.id) ? 'checked' : ''}><span><strong>${escapeHtml(quiz.title || 'ข้อสอบไม่มีชื่อ')}</strong><small>${escapeHtml(quiz.classLabel || 'ยังไม่ระบุห้อง')} · ${Number(quiz.questions?.length || 0)} ข้อ</small></span></label>`).join('') : '<div class="cl-empty-library">ยังไม่มีข้อสอบในคลัง สร้างข้อสอบจากแผนนี้ได้เลย</div>'}</div></div><div class="cl-detail-edit-dialog-actions"><button class="btn" type="button" onclick="closeLessonQuizLinks()">ยกเลิก</button><button class="btn btn-primary" type="button" onclick="saveLessonPlanQuizLinks()"><i class="hgi-stroke hgi-floppy-disk"></i> บันทึกการเชื่อม</button></div></div></div>`; }

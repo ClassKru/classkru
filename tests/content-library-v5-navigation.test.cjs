@@ -31,7 +31,7 @@ test('AI media card opens the existing origin in a new tab with an accurate visi
   const end = libraryScript.indexOf('  function bindLibraryControls(root)', start);
   assert.ok(start >= 0 && end > start);
   for (const [hostname, origin, href] of [
-    ['www.classkru.com', 'https://www.classkru.com', 'https://www.classkru.com/mini-lab-v5'],
+    ['www.classkru.com', 'https://www.classkru.com', 'https://www.classkru.com/studio'],
     ['localhost', 'http://localhost:3000', 'http://127.0.0.1:4178/interactive-v5'],
     ['127.0.0.1', 'http://127.0.0.1:3000', 'http://127.0.0.1:4178/interactive-v5']
   ]) {
